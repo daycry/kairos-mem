@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { normalizeHook, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
 import { sanitizeText, sanitizeTree } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
+import { current, costInput } from './measure-redaction.mjs';
 
 function fixture(t) {
   const parent = fs.realpathSync.native(os.tmpdir()), root = path.join(parent, 'kairos-capture-test-'+randomUUID()); fs.mkdirSync(root);
@@ -63,6 +64,72 @@ test('prefixed assignments, provider tokens, nested and serialized JSON are reda
   assert.ok(!JSON.stringify(sanitizeTree({ result: [{ DB_PASSWORD:secret,dbPassword:secret }] })).includes(secret));
   assert.equal(sanitizeText('https://example.invalid/path user@example.invalid').redacted,false);
   for (const text of ['password="REDACTED"','secret="example-placeholder-value"','nonsecret="ordinary prose"','Título: "Árbol" 🌳','{"constructor":"plain","__proto__":"data only"}']) assert.equal(sanitizeText(text).value,text);
+});
+
+test('assignment scanning does not copy the unread suffix', t => {
+  const value = 'FIXTURE_TOKEN="example-placeholder-value"\n'.repeat(64);
+  const slice = String.prototype.slice;
+  let copied = 0;
+  t.mock.method(String.prototype, 'slice', function (...args) {
+    const result = slice.apply(this, args);
+    if (this.valueOf() === value) copied += result.length;
+    return result;
+  });
+  assert.deepEqual(sanitizeText(value), { value, redacted: false });
+  assert.ok(copied <= 4 * value.length, 'sliced ' + copied + ' characters');
+});
+
+test('redaction preserves match boundaries', () => {
+  const cases = [
+    ['mongodb+srv://:s@host/path?q=1', '[REDACTED]'],
+    ['9a.b://u:p:x@host@domain/path', '9a.[REDACTED]'],
+    ['éa://u:p@host', 'é[REDACTED]'],
+    ['ordinary https://u@host/path https://u:p@', 'ordinary https://u@host/path https://u:p@'],
+    ['https://host/path?next=https://u:p@host', 'https://host/path?next=[REDACTED]'],
+    ['<  private >hidden< / private > ok', '[PRIVATE] ok'],
+    ['-----BEGIN RSA PRIVATE KEY-----fixture-----END EC PRIVATE KEY----- tail', '[REDACTED] tail'],
+    ['prefix {\\"APP_\\u0054OKEN\\":\\"fixture\\"}', 'prefix {\\"APP_\\u0054OKEN\\":\\"[REDACTED]\\"}'],
+    ['FIXTURE_TOKEN="example-placeholder-value"', 'FIXTURE_TOKEN="example-placeholder-value"'],
+  ];
+  for (const [before, value] of cases) assert.deepEqual(sanitizeText(before), { value, redacted: before !== value }, before);
+});
+
+test('sanitizer scales with document size', () => {
+  const sizes = [16384, 65536, 262144];
+  const windows = process.platform === 'win32';
+  for (const [family, sample] of Object.entries(current)) {
+    const inputs = sizes.map(size => {
+      const value = costInput(sample, size);
+      assert.equal(Buffer.byteLength(value), size);
+      sanitizeText(value);
+      return value;
+    });
+    function measure() {
+      const timings = sizes.map(() => []);
+      const topWall = [];
+      // Equal byte volumes smooth Windows timer granularity and startup noise.
+      // On Linux use CPU time for the ratio and wall time for the cap.
+      for (let trial = 0; trial < 3; trial++) {
+        for (const [i, size] of sizes.entries()) {
+          const repeats = sizes[2] / size;
+          const wallStart = performance.now();
+          const cpuStart = windows ? null : process.cpuUsage();
+          for (let rep = 0; rep < repeats; rep++) sanitizeText(inputs[i]);
+          const wall = performance.now() - wallStart;
+          const cpu = cpuStart && process.cpuUsage(cpuStart);
+          timings[i].push((cpu ? (cpu.user + cpu.system) / 1000 : wall) / repeats);
+          if (i === 2) topWall.push(wall);
+        }
+      }
+      return { best: timings.map(values => Math.min(...values)), cap: Math.min(...topWall) };
+    }
+    const withinRatio = ([small, medium, large]) => medium <= 8 * small && large <= 8 * medium;
+    let { best, cap } = measure();
+    // Allow one new set of samples after a noisy measurement.
+    if (!withinRatio(best) || cap >= 500) ({ best, cap } = measure());
+    assert.ok(withinRatio(best), family + ': ' + best.join(', ') + ' ms');
+    assert.ok(cap < 500, family + ': ' + cap + ' ms');
+  }
 });
 
 test('foreign roots, unknown tools, every MCP tool and recursive stop cannot create captures', t => {

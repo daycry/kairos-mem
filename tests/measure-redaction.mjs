@@ -1,18 +1,30 @@
 // Cost-only fixtures for the client redaction rules. No network or stored data.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { sanitizeText } from '../lib/privacy.mjs';
 import { MAX_REQUEST } from '../lib/mcp.mjs';
 
 const opaque = 'rG7k9Mo4Wq2Xh6Ts8Zb3Jf5Ln1Pv';
 const filler = 'fixture content without credentials ';
-const current = {
-  private_blocks: '<private>synthetic fixture</private> ',
-  pem: '-----BEGIN PRIVATE KEY-----\nZml4dHVyZQ==\n-----END PRIVATE KEY-----\n',
-  token_formats: 'sk-proj-' + opaque + opaque + ' ghp_' + opaque + ' AKIA1234567890ABCDEF ',
-  bearer_and_jwt: 'Bearer eyJ' + [opaque, opaque, opaque].join('.') + '\n',
+export const current = {
+  private_blocks: 'public < private><private>fixture</private>< / private> visible\n',
+  pem: '-----BEGIN RSA PRIVATE KEY-----\nZml4dHVyZQ==\n-----END RSA PRIVATE KEY-----\n',
+  openai: 'sk-proj-' + opaque + opaque + '\n',
+  aws: 'AKIA1234567890ABCDEF\n',
+  provider: 'ghp_' + opaque + ' github_pat_' + opaque + ' AIza' + opaque + opaque + ' xoxb-' + opaque + '\n',
+  bearer: 'Authorization: Bearer ' + opaque + opaque + '\n',
+  bearer_jwt: 'Authorization: Bearer eyJ' + [opaque, opaque, opaque].join('.') + '\n',
+  jwt: 'id eyJ' + [opaque, opaque, opaque].join('.') + '\n',
   dsn: 'postgresql://fixture:synthetic@service.invalid/app\n',
-  assignment: 'FIXTURE_TOKEN="example-placeholder-value"\n',
+  public_url: 'https://service.invalid/guide-v1/reference.html email@example.invalid\n',
+  nested_url: 'https://service.invalid/?next=amqp://fixture:demo@broker.invalid/app\n',
+  assignment: 'FIXTURE_TOKEN="example-placeholder-value"\nfixture_token=local-value\n',
+  placeholder: 'FIXTURE_TOKEN="example-placeholder-value"\n',
+  escaped_assignment: String.raw`entry {\"APP_\u0054OKEN\":\"fixture\"}` + '\n',
+  structured_text: '{"fixture_token":"' + opaque.repeat(6) + '","note":"public fixture"}',
+  plain_text: 'Public docs for version 2.1: // alpha-beta; group=users, path=C:\\fixture\\docs\n',
 };
 const candidateRules = {
   assignment_names: [/(?<![\w.-])[A-Za-z][A-Za-z0-9_]{0,63}[ \t]{0,16}[:=][ \t]{0,16}["']?[A-Za-z0-9_-]+/g,
@@ -47,26 +59,89 @@ function countMatches(pattern, text) {
   return matches;
 }
 
-const rows = [];
-function timeRule(group, pattern, rule, sample) {
-  for (const bytes of [MAX_REQUEST / 64, MAX_REQUEST / 8, MAX_REQUEST / 2, MAX_REQUEST]) {
-    const rest = bytes % sample.length;
-    const text = sample.repeat(Math.floor(bytes / sample.length)) + filler.repeat(Math.ceil(rest / filler.length)).slice(0, rest);
-    const measurements = [];
-    for (let rep = 0; rep < 3; rep++) {
-      const start = performance.now();
-      rule(text);
-      measurements.push((performance.now() - start) / 1000);
-    }
-    measurements.sort((left, right) => left - right);
-    rows.push({ group, pattern, bytes, seconds: +measurements[1].toFixed(6), worst_seconds: +measurements[2].toFixed(6) });
+const sizes = [16384, 32768, 65536, MAX_REQUEST];
+const timeout = 5000;
+
+export function costInput(sample, bytes) {
+  if (sample === current.structured_text) {
+    const entry = sample + ',';
+    const count = Math.floor((bytes - 1) / entry.length);
+    return '[' + entry.repeat(count - 1) + sample + ']' + ' '.repeat((bytes - 1) % entry.length);
   }
+  const rest = bytes % sample.length;
+  return sample.repeat(Math.floor(bytes / sample.length)) + filler.repeat(Math.ceil(rest / filler.length)).slice(0, rest);
 }
-for (const [pattern, sample] of Object.entries(current)) timeRule('current', pattern, sanitizeText, sample);
-for (const [pattern, [rule, sample]] of Object.entries(candidateRules)) {
-  assert.ok(countMatches(rule, sample));
-  timeRule('candidate', pattern, text => countMatches(rule, text), sample);
+
+function costCases() {
+  const cases = Object.entries(current).map(([pattern, sample]) => ['current', pattern, sanitizeText, sample]);
+  for (const [pattern, [rule, sample]] of Object.entries(candidateRules)) {
+    assert.ok(countMatches(rule, sample));
+    cases.push(['candidate', pattern, text => countMatches(rule, text), sample]);
+  }
+  assert.equal(entropyCandidates('API_TOKEN=' + opaque), 1);
+  cases.push(['candidate', 'entropy', entropyCandidates, 'path=/srv/fixture/reference API_TOKEN=' + opaque + '\n']);
+  return cases;
 }
-assert.equal(entropyCandidates('API_TOKEN=' + opaque), 1);
-timeRule('candidate', 'entropy', entropyCandidates, 'path=/srv/fixture/reference API_TOKEN=' + opaque + '\n');
-process.stdout.write(JSON.stringify({ mode: 'cost', runtime: 'node', version: process.version, maximum_bytes: MAX_REQUEST, rows }, null, 2) + '\n');
+
+function measureSample(group, pattern, bytes) {
+  const [, , rule, sample] = costCases().find(([g, p]) => g === group && p === pattern);
+  const input = costInput(sample, bytes);
+  const repeats = MAX_REQUEST / bytes;
+  // Warm each isolated process with the same byte volume at every size.
+  for (let rep = 0; rep < 4 * repeats; rep++) rule(input);
+  const measurements = [];
+  let worst = 0;
+  for (let batch = 0; batch < 3; batch++) {
+    let elapsed = 0;
+    for (let rep = 0; rep < repeats; rep++) {
+      const start = performance.now();
+      rule(input);
+      const duration = (performance.now() - start) / 1000;
+      elapsed += duration;
+      worst = Math.max(worst, duration);
+    }
+    measurements.push(elapsed / repeats);
+  }
+  measurements.sort((left, right) => left - right);
+  return { seconds: measurements[1], worst_seconds: worst };
+}
+
+function slopeOf(points) {
+  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const x = points.map(row => Math.log(row.bytes));
+  const y = points.map(row => Math.log(row.seconds));
+  const centerX = mean(x), centerY = mean(y);
+  const variance = x.reduce((sum, value) => sum + (value - centerX) ** 2, 0);
+  return x.reduce((sum, value, i) => sum + (value - centerX) * (y[i] - centerY), 0) / variance;
+}
+
+function measureCost() {
+  const rows = [], families = [];
+  for (const [group, pattern] of costCases()) {
+    const points = [];
+    for (const bytes of sizes) {
+      const row = { group, pattern, bytes };
+      const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--cost-sample', group, pattern, String(bytes)],
+        { encoding: 'utf8', timeout, killSignal: 'SIGKILL', windowsHide: true });
+      if (child.error?.code === 'ETIMEDOUT') row.timeout = true;
+      else {
+        if (child.error) throw child.error;
+        assert.equal(child.status, 0, child.stderr);
+        Object.assign(row, JSON.parse(child.stdout));
+        points.push(row);
+      }
+      rows.push(row);
+    }
+    const slope = points.length === sizes.length ? slopeOf(points) : null;
+    families.push({ group, pattern, slope,
+      classification: slope === null ? 'timeout' : slope > 1.3 ? 'superlinear' : 'at_most_linear' });
+  }
+  return { mode: 'cost', runtime: 'node', version: process.version, maximum_bytes: MAX_REQUEST,
+    timeout_seconds: timeout / 1000, families, rows };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , mode, group, pattern, bytes] = process.argv;
+  const result = mode === '--cost-sample' ? measureSample(group, pattern, Number(bytes)) : measureCost();
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+}
