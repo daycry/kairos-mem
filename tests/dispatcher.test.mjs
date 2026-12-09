@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Dispatcher, SEMANTIC_BUDGET_MS } from '../lib/dispatcher.mjs';
+import { Dispatcher, MemoryConnection, SEMANTIC_BUDGET_MS } from '../lib/dispatcher.mjs';
+import { MCPTransport } from '../lib/mcp.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { digest } from '../lib/capture.mjs';
 import { fail } from '../lib/errors.mjs';
@@ -48,6 +49,126 @@ test('no source reaches disk without fresh consent; full is reduced to technical
   f.connection.tool = async () => fail('mcp_unauthorized');
   await assert.rejects(f.dispatcher.capture('claude', { ...f.input, tool_use_id: 'call-2' }), /mcp_unauthorized/);
   assert.equal(f.queue.status().records, 1);
+});
+
+test('a wire budget rejection is counted without persistence', async t => {
+  const f = fixture(t);
+  let result = 'x'.repeat(2000);
+  for (let level = 0; level < 4; level++) result = JSON.stringify(result);
+  f.dispatcher.enqueueCapture('claude', { ...f.input, tool_response: result }, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.queue.status().records, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'invalid_capture_text');
+});
+
+test('remember carries the server privacy 422 through the MCP transport', async t => {
+  const f = fixture(t);
+  const keyFile = path.join(path.dirname(f.config.root), 'key');
+  fs.writeFileSync(keyFile, 'synthetic-private-key-for-test', { mode: 0o600 });
+  const result = text => ({ isError: true, content: [{ type: 'text', text }] });
+  for (const [status, error] of [
+    [422, { error: { code: 'invalid_capture_text' } }],
+    [200, result('Error executing tool remember: Serialized privacy input exceeds its scan budget')],
+    [200, result('Error executing tool remember: Serialized privacy input is too deeply nested')],
+    [200, result('Error executing tool remember: Capture text exceeds its supported bound')],
+  ]) {
+    const transport = new MCPTransport('http://127.0.0.1:5173', keyFile, { fetcher: async (_url, request) => {
+      const { id, method } = JSON.parse(request.body);
+      if (method === 'tools/call' && status === 422) return Response.json(error, { status });
+      return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/call' ? error : {} });
+    } });
+    const connection = new MemoryConnection(f.config, { transport });
+    await assert.rejects(connection.tool('remember', {}), { code: 'invalid_capture_text' });
+  }
+});
+
+test('server rejection of a persisted capture is permanent and counted', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  let sends = 0;
+  f.connection.tool = async (name, args) => {
+    if (name !== 'remember') return original(name, args);
+    sends++;
+    fail('invalid_capture_text');
+  };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await f.dispatcher.tick();
+    f.advance();
+  }
+  assert.equal(sends, 1);
+  assert.equal(f.queue.status().phases.retired, 1);
+  assert.equal(f.queue.sourceBytes, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'invalid_capture_text');
+});
+
+test('a successful admission clears the admission error but preserves the discard count', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  f.connection.tool = async () => fail('invalid_capture_policy');
+  f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_error_code, 'invalid_capture_policy');
+  f.connection.tool = original;
+  f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_error_code, null);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+});
+
+test('pending admission bytes are bounded and ignored hooks take no slot', async t => {
+  const f = fixture(t);
+  const input = { ...f.input, tool_response: 'x'.repeat(240000) };
+  for (let index = 0; index < 34; index++) {
+    assert.equal(f.dispatcher.enqueueCapture('claude', { ...input, tool_use_id: 'call-' + index }, 'PostToolUse').status, 'queued');
+  }
+  assert.equal(f.dispatcher.enqueueCapture('claude', { ...input, tool_name: 'excluded' }, 'PostToolUse').status, 'ignored');
+  assert.throws(() => f.dispatcher.enqueueCapture('claude', input, 'PostToolUse'), { code: 'ipc_busy' });
+  assert.equal(f.dispatcher.status().admission_pending, 34);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
+  f.policy('off');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+});
+
+test('completed admissions release slots for another full batch', async t => {
+  const f = fixture(t);
+  for (let wave = 0; wave < 2; wave++) {
+    for (let index = 0; index < 64; index++) {
+      f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: `call-${wave}-${index}` }, 'PostToolUse');
+    }
+    assert.throws(() => f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse'), { code: 'ipc_busy' });
+    await f.dispatcher.admissionTail;
+    assert.equal(f.dispatcher.status().admission_pending, 0);
+  }
+  assert.equal(f.queue.status().records, 128);
+});
+
+test('admissions yield to the event loop before work and process the batch serially', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  const firstStatus = Promise.withResolvers(), release = Promise.withResolvers();
+  let active = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy') return original(name, args);
+    assert.equal(++active, 1);
+    firstStatus.resolve();
+    try {
+      await release.promise;
+      return await original(name, args);
+    } finally { active--; }
+  };
+  try {
+    for (const id of ['one', 'two']) f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
+    for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+    assert.equal(f.calls.length, 0, 'admission must yield beyond the microtask queue');
+    await firstStatus.promise;
+  } finally { release.resolve(); await f.dispatcher.admissionTail; }
+  assert.equal(f.queue.status().records, 2);
+  assert.equal(f.calls.filter(call => call.name === 'capture_policy').length, 1);
 });
 
 test('lost acceptance survives process restart and reconciles without resending or changing identities', async t => {

@@ -173,55 +173,124 @@ test('oversized and malformed native input is rejected without log or source fil
   await assert.rejects(boundedInput(Readable.from(['{bad}'])),/invalid_hook_input/);
 });
 
-test('a hook returns in under one second and persists only after live consent', async t => {
+function gatedAdmissions(t, options = {}) {
   const f = fixture(t);
   applyInstall(planInstall(f.options));
   const { root, data } = loadInstallation(f.root);
   const config = lifecycleConfig(root, data);
   const queue = new Outbox(config.directory, config.binding);
+  const policy = Promise.withResolvers(), started = Promise.withResolvers();
   const calls = [];
-  let release, started;
-  const policyGate = new Promise(resolve => { release = resolve; });
-  const policyStarted = new Promise(resolve => { started = resolve; });
   const dispatcher = new Dispatcher(config, queue, { connection: { async tool(name, args) {
     calls.push(name);
     if (name === 'capture_policy') {
-      started();
-      await delay(1250);
-      await policyGate;
+      started.resolve();
+      await policy.promise;
       return { project_id: 'alpha', capture_mode: 'summary', capture_allowed: true };
     }
-    await delay(1250);
     assert.equal(name, 'event_status');
     return { found: false, project_id: 'alpha', event_id: args.event_id };
   } } });
-  const handle = await startDispatcher(config, { queue, dispatcher, tickMs: 60000 });
-  const disk = () => fs.readdirSync(config.directory, { recursive: true, withFileTypes: true })
+  const capture = index => ipc(config, '/capture', { runtime: 'claude', event: 'PostToolUse', delivery_id: 'fixture',
+    input: { cwd: root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'call-' + index } });
+  return { root, config, queue, dispatcher, calls, capture, policy, started,
+    start: () => startDispatcher(config, { queue, dispatcher, tickMs: 60000, errors: { write() {} }, ...options }) };
+}
+
+test('capture acknowledges queued while live consent is held and leaves disk unchanged', { timeout: 5000 }, async t => {
+  const f = gatedAdmissions(t);
+  const handle = await f.start();
+  const disk = () => fs.readdirSync(f.config.directory, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)).sort()
     .map(file => [file, hash(fs.readFileSync(file))]);
   const before = disk();
-  let errors = '';
   try {
-    const startedAt = performance.now();
-    const hook = runHook({ root, runtime: 'claude', event: 'Stop',
-      input: Readable.from([JSON.stringify({ cwd: root, session_id: 'fixture' })]),
-      output: { write() {} }, errors: { write(chunk) { errors += chunk; } } });
-    await policyStarted;
-    try {
-      const completed = await Promise.race([hook.then(() => true), delay(1000).then(() => false)]);
-      assert.equal(completed, true, 'hook still waits for live consent');
-      assert.ok(performance.now() - startedAt < 1000);
-      assert.equal(errors, '');
-      assert.equal(queue.status().records, 0);
-      assert.deepEqual(disk(), before);
-    } finally { release(); }
-    await hook;
-    const until = performance.now() + 5000;
-    while (!queue.status().records && performance.now() < until) await delay(20);
-    assert.deepEqual(calls, ['capture_policy', 'event_status']);
-    assert.equal(queue.status().records, 1);
+    const reply = f.capture(0);
+    await f.started.promise;
+    assert.deepEqual(await reply, { status: 'queued' });
+    assert.equal(f.queue.status().records, 0);
+    assert.deepEqual(disk(), before);
+    f.policy.resolve();
+    await f.dispatcher.admissionTail;
+    assert.deepEqual(f.calls, ['capture_policy', 'event_status']);
+    assert.equal(f.queue.status().records, 1);
     assert.notDeepEqual(disk(), before);
-  } finally { release(); await handle.close(); }
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('capture IPC applies its 1000 ms deadline to a hung request', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const endpoint = { schema: 2, version: VERSION, pid: process.pid, port: 1, nonce: '0'.repeat(64), binding: config.binding };
+  const request = new (await import('node:events')).EventEmitter();
+  request.end = () => {};
+  request.destroy = t.mock.fn(() => { request.emit('error'); request.emit('close'); });
+  t.mock.method(http, 'request', () => request);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const result = ipc(config, '/capture', {}, { endpoint });
+  const rejected = assert.rejects(result, { code: 'dispatcher_unavailable' });
+  t.mock.timers.tick(999);
+  assert.equal(request.destroy.mock.callCount(), 0);
+  t.mock.timers.tick(1);
+  assert.equal(request.destroy.mock.callCount(), 1);
+  await rejected;
+});
+
+test('twelve parallel PostToolUse requests are admitted without ipc_busy', { timeout: 5000 }, async t => {
+  const f = gatedAdmissions(t);
+  const handle = await f.start();
+  try {
+    const results = await Promise.allSettled(Array.from({ length: 12 }, (_, index) => f.capture(index)));
+    assert.deepEqual(results.map(result => result.value?.status ?? result.reason?.code), Array(12).fill('queued'));
+    const status = await ipc(f.config, '/status');
+    assert.equal(status.capture_discarded, 0);
+    f.policy.resolve();
+    await f.dispatcher.admissionTail;
+    assert.equal(f.calls.filter(name => name === 'capture_policy').length, 1);
+    assert.equal(f.queue.status().records, 12);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('dispatcher close waits for admissions before closing the outbox', { timeout: 5000 }, async t => {
+  const f = gatedAdmissions(t);
+  const closed = t.mock.method(f.queue, 'close');
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.started.promise;
+    let closing = handle.close();
+    try {
+      await Promise.race([closing, delay(60)]);
+      assert.equal(closed.mock.callCount(), 0);
+    } finally { f.policy.resolve(); await closing; }
+    assert.equal(f.queue.status().records, 1);
+    assert.equal(closed.mock.callCount(), 1);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('idle ticks do not close a dispatcher with pending admissions', { timeout: 5000 }, async t => {
+  const f = gatedAdmissions(t, { idleMs: 80, tickMs: 10 });
+  const checked = Promise.withResolvers();
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.started.promise;
+    const afterIdle = performance.now() + 100;
+    f.dispatcher.tick = () => { if (performance.now() >= afterIdle) checked.resolve(true); };
+    assert.equal(await Promise.race([checked.promise, delay(400).then(() => false)]), true);
+    assert.equal((await ipc(f.config, '/status')).admission_pending, 1);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('close has a bounded admission wait even with an unresponsive connection', { timeout: 5000 }, async t => {
+  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.started.promise;
+    assert.equal(await Promise.race([handle.close().then(() => true), delay(300).then(() => false)]), true);
+  } finally { f.policy.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+  assert.equal(f.queue.status().records, 0);
 });
 
 test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
@@ -248,6 +317,8 @@ test('failed background admission exposes the Kairos error code without persisti
     assert.equal(deliveryStatus.admission_error_code, 'invalid_capture_policy');
     const diagnosis = await doctor(root);
     assert.equal(diagnosis.admission_error_code, 'invalid_capture_policy');
+    assert.equal(diagnosis.capture_discarded, 1);
+    assert.equal(diagnosis.capture_discard_error_code, 'invalid_capture_policy');
     assert.equal(diagnosis.status, 'degraded');
   } finally { await handle.close(); }
 });

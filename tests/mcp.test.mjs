@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { keyFileWarnings } from '../lib/files.mjs';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +12,8 @@ import { Readable, Writable } from 'node:stream';
 import { MCPTransport, bridge, MAX_REQUEST, MAX_RESPONSE } from '../lib/mcp.mjs';
 import { KairosError } from '../lib/errors.mjs';
 import { applyInstall, planInstall, loadInstallation } from '../lib/install.mjs';
-import { credentialFile } from '../lib/lifecycle-config.mjs';
+import { VERSION } from '../lib/config.mjs';
+import { credentialFile, lifecycleConfig } from '../lib/lifecycle-config.mjs';
 import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
 
 function fixture(t) {
@@ -150,17 +153,43 @@ test('stdio cancellation preserves notification semantics and cancels the matchi
 // T-21 (CA-08, DC-7): `kairos doctor` keeps what `/v1/auth/me` says of the key (credential.json, without the key), warns under 14 days and tells an expired key from an invalid
 // one. An installation in a temporary directory, a simulated server (the injected fetch) and an injected clock: nothing leaves the machine and the real profile is never read.
 const DAY_MS = 86400000, NOW = Date.parse('2026-11-27T10:00:00Z');
-function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests') {
+function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests', capture = 'off') {
   const parent = fs.realpathSync.native(os.tmpdir()), base = path.join(parent, 'kairos-doctor-key-test-' + randomUUID()); fs.mkdirSync(base);
   const root = path.join(base, 'project'); fs.mkdirSync(root);
   const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, secret, { mode: 0o600 });
   t.after(() => { assert.equal(path.dirname(base), parent); assert.ok(path.basename(base).startsWith('kairos-doctor-key-test-')); fs.rmSync(base, { recursive: true, force: true }); });
   applyInstall(planInstall({ root, keyFile, project: 'alpha', url: 'http://127.0.0.1:5173', clients: ['claude'], openCodeVersion: 2,
-    automation: { capture: 'off', context: 'off', state_directory: path.join(base, 'private-state') } }));
+    automation: { capture, context: 'off', state_directory: path.join(base, 'private-state') } }));
   const { data } = loadInstallation(root), file = credentialFile(root, data);
   fs.mkdirSync(path.dirname(file), { recursive: true });  // the tests write records of their own there
   return { root, base, keyFile, secret, file };
 }
+
+test('doctor finishes within one second when the dispatcher accepts IPC but hangs', { timeout: 10000 }, async t => {
+  const f = installed(t, undefined, 'summary');
+  t.mock.method(childProcess, 'execFileSync', () => '');
+  const { root, data } = loadInstallation(f.root);
+  const config = lifecycleConfig(root, data);
+  fs.mkdirSync(config.directory, { recursive: true });
+  const called = Promise.withResolvers();
+  const server = http.createServer(request => { request.resume(); called.resolve(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    fs.writeFileSync(path.join(config.directory, 'endpoint.json'), JSON.stringify({
+      schema: 2, version: VERSION, pid: process.pid, port: server.address().port, binding: config.binding, nonce: '0'.repeat(64),
+    }));
+    const result = await Promise.race([
+      doctor(f.root).then(async diagnosis => { await called.promise; return diagnosis; }),
+      delay(900, null, { ref: false }),
+    ]);
+    assert.ok(result, 'doctor waited at least 900 ms for a hung dispatcher');
+    assert.equal(result.dispatcher, 'compatible');
+  } finally {
+    const stopped = new Promise(resolve => server.close(resolve));
+    server.closeAllConnections();
+    await stopped;
+  }
+});
 
 test('Windows doctor reports shared access without blocking online checks', async t => {
   const f = installed(t);
@@ -206,7 +235,7 @@ test('Windows doctor detects named and configured sync roots when the ACL comman
   }
   assert.equal(icacls.mock.callCount(), 3);
 });
-test('doctor expands Windows short paths and detects synchronized locations', t => {
+test('doctor expands Windows short paths and detects synchronized locations', { timeout: 5000 }, t => {
   clearSyncEnvironment(t);
   platform(t, 'win32');
   t.mock.method(childProcess, 'execFileSync', () => '');
@@ -215,22 +244,48 @@ test('doctor expands Windows short paths and detects synchronized locations', t 
     'Dropbox (X)', 'Dropbox-X', 'GoogleDrive-X', 'Google Drive-X', 'My Drive', 'Mi unidad',
     'Shared drives', 'Unidades compartidas', 'iCloud Drive', 'iCloudDrive', 'Mobile Documents',
   ];
+  const original = fs.realpathSync.native;
   let resolved;
-  t.mock.method(fs.realpathSync, 'native', name => /(?:SYNCR~1|short)/i.test(name) ? resolved : name);
-  for (const form of forms) {
-    resolved = 'X:/' + form.toUpperCase() + '/key';
-    assert.deepEqual(keyFileWarnings('X:\\SYNCR~1\\key'), ['key_file_synced'], form);
-  }
-  for (const variable of ['OneDrive', 'OneDriveCommercial', 'OneDriveConsumer', 'LOCALAPPDATA', 'APPDATA']) {
-    process.env[variable] = variable.endsWith('APPDATA') ? 'X:\\profile' : 'X:\\relocated';
-    resolved = 'x:\\RELOCATED\\key';
-    if (variable.endsWith('APPDATA')) {
-      const read = t.mock.method(fs, 'readFileSync', () => JSON.stringify({ business: { path: 'X:\\relocated' } }));
-      assert.deepEqual(keyFileWarnings('X:\\short\\key'), ['key_file_synced'], variable);
-      read.mock.restore();
-    } else assert.deepEqual(keyFileWarnings('X:\\short\\key'), ['key_file_synced'], variable);
-    delete process.env[variable];
-  }
+  const mocked = t.mock.method(fs.realpathSync, 'native', name => {
+    if (name === 'X:/SYNCR~1/key' || name === 'X:/short/key') return resolved;
+    return original(name);
+  });
+  const observed = [];
+  try {
+    for (const form of forms) {
+      resolved = 'X:/' + form.toUpperCase() + '/key';
+      observed.push([form, keyFileWarnings('X:/SYNCR~1/key')]);
+    }
+    const originalRead = fs.readFileSync;
+    const read = t.mock.method(fs, 'readFileSync', (file, ...args) =>
+      file === path.win32.join('X:/profile', 'Dropbox', 'info.json')
+        ? JSON.stringify({ business: { path: 'X:/relocated' } }) : originalRead(file, ...args));
+    try {
+      for (const variable of ['OneDrive', 'OneDriveCommercial', 'OneDriveConsumer', 'LOCALAPPDATA', 'APPDATA']) {
+        process.env[variable] = variable.endsWith('APPDATA') ? 'X:/profile' : 'X:/relocated';
+        resolved = 'x:/RELOCATED/key';
+        observed.push([variable, keyFileWarnings('X:/short/key')]);
+        delete process.env[variable];
+      }
+    } finally { read.mock.restore(); }
+  } finally { mocked.mock.restore(); }
+  for (const [location, warnings] of observed) assert.deepEqual(warnings, ['key_file_synced'], location);
+});
+
+test('doctor checks the resolved spelling of a configured synchronization root', t => {
+  clearSyncEnvironment(t);
+  platform(t, 'win32');
+  t.mock.method(childProcess, 'execFileSync', () => '');
+  process.env.OneDrive = 'X:/account-alias';
+  const realpath = fs.realpathSync.native;
+  const mocked = t.mock.method(fs.realpathSync, 'native', filename => {
+    if (filename === 'X:/account-alias') return 'X:/relocated';
+    if (filename === 'X:/relocated/private.key') return filename;
+    return realpath(filename);
+  });
+  const warnings = keyFileWarnings('X:/relocated/private.key');
+  mocked.mock.restore();
+  assert.deepEqual(warnings, ['key_file_synced']);
 });
 
 test('macOS doctor detects CloudStorage and configured sync roots', t => {
