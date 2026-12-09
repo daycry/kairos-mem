@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { Readable, Writable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 import { planInstall, applyInstall, loadInstallation, recover } from '../lib/install.mjs';
 import { hash, atomicWrite } from '../lib/files.mjs';
 import { lifecycleConfig } from '../lib/lifecycle-config.mjs';
@@ -15,6 +16,7 @@ import { adapterV1, adapterV2 } from '../lib/opencode.mjs';
 import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
 import { VERSION } from '../lib/config.mjs';
 import { Outbox } from '../lib/outbox.mjs';
+import { Dispatcher } from '../lib/dispatcher.mjs';
 import { normalizeHook } from '../lib/capture.mjs';
 import { main } from '../lib/cli.mjs';
 
@@ -168,6 +170,44 @@ test('real loopback IPC rejects foreign Origin, Host and nonce; status never ret
 test('oversized and malformed native input is rejected without log or source files', async () => {
   await assert.rejects(boundedInput(Readable.from(['x'.repeat(262145)])),/hook_input_too_large/);
   await assert.rejects(boundedInput(Readable.from(['{bad}'])),/invalid_hook_input/);
+});
+
+test('capture IPC waits for both authorized admission calls', async t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root);
+  const config = lifecycleConfig(root, data);
+  const queue = new Outbox(config.directory, config.binding);
+  const calls = [];
+  const dispatcher = new Dispatcher(config, queue, { connection: { async tool(name, args) {
+    calls.push(name);
+    await delay(1250);
+    if (name === 'capture_policy') return { project_id: 'alpha', capture_mode: 'summary', capture_allowed: true };
+    assert.equal(name, 'event_status');
+    return { found: false, project_id: 'alpha', event_id: args.event_id };
+  } } });
+  const handle = await startDispatcher(config, { queue, dispatcher, tickMs: 60000 });
+  try {
+    const admitted = await ipc(config, '/capture', {
+      runtime: 'claude', event: 'Stop', input: { cwd: root, session_id: 'fixture' }, delivery_id: 'fixture',
+    });
+    assert.equal(admitted.status, 'pending');
+    assert.deepEqual(calls, ['capture_policy', 'event_status']);
+  } finally {
+    // The server can finish admission after the client disconnects.
+    if (!queue.status().records) await delay(700);
+    await handle.close();
+  }
+});
+
+test('status IPC surfaces an unavailable dispatcher as a safe diagnostic', async t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root);
+  const config = lifecycleConfig(root, data);
+  const handle = await startDispatcher(config);
+  await handle.close();
+  await assert.rejects(ipc(config, '/status', {}, { endpoint: handle.endpoint }), { code: 'dispatcher_unavailable' });
 });
 
 test('legacy live endpoints are rejected without IPC contact and doctor diagnoses the runtime', async t => {
