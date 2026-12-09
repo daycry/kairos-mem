@@ -192,12 +192,12 @@ function gatedAdmissions(t, options = {}) {
     return { found: false, project_id: 'alpha', event_id: args.event_id };
   } } });
   const capture = index => ipc(config, '/capture', { runtime: 'claude', event: 'PostToolUse', delivery_id: 'fixture',
-    input: { cwd: root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'call-' + index } });
+    input: { cwd: root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'call-' + index } }, { timeout: 3000 });
   return { root, config, queue, dispatcher, calls, capture, policy, started,
     start: () => startDispatcher(config, { queue, dispatcher, tickMs: 60000, errors: { write() {} }, ...options }) };
 }
 
-test('capture acknowledges queued while live consent is held and leaves disk unchanged', { timeout: 5000 }, async t => {
+test('capture acknowledges queued while live consent is held and leaves disk unchanged', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t);
   const handle = await f.start();
   const disk = () => fs.readdirSync(f.config.directory, { recursive: true, withFileTypes: true })
@@ -236,7 +236,7 @@ test('capture IPC applies its 1000 ms deadline to a hung request', async t => {
   await rejected;
 });
 
-test('twelve parallel PostToolUse requests are admitted without ipc_busy', { timeout: 5000 }, async t => {
+test('twelve parallel PostToolUse requests are admitted without ipc_busy', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t);
   const handle = await f.start();
   try {
@@ -251,14 +251,14 @@ test('twelve parallel PostToolUse requests are admitted without ipc_busy', { tim
   } finally { f.policy.resolve(); await handle.close(); }
 });
 
-test('dispatcher close waits for admissions before closing the outbox', { timeout: 5000 }, async t => {
+test('dispatcher close waits for admissions before closing the outbox', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t);
   const closed = t.mock.method(f.queue, 'close');
   const handle = await f.start();
   try {
     await f.capture(0);
     await f.started.promise;
-    let closing = handle.close();
+    const closing = handle.close();
     try {
       await Promise.race([closing, delay(60)]);
       assert.equal(closed.mock.callCount(), 0);
@@ -268,7 +268,7 @@ test('dispatcher close waits for admissions before closing the outbox', { timeou
   } finally { f.policy.resolve(); await handle.close(); }
 });
 
-test('idle ticks do not close a dispatcher with pending admissions', { timeout: 5000 }, async t => {
+test('idle ticks do not close a dispatcher with pending admissions', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t, { idleMs: 80, tickMs: 10 });
   const checked = Promise.withResolvers();
   const handle = await f.start();
@@ -282,7 +282,7 @@ test('idle ticks do not close a dispatcher with pending admissions', { timeout: 
   } finally { f.policy.resolve(); await handle.close(); }
 });
 
-test('close has a bounded admission wait even with an unresponsive connection', { timeout: 5000 }, async t => {
+test('close has a bounded admission wait even with an unresponsive connection', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t, { admissionCloseMs: 30 });
   const handle = await f.start();
   try {

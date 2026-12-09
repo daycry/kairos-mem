@@ -134,6 +134,14 @@ test('pending admission bytes are bounded and ignored hooks take no slot', async
   assert.equal(f.dispatcher.status().admission_pending, 0);
 });
 
+test('locally disabled capture never takes an admission slot', t => {
+  const f = fixture(t);
+  f.config.capture = 'off';
+  assert.deepEqual(f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse'),
+    { status: 'ignored', reason: 'capture_off' });
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+});
+
 test('completed admissions release slots for another full batch', async t => {
   const f = fixture(t);
   for (let wave = 0; wave < 2; wave++) {
