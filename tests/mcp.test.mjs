@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { keyFileWarnings } from '../lib/files.mjs';
 import { randomUUID } from 'node:crypto';
 import childProcess from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
@@ -172,6 +173,55 @@ test('Windows doctor detects a synchronized root and tolerates a failed ACL comm
   assert.deepEqual(result.warnings, ['key_file_synced']);
   assert.equal(JSON.stringify(result).includes(f.secret), false);
 });
+test('doctor expands Windows short paths and detects synchronized locations', t => {
+  platform(t, 'win32');
+  t.mock.method(childProcess, 'execFileSync', () => '');
+  const forms = [
+    'Library/CloudStorage/Other', 'OneDrive', 'OneDrive - X', 'OneDrive-X', 'Dropbox',
+    'Dropbox (X)', 'Dropbox-X', 'GoogleDrive-X', 'Google Drive-X', 'My Drive', 'Mi unidad',
+    'Shared drives', 'Unidades compartidas', 'iCloud Drive', 'iCloudDrive', 'Mobile Documents',
+  ];
+  let resolved;
+  t.mock.method(fs.realpathSync, 'native', name => /(?:SYNCR~1|short)/i.test(name) ? resolved : name);
+  for (const form of forms) {
+    resolved = 'X:/' + form.toUpperCase() + '/key';
+    assert.deepEqual(keyFileWarnings('X:\\SYNCR~1\\key'), ['key_file_synced'], form);
+  }
+  for (const variable of ['OneDrive', 'OneDriveCommercial', 'OneDriveConsumer', 'LOCALAPPDATA', 'APPDATA']) {
+    const original = process.env[variable];
+    t.after(() => { if (original === undefined) delete process.env[variable]; else process.env[variable] = original; });
+    process.env[variable] = variable.endsWith('APPDATA') ? 'X:\\profile' : 'X:\\relocated';
+    resolved = 'x:\\RELOCATED\\key';
+    if (variable.endsWith('APPDATA')) {
+      const read = t.mock.method(fs, 'readFileSync', () => JSON.stringify({ business: { path: 'X:\\relocated' } }));
+      assert.deepEqual(keyFileWarnings('X:\\short\\key'), ['key_file_synced'], variable);
+      read.mock.restore();
+    } else assert.deepEqual(keyFileWarnings('X:\\short\\key'), ['key_file_synced'], variable);
+    delete process.env[variable];
+  }
+});
+
+test('install and doctor reject an open POSIX key by error code', async t => {
+  const f = installed(t);
+  const originalStat = fs.statSync, originalFstat = fs.fstatSync;
+  // Unit-test the POSIX branch even when this suite runs on Windows.
+  platform(t, 'linux');
+  t.mock.method(fs, 'statSync', (target, ...args) => {
+    const stat = originalStat(target, ...args);
+    if (target === f.keyFile) stat.mode = 0o100644;
+    return stat;
+  });
+  t.mock.method(fs, 'fstatSync', (fd, ...args) => {
+    const stat = originalFstat(fd, ...args);
+    stat.mode = 0o100644;
+    return stat;
+  });
+  const denied = error => error instanceof KairosError && error.code === 'key_file_too_open';
+  assert.throws(() => planInstall({ root: f.root, keyFile: f.keyFile, project: 'alpha',
+    url: 'http://127.0.0.1:5173', clients: ['claude'] }), denied);
+  await assert.rejects(doctor(f.root), denied);
+});
+
 const mcpServer = { async request() { return null; }, async call(id, method) {
   if (method === 'tools/list') return { tools: [...REQUIRED_TOOLS].map(name => ({ name })) };
   if (method === 'tools/call') return { structuredContent: { projects: [{ id: 'alpha' }] } };
