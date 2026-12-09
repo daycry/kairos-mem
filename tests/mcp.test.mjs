@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import childProcess from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 import { MCPTransport, bridge, MAX_REQUEST, MAX_RESPONSE } from '../lib/mcp.mjs';
 import { KairosError } from '../lib/errors.mjs';
@@ -13,13 +14,44 @@ import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
 
 function fixture(t) {
   const temp=fs.realpathSync.native(os.tmpdir()),root=path.join(temp,'kairos-mcp-test-'+randomUUID());fs.mkdirSync(root);
-  const key=path.join(root,'private.key'),secret='synthetic-kairos-credential-for-fixtures';fs.writeFileSync(key,secret);
+  const key=path.join(root,'private.key'),secret='synthetic-kairos-credential-for-fixtures';fs.writeFileSync(key,secret,{mode:0o600});
   t.after(()=>{assert.equal(path.dirname(root),temp);assert.ok(path.basename(root).startsWith('kairos-mcp-test-'));assert.equal(fs.lstatSync(root).isSymbolicLink(),false);fs.rmSync(root,{recursive:true,force:true});});
   return{key,secret};
 }
 function sink(){let content='';return{value:new Writable({write(chunk,enc,done){content+=chunk.toString();done();}}),get content(){return content;}};}
 const message=(id=1,method='tools/list')=>({jsonrpc:'2.0',id,method,params:{}});
 const reply=(id,result={})=>new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'content-type':'application/json'}});
+
+function platform(t, value) {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...original, value });
+  t.after(() => Object.defineProperty(process, 'platform', original));
+}
+
+test('POSIX key modes 0644 and 0640 refuse before sending and 0600 works', async t => {
+  const { key, secret } = fixture(t);
+  platform(t, 'linux');
+  let mode = 0o644;
+  const fstat = fs.fstatSync;
+  t.mock.method(fs, 'fstatSync', (...args) => {
+    const info = fstat(...args);
+    info.mode = (info.mode & ~0o777) | mode;
+    return info;
+  });
+  const fetcher = t.mock.fn(async (_url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer ' + secret);
+    return reply(1);
+  });
+  const transport = new MCPTransport('http://127.0.0.1:5173', key, { fetcher });
+  for (const unsafe of [0o644, 0o640]) {
+    mode = unsafe;
+    await assert.rejects(transport.request(message()), { message: 'key_file_too_open' });
+    assert.equal(fetcher.mock.callCount(), 0);
+  }
+  mode = 0o600;
+  assert.equal((await transport.request(message())).id, 1);
+  assert.equal(fetcher.mock.callCount(), 1);
+});
 
 test('HTTP bridge preserves IDs, bearer auth, the fixed MCP endpoint and session/protocol headers',async t=>{
   const f=fixture(t),calls=[];
@@ -103,7 +135,7 @@ const DAY_MS = 86400000, NOW = Date.parse('2026-11-27T10:00:00Z');
 function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests') {
   const parent = fs.realpathSync.native(os.tmpdir()), base = path.join(parent, 'kairos-doctor-key-test-' + randomUUID()); fs.mkdirSync(base);
   const root = path.join(base, 'project'); fs.mkdirSync(root);
-  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, secret);
+  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, secret, { mode: 0o600 });
   t.after(() => { assert.equal(path.dirname(base), parent); assert.ok(path.basename(base).startsWith('kairos-doctor-key-test-')); fs.rmSync(base, { recursive: true, force: true }); });
   applyInstall(planInstall({ root, keyFile, project: 'alpha', url: 'http://127.0.0.1:5173', clients: ['claude'], openCodeVersion: 2,
     automation: { capture: 'off', context: 'off', state_directory: path.join(base, 'private-state') } }));
@@ -111,6 +143,35 @@ function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests') {
   fs.mkdirSync(path.dirname(file), { recursive: true });  // the tests write records of their own there
   return { root, base, keyFile, secret, file };
 }
+
+test('Windows doctor reports shared access without blocking online checks', async t => {
+  const f = installed(t);
+  platform(t, 'win32');
+  const icacls = t.mock.method(childProcess, 'execFileSync', () =>
+    'fixture.key BUILTIN\\Users:(I)(RX)\r\n            BUILTIN\\Administrators:(I)(F)\r\n');
+  const result = await doctor(f.root, { online: true, transport: mcpServer, now: () => NOW });
+  assert.equal(icacls.mock.callCount(), 1);
+  assert.equal(result.status, 'ready');
+  assert.deepEqual(result.warnings, ['key_file_acl_open']);
+  assert.equal(JSON.stringify(result).includes(f.secret), false);
+});
+
+test('Windows doctor detects a synchronized root and tolerates a failed ACL command', async t => {
+  const f = installed(t);
+  platform(t, 'win32');
+  const original = process.env.OneDriveCommercial;
+  process.env.OneDriveCommercial = f.base;
+  t.after(() => {
+    if (original === undefined) delete process.env.OneDriveCommercial;
+    else process.env.OneDriveCommercial = original;
+  });
+  const icacls = t.mock.method(childProcess, 'execFileSync', () => { throw Error('ACL fixture failure'); });
+  const result = await doctor(f.root);
+  assert.equal(icacls.mock.callCount(), 1);
+  assert.equal(result.status, 'configured');
+  assert.deepEqual(result.warnings, ['key_file_synced']);
+  assert.equal(JSON.stringify(result).includes(f.secret), false);
+});
 const mcpServer = { async request() { return null; }, async call(id, method) {
   if (method === 'tools/list') return { tools: [...REQUIRED_TOOLS].map(name => ({ name })) };
   if (method === 'tools/call') return { structuredContent: { projects: [{ id: 'alpha' }] } };

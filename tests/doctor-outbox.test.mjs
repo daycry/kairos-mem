@@ -18,7 +18,7 @@ const iso = ms => new Date(ms).toISOString();
 function fixture(t, automation = { capture: 'summary', context: 'auto' }) {
   const parent = fs.realpathSync.native(os.tmpdir()), base = path.join(parent, 'kairos-doctor-outbox-test-' + randomUUID()); fs.mkdirSync(base);
   const root = path.join(base, 'project'); fs.mkdirSync(root);
-  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, 'synthetic-private-kairos-token');
+  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, 'synthetic-private-kairos-token', { mode: 0o600 });
   const options = { root, keyFile, project: 'alpha', url: 'http://127.0.0.1:5173', clients: ['claude'], openCodeVersion: 2, automation: { ...automation, state_directory: path.join(base, 'private-state') } };
   t.after(() => { assert.equal(path.dirname(base), parent); assert.ok(path.basename(base).startsWith('kairos-doctor-outbox-test-')); fs.rmSync(base, { recursive: true }); });
   applyInstall(planInstall(options));

@@ -15,7 +15,7 @@ function fixture(t) {
   const temporary = fs.realpathSync.native(os.tmpdir());
   const base = path.join(temporary, 'kairos-node-test-' + randomUUID());
   fs.mkdirSync(base); const root = path.join(base, 'project'); fs.mkdirSync(root);
-  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, 'synthetic-kairos-credential-for-tests');
+  const keyFile = path.join(base, 'private.key'); fs.writeFileSync(keyFile, 'synthetic-kairos-credential-for-tests', { mode: 0o600 });
   t.after(() => {
     const target = path.resolve(base);
     assert.equal(path.dirname(target), temporary); assert.ok(path.basename(target).startsWith('kairos-node-test-'));
