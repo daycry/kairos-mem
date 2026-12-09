@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { normalizeHook, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
+import { normalizeHook, canonical, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
 import { sanitizeText, sanitizeTree } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { KairosError } from '../lib/errors.mjs';
@@ -18,6 +18,45 @@ function fixture(t) {
   const input = { cwd: project, session_id: 'session-1', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'call-1', tool_input: { command: 'echo SECRET_RAW_COMMAND' }, tool_response: { output: 'RAW_RESULT', exit_code: 0 } };
   return { root, project, options, input, state: path.join(root, 'private-state'), binding: digest({ project }) };
 }
+
+function budgetCase(row) {
+  let value = row.fill.repeat(row.repeat);
+  for (const layer of row.layers) {
+    if (layer === 'capture') return { input: { command: 'ls' }, result: value, status: 'completed', tool: 'bash' };
+    if (layer === 'key') value = { [value]: null };
+    if (layer === 'object' || layer === 'ascii-object') value = { body: value, status: 200 };
+    value = JSON.stringify(value);
+    if (layer === 'ascii-object') value = value.replaceAll('é', String.raw`\u00e9`);
+  }
+  return value;
+}
+
+test('shared privacy budget cases use exactly the capture wire text', t => {
+  const f = fixture(t);
+  const cases = JSON.parse(fs.readFileSync(new URL('./privacy-budget-cases.json', import.meta.url), 'utf8'));
+  for (const row of cases) {
+    const value = budgetCase(row);
+    const capture = typeof value === 'object';
+    const wire = capture ? canonical(value) : value;
+    const scanners = [() => sanitizeText(wire).value];
+    if (capture) scanners.push(() => normalizeHook('claude', { ...f.input, tool_input: value.input, tool_response: value.result },
+      { ...f.options, mode: 'full' }).event.payload.content);
+    else scanners.push(() => sanitizeTree({ result: wire, unrelated: 'x'.repeat(10000) }).value.result);
+    for (const scan of scanners) {
+      if (row.accept) assert.equal(scan(), wire, row.name);
+      else assert.throws(scan, { code: 'invalid_capture_text' }, row.name);
+    }
+  }
+});
+
+test('bare JWT scanning preserves exact segment lengths, alphabet and prefix', () => {
+  const token = 'eyJa_b-cdef.a_bc-def.a-bc_def';
+  assert.equal(sanitizeText('(' + token + ')').value, '([REDACTED])');
+  for (const value of ['x' + token, 'EYJ' + token.slice(3), token.replace('cdef.', 'cde.'),
+    token.replace('a_bc-def.', 'a_bc-de.'), token.slice(0, -1), token.split('.').slice(0, 2).join('.')]) {
+    assert.equal(sanitizeText(value).value, value);
+  }
+});
 
 test('capture ceiling requires both opt-ins; summary never copies raw prompts/tool bodies or final answers', t => {
   const f = fixture(t);
@@ -144,13 +183,19 @@ test('sanitizer scales with document size', () => {
   }
 });
 
-test('the maximum privacy text stays within the measured wall budget', () => {
-  const value = costInput(textStress.dsn_repeated, 262144);
+test('the full capture request stays within the measured wall budget', t => {
+  const f = fixture(t);
+  const nested = value => JSON.stringify(JSON.stringify(JSON.stringify(value)));
+  const text = nested(costInput(textStress.dsn_pairs, 49_500));
+  const input = { ...f.input, tool_input: { command: text }, tool_response: { output: text } };
+  const expected = canonical({ input: input.tool_input, result: input.tool_response, tool: 'bash', status: 'completed' });
+  assert.ok(expected.length >= 99_000 && expected.length <= 100_000);
   let elapsed;
   for (let attempt = 0; attempt < 3; attempt++) {
     const start = performance.now();
-    assert.equal(sanitizeText(value).value, value);
+    const capture = normalizeHook('claude', input, { ...f.options, mode: 'full' });
     elapsed = performance.now() - start;
+    assert.equal(capture.event.payload.content, expected);
     if (elapsed <= 400) break;
   }
   assert.ok(elapsed <= 400, elapsed + ' ms');

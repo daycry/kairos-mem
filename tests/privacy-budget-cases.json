@@ -1,0 +1,105 @@
+[
+  {
+    "name": "four string levels",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string"
+    ],
+    "accept": true
+  },
+  {
+    "name": "five string levels",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "string"
+    ],
+    "accept": false
+  },
+  {
+    "name": "six object levels",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "object",
+      "object",
+      "object",
+      "object",
+      "object",
+      "object"
+    ],
+    "accept": false
+  },
+  {
+    "name": "five escaped Unicode object levels",
+    "fill": "é",
+    "repeat": 2000,
+    "layers": [
+      "ascii-object",
+      "ascii-object",
+      "ascii-object",
+      "ascii-object",
+      "ascii-object"
+    ],
+    "accept": true
+  },
+  {
+    "name": "five Unicode object levels",
+    "fill": "🌳",
+    "repeat": 2000,
+    "layers": [
+      "object",
+      "object",
+      "object",
+      "object",
+      "object"
+    ],
+    "accept": false
+  },
+  {
+    "name": "nested serialized key",
+    "fill": "x",
+    "repeat": 350,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "key"
+    ],
+    "accept": false
+  },
+  {
+    "name": "cross PostToolUse accepted",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "capture"
+    ],
+    "accept": true
+  },
+  {
+    "name": "cross PostToolUse rejected",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "capture"
+    ],
+    "accept": false
+  }
+]
