@@ -17,6 +17,7 @@ import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
 import { VERSION } from '../lib/config.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { Dispatcher } from '../lib/dispatcher.mjs';
+import { KairosError } from '../lib/errors.mjs';
 import { normalizeHook } from '../lib/capture.mjs';
 import { main } from '../lib/cli.mjs';
 
@@ -69,7 +70,7 @@ test('unrelated hooks added after installation preserve order and do not disable
 test('plugin host executable differs from Node while validation and daemon launch use the registered runtime', async t => {
   const f=fixture(t); applyInstall(planInstall(f.options));
   const original=process.execPath; let handlePromise,launched=false;
-  const fake={running:false,async tick(){},status(){return {records:0};},async capture(){return {status:'pending'};},async context(){return {context:'fixture memory'};}};
+  const fake={running:false,async tick(){},status(){return {records:0};},enqueueCapture(){return {status:'pending'};},async context(){return {context:'fixture memory'};}};
   try {
     process.execPath=path.join(f.base,'opencode.exe');
     const {data}=loadInstallation(f.root); assert.equal(data.node,fs.realpathSync.native(original));
@@ -148,7 +149,7 @@ test('real loopback IPC rejects foreign Origin, Host and nonce; status never ret
   const f = fixture(t); applyInstall(planInstall(f.options)); const { data } = loadInstallation(f.root);
   const config = lifecycleConfig(f.root,data), calls = [];
   const dispatcher = { running: false, async tick() {}, status() { return { records: 0 }; },
-    async capture(...args) { calls.push(args); return { status: 'pending' }; }, async context() { return { context: 'authorized evidence' }; } };
+    enqueueCapture(...args) { calls.push(args); return { status: 'pending' }; }, async context() { return { context: 'authorized evidence' }; } };
   const handle = await startDispatcher(config,{ dispatcher, tickMs: 60000, errors: { write() {} } });
   t.after(() => handle.close());
   assert.deepEqual(await ipc(config,'/status'),{ records: 0,runtime_version:VERSION,ipc_schema:2 });
@@ -172,32 +173,79 @@ test('oversized and malformed native input is rejected without log or source fil
   await assert.rejects(boundedInput(Readable.from(['{bad}'])),/invalid_hook_input/);
 });
 
-test('capture IPC waits for both authorized admission calls', async t => {
+test('a hook returns in under one second and persists only after live consent', async t => {
   const f = fixture(t);
   applyInstall(planInstall(f.options));
   const { root, data } = loadInstallation(f.root);
   const config = lifecycleConfig(root, data);
   const queue = new Outbox(config.directory, config.binding);
   const calls = [];
+  let release, started;
+  const policyGate = new Promise(resolve => { release = resolve; });
+  const policyStarted = new Promise(resolve => { started = resolve; });
   const dispatcher = new Dispatcher(config, queue, { connection: { async tool(name, args) {
     calls.push(name);
+    if (name === 'capture_policy') {
+      started();
+      await delay(1250);
+      await policyGate;
+      return { project_id: 'alpha', capture_mode: 'summary', capture_allowed: true };
+    }
     await delay(1250);
-    if (name === 'capture_policy') return { project_id: 'alpha', capture_mode: 'summary', capture_allowed: true };
     assert.equal(name, 'event_status');
     return { found: false, project_id: 'alpha', event_id: args.event_id };
   } } });
   const handle = await startDispatcher(config, { queue, dispatcher, tickMs: 60000 });
+  const disk = () => fs.readdirSync(config.directory, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)).sort()
+    .map(file => [file, hash(fs.readFileSync(file))]);
+  const before = disk();
+  let errors = '';
   try {
-    const admitted = await ipc(config, '/capture', {
-      runtime: 'claude', event: 'Stop', input: { cwd: root, session_id: 'fixture' }, delivery_id: 'fixture',
-    });
-    assert.equal(admitted.status, 'pending');
+    const startedAt = performance.now();
+    const hook = runHook({ root, runtime: 'claude', event: 'Stop',
+      input: Readable.from([JSON.stringify({ cwd: root, session_id: 'fixture' })]),
+      output: { write() {} }, errors: { write(chunk) { errors += chunk; } } });
+    await policyStarted;
+    try {
+      const completed = await Promise.race([hook.then(() => true), delay(1000).then(() => false)]);
+      assert.equal(completed, true, 'hook still waits for live consent');
+      assert.ok(performance.now() - startedAt < 1000);
+      assert.equal(errors, '');
+      assert.equal(queue.status().records, 0);
+      assert.deepEqual(disk(), before);
+    } finally { release(); }
+    await hook;
+    const until = performance.now() + 5000;
+    while (!queue.status().records && performance.now() < until) await delay(20);
     assert.deepEqual(calls, ['capture_policy', 'event_status']);
-  } finally {
-    // The server can finish admission after the client disconnects.
-    if (!queue.status().records) await delay(700);
-    await handle.close();
-  }
+    assert.equal(queue.status().records, 1);
+    assert.notDeepEqual(disk(), before);
+  } finally { release(); await handle.close(); }
+});
+
+test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const queue = new Outbox(config.directory, config.binding);
+  const dispatcher = new Dispatcher(config, queue, { connection: { async tool() {
+    throw new KairosError('invalid_capture_policy');
+  } } });
+  const handle = await startDispatcher(config, { queue, dispatcher, tickMs: 60000, errors: { write() {} } });
+  try {
+    await assert.rejects(ipc(config, '/capture', { runtime: 'claude', event: 'Stop',
+      input: { cwd: root, session_id: '../fixture' }, delivery_id: 'fixture' }),
+    error => error instanceof KairosError && error.code === 'invalid_capture_session');
+    const reply = await ipc(config, '/capture', { runtime: 'claude', event: 'Stop',
+      input: { cwd: root, session_id: 'fixture' }, delivery_id: 'fixture' });
+    assert.equal(reply.status, 'queued');
+    const status = await ipc(config, '/status');
+    assert.equal(status.error_code, 'invalid_capture_policy');
+    assert.equal(status.records, 0);
+    const diagnosis = await doctor(root);
+    assert.equal(diagnosis.admission_error_code, 'invalid_capture_policy');
+    assert.equal(diagnosis.status, 'degraded');
+  } finally { await handle.close(); }
 });
 
 test('status IPC surfaces an unavailable dispatcher as a safe diagnostic', async t => {
@@ -411,7 +459,7 @@ test('a failed context read cannot block the agent or suppress independently aut
   const f = fixture(t); applyInstall(planInstall(f.options)); const { data } = loadInstallation(f.root);
   const config = lifecycleConfig(f.root,data); let captures = 0, output = '', errors = '';
   const dispatcher = { running: false, status() { return { records: 0 }; }, async tick() {},
-    async context() { throw new Error('INTERNAL MUST NOT LEAK'); }, async capture() { captures++; return { status: 'pending' }; } };
+    async context() { throw new Error('INTERNAL MUST NOT LEAK'); }, enqueueCapture() { captures++; return { status: 'pending' }; } };
   const handle = await startDispatcher(config,{ dispatcher, tickMs: 60000, errors: { write() {} } }); t.after(() => handle.close());
   const code = await runHook({ root: f.root, runtime: 'codex', event: 'SessionStart',
     input: Readable.from([JSON.stringify({ cwd: f.root, session_id: 's1' })]),
