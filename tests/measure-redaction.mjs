@@ -51,8 +51,8 @@ function jsonArray(sample) {
 }
 
 // Dense near-misses and long single fields complement the successful current
-// cases above. Keep these out of the default timing assertions.
-const textStress = {
+// cases above.
+export const textStress = {
   dotted_names: filled('', 'a.'),
   dsn_colons: filled('x://', ':'),
   dsn_repeated: filled('', 'a://u:p'),
@@ -65,11 +65,14 @@ const textStress = {
   backslashes_assignment: filled('', '\\', 'password=x'),
   quote_unclosed: filled('password="', '\\'),
   private_open_spacing: filled('<', ' ', 'private'),
+  private_candidate_near_miss: filled('<', ' ', 'public'),
   private_close_spacing: filled('<private>< /', '\t', 'private>'),
   private_tail_spacing: filled('<private', ' ', 'x'),
   pem_nested_openers: filled('', '-----BEGIN ENCRYPTED PRIVATE KEY-----\n'),
   dsn_long_scheme: filled('', 'a.+-1', '://user:fixture@host'),
   dsn_long_host: filled('x://u:p@', 'h'),
+  dsn_host_chain: filled('', 'h://u:p@', 'h'),
+  jwt_dash: filled('', 'eyJ-'),
   openai_long: filled('sk-svcacct-', 'A'),
   aws_near_misses: 'AKIA' + 'A'.repeat(15) + ' AKIA' + 'B'.repeat(17) + ' ',
   provider_long: filled('github_pat_', 'A_'),
@@ -103,7 +106,7 @@ const textStress = {
   surrogate_low: filled('', 'a', '\udc00'),
 };
 
-const textErrors = {
+export const textErrors = {
   pem_missing_end: 'invalid_private_key_block',
   private_unclosed: 'invalid_private_block',
   quote_unclosed: 'invalid_secret_assignment',
@@ -120,7 +123,7 @@ const secretNames = 'password passwd pwd passphrase secret token credential cred
   + 'accessKey accessKeyId access_key_id secret-access-key access.token clientSecret private_key '
   + 'connection_string authorization cookie dsn pgpassword';
 
-function withExpectedError(rule, errorCode) {
+export function withExpectedError(rule, errorCode) {
   return text => {
     const expected = typeof errorCode === 'function' ? errorCode(text) : errorCode;
     if (!expected) return rule(text);

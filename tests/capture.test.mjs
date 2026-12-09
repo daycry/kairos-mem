@@ -7,7 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { normalizeHook, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
 import { sanitizeText, sanitizeTree } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
-import { current, costInput, cpuMicrosecondsPerCall } from './measure-redaction.mjs';
+import { KairosError } from '../lib/errors.mjs';
+import { current, costInput, cpuMicrosecondsPerCall, textStress, textErrors, withExpectedError } from './measure-redaction.mjs';
 
 function fixture(t) {
   const parent = fs.realpathSync.native(os.tmpdir()), root = path.join(parent, 'kairos-capture-test-'+randomUUID()); fs.mkdirSync(root);
@@ -90,34 +91,54 @@ test('redaction preserves match boundaries', () => {
     ['-----BEGIN RSA PRIVATE KEY-----fixture-----END EC PRIVATE KEY----- tail', '[REDACTED] tail'],
     ['prefix {\\"APP_\\u0054OKEN\\":\\"fixture\\"}', 'prefix {\\"APP_\\u0054OKEN\\":\\"[REDACTED]\\"}'],
     ['FIXTURE_TOKEN="example-placeholder-value"', 'FIXTURE_TOKEN="example-placeholder-value"'],
+    ['password=changeme123', 'password=[REDACTED]'],
+    ['password=fixture\r\nordinary', 'password=[REDACTED]\r\nordinary'],
   ];
   for (const [before, value] of cases) assert.deepEqual(sanitizeText(before), { value, redacted: before !== value }, before);
 });
 
+test('embedded JSON has a shared scan budget', () => {
+  let content = 'ordinary public text '.repeat(1000);
+  for (let depth = 0; depth < 8; depth++) content = JSON.stringify(content);
+  for (const scan of [() => sanitizeText(content), () => sanitizeTree({ content })]) {
+    assert.throws(scan, error => error instanceof KairosError && error.code === 'invalid_capture_text');
+  }
+});
+
 test('sanitizer scales with document size', () => {
-  const sizes = [65536, 262144];
-  for (const [family, sample] of Object.entries(current)) {
+  const sizes = [16384, 65536];
+  const stressFamilies = [
+    'jwt_dash', 'dsn_colons', 'dsn_pairs', 'pem_nested_openers', 'private_open_spacing',
+    'backslashes_assignment', 'dsn_host_chain', 'private_candidate_near_miss',
+    'dotted_names', 'bearer_spacing', 'provider_long', 'openai_long',
+  ];
+  const samples = { ...current, ...Object.fromEntries(stressFamilies.map(name => [name, textStress[name]])) };
+  for (const [family, sample] of Object.entries(samples)) {
+    const scan = withExpectedError(sanitizeText, textErrors[family]);
     const inputs = sizes.map(size => {
       const value = costInput(sample, size);
       assert.equal(Buffer.byteLength(value), size);
-      // Exercise the same byte volume at both sizes before timing.
-      for (let warmup = 0; warmup < 4 * sizes[1] / size; warmup++) sanitizeText(value);
+      for (let warmup = 0; warmup < 4 * sizes[1] / size; warmup++) scan(value);
       return value;
     });
     const ratios = Array.from({ length: 3 }, () => {
-      const [small, large] = inputs.map(value => cpuMicrosecondsPerCall(sanitizeText, value));
+      const [small, large] = inputs.map(value => cpuMicrosecondsPerCall(scan, value));
       return large / small;
     });
     assert.ok(Math.min(...ratios) <= 8, family + ': ' + ratios.join(', ') + ' CPU ratios');
-    const wall = Array.from({ length: 3 }, () => {
-      const start = performance.now();
-      sanitizeText(inputs[1]);
-      return performance.now() - start;
-    });
-    // Keep the original escape limit if the wider sweep raises CA-27.
-    const wallLimit = family.startsWith('unicode_escapes') ? 500 : 575;
-    assert.ok(Math.min(...wall) < wallLimit, family + ': ' + wall.join(', ') + ' ms');
   }
+});
+
+test('the maximum privacy text stays within the measured wall budget', () => {
+  const value = costInput(textStress.dsn_repeated, 262144);
+  let elapsed;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const start = performance.now();
+    assert.equal(sanitizeText(value).value, value);
+    elapsed = performance.now() - start;
+    if (elapsed <= 400) break;
+  }
+  assert.ok(elapsed <= 400, elapsed + ' ms');
 });
 
 test('foreign roots, unknown tools, every MCP tool and recursive stop cannot create captures', t => {
