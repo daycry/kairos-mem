@@ -92,9 +92,24 @@ test('redaction preserves match boundaries', () => {
     ['prefix {\\"APP_\\u0054OKEN\\":\\"fixture\\"}', 'prefix {\\"APP_\\u0054OKEN\\":\\"[REDACTED]\\"}'],
     ['FIXTURE_TOKEN="example-placeholder-value"', 'FIXTURE_TOKEN="example-placeholder-value"'],
     ['password=changeme123', 'password=[REDACTED]'],
-    ['password=fixture\r\nordinary', 'password=[REDACTED]\r\nordinary'],
   ];
   for (const [before, value] of cases) assert.deepEqual(sanitizeText(before), { value, redacted: before !== value }, before);
+});
+
+test('credential redaction preserves overlapping quote, CRLF, name width and DSN boundaries', () => {
+  const name128 = String.raw`9\u0041` + 'a'.repeat(117) + '_TOKEN';
+  const name129 = String.raw`9\u0041` + 'a'.repeat(118) + '_TOKEN';
+  const cases = [
+    [String.raw`password=x:\"token="fixture"`, 'password=[REDACTED]"token="fixture"'],
+    ['password=fixture\r\nordinary', 'password=[REDACTED]\r\nordinary'],
+    ['token=${FIXTURE}\r\nordinary', 'token=${FIXTURE}\r\nordinary'],
+    ['prefix ' + name128 + '=fixture', 'prefix ' + name128 + '=[REDACTED]'],
+    ['prefix ' + name129 + '=fixture', 'prefix ' + name129 + '=fixture'],
+    ['mongodb://u:p@one.invalid,two.invalid:27017/db?next=amqp://v:q@three.invalid tail', '[REDACTED] tail'],
+  ];
+  for (const [before, value] of cases) {
+    assert.deepEqual(sanitizeText(before), { value, redacted: before !== value }, before);
+  }
 });
 
 test('embedded JSON has a shared scan budget', () => {
