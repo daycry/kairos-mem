@@ -201,6 +201,18 @@ test('doctor expands Windows short paths and detects synchronized locations', t 
   }
 });
 
+test('macOS doctor detects CloudStorage and configured sync roots', t => {
+  platform(t, 'darwin');
+  assert.deepEqual(keyFileWarnings('/fixture/Library/CloudStorage/Other/key'), ['key_file_synced']);
+  const original = process.env.OneDriveConsumer;
+  t.after(() => {
+    if (original === undefined) delete process.env.OneDriveConsumer;
+    else process.env.OneDriveConsumer = original;
+  });
+  process.env.OneDriveConsumer = '/fixture/Relocated';
+  assert.deepEqual(keyFileWarnings('/fixture/relocated/key'), ['key_file_synced']);
+});
+
 test('install and doctor reject an open POSIX key by error code', async t => {
   const f = installed(t);
   const originalStat = fs.statSync, originalFstat = fs.fstatSync;
