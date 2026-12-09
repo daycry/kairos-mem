@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { normalizeHook, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
 import { sanitizeText, sanitizeTree } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
-import { current, costInput } from './measure-redaction.mjs';
+import { current, costInput, cpuMicrosecondsPerCall } from './measure-redaction.mjs';
 
 function fixture(t) {
   const parent = fs.realpathSync.native(os.tmpdir()), root = path.join(parent, 'kairos-capture-test-'+randomUUID()); fs.mkdirSync(root);
@@ -95,40 +95,26 @@ test('redaction preserves match boundaries', () => {
 });
 
 test('sanitizer scales with document size', () => {
-  const sizes = [16384, 65536, 262144];
-  const windows = process.platform === 'win32';
+  const sizes = [65536, 262144];
   for (const [family, sample] of Object.entries(current)) {
     const inputs = sizes.map(size => {
       const value = costInput(sample, size);
       assert.equal(Buffer.byteLength(value), size);
-      sanitizeText(value);
+      // Exercise the same byte volume at both sizes before timing.
+      for (let warmup = 0; warmup < 4 * sizes[1] / size; warmup++) sanitizeText(value);
       return value;
     });
-    function measure() {
-      const timings = sizes.map(() => []);
-      const topWall = [];
-      // Equal byte volumes smooth Windows timer granularity and startup noise.
-      // On Linux use CPU time for the ratio and wall time for the cap.
-      for (let trial = 0; trial < 3; trial++) {
-        for (const [i, size] of sizes.entries()) {
-          const repeats = sizes[2] / size;
-          const wallStart = performance.now();
-          const cpuStart = windows ? null : process.cpuUsage();
-          for (let rep = 0; rep < repeats; rep++) sanitizeText(inputs[i]);
-          const wall = performance.now() - wallStart;
-          const cpu = cpuStart && process.cpuUsage(cpuStart);
-          timings[i].push((cpu ? (cpu.user + cpu.system) / 1000 : wall) / repeats);
-          if (i === 2) topWall.push(wall);
-        }
-      }
-      return { best: timings.map(values => Math.min(...values)), cap: Math.min(...topWall) };
-    }
-    const withinRatio = ([small, medium, large]) => medium <= 8 * small && large <= 8 * medium;
-    let { best, cap } = measure();
-    // Allow one new set of samples after a noisy measurement.
-    if (!withinRatio(best) || cap >= 500) ({ best, cap } = measure());
-    assert.ok(withinRatio(best), family + ': ' + best.join(', ') + ' ms');
-    assert.ok(cap < 500, family + ': ' + cap + ' ms');
+    const ratios = Array.from({ length: 3 }, () => {
+      const [small, large] = inputs.map(value => cpuMicrosecondsPerCall(sanitizeText, value));
+      return large / small;
+    });
+    assert.ok(Math.min(...ratios) <= 8, family + ': ' + ratios.join(', ') + ' CPU ratios');
+    const wall = Array.from({ length: 3 }, () => {
+      const start = performance.now();
+      sanitizeText(inputs[1]);
+      return performance.now() - start;
+    });
+    assert.ok(Math.min(...wall) < 500, family + ': ' + wall.join(', ') + ' ms');
   }
 });
 

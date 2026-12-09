@@ -83,6 +83,21 @@ function costCases() {
   return cases;
 }
 
+// Windows reports CPU time in roughly 15 ms ticks. Accumulate at least
+// three ticks before computing a per-call time.
+export function cpuMicrosecondsPerCall(rule, input) {
+  const minimumCpu = process.platform === 'win32' ? 45000 : 4000;
+  const batchSize = MAX_REQUEST / input.length;
+  const start = process.cpuUsage();
+  let calls = 0, cpu;
+  do {
+    for (let rep = 0; rep < batchSize; rep++) rule(input);
+    calls += batchSize;
+    cpu = process.cpuUsage(start);
+  } while (cpu.user + cpu.system < minimumCpu);
+  return (cpu.user + cpu.system) / calls;
+}
+
 function measureSample(group, pattern, bytes) {
   const [, , rule, sample] = costCases().find(([g, p]) => g === group && p === pattern);
   const input = costInput(sample, bytes);
@@ -103,13 +118,15 @@ function measureSample(group, pattern, bytes) {
     measurements.push(elapsed / repeats);
   }
   measurements.sort((left, right) => left - right);
-  return { seconds: measurements[1], worst_seconds: worst };
+  const cpu = Array.from({ length: 3 }, () => cpuMicrosecondsPerCall(rule, input));
+  cpu.sort((left, right) => left - right);
+  return { seconds: measurements[1], worst_seconds: worst, cpu_seconds: cpu[1] / 1e6 };
 }
 
 function slopeOf(points) {
   const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
   const x = points.map(row => Math.log(row.bytes));
-  const y = points.map(row => Math.log(row.seconds));
+  const y = points.map(row => Math.log(row.cpu_seconds));
   const centerX = mean(x), centerY = mean(y);
   const variance = x.reduce((sum, value) => sum + (value - centerX) ** 2, 0);
   return x.reduce((sum, value, i) => sum + (value - centerX) * (y[i] - centerY), 0) / variance;
@@ -137,7 +154,7 @@ function measureCost() {
       classification: slope === null ? 'timeout' : slope > 1.3 ? 'superlinear' : 'at_most_linear' });
   }
   return { mode: 'cost', runtime: 'node', version: process.version, maximum_bytes: MAX_REQUEST,
-    timeout_seconds: timeout / 1000, families, rows };
+    timeout_seconds: timeout / 1000, slope_basis: 'cpu_seconds', families, rows };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
