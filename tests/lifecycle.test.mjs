@@ -242,6 +242,10 @@ test('failed background admission exposes the Kairos error code without persisti
     const status = await ipc(config, '/status');
     assert.equal(status.error_code, 'invalid_capture_policy');
     assert.equal(status.records, 0);
+    dispatcher.error = 'capture_retry_limit';
+    const deliveryStatus = await ipc(config, '/status');
+    assert.equal(deliveryStatus.error_code, 'capture_retry_limit');
+    assert.equal(deliveryStatus.admission_error_code, 'invalid_capture_policy');
     const diagnosis = await doctor(root);
     assert.equal(diagnosis.admission_error_code, 'invalid_capture_policy');
     assert.equal(diagnosis.status, 'degraded');
