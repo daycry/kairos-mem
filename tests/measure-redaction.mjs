@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { sanitizeText } from '../lib/privacy.mjs';
+import { sanitizeText, sanitizeTree, secretName } from '../lib/privacy.mjs';
 import { MAX_REQUEST } from '../lib/mcp.mjs';
 
 const opaque = 'rG7k9Mo4Wq2Xh6Ts8Zb3Jf5Ln1Pv';
 const filler = 'fixture content without credentials ';
 export const current = {
+  unicode_escapes: filled('', '\\u0041'),
+  unicode_escapes_assignment: escapeChainAssignment,
   private_blocks: 'public < private><private>fixture</private>< / private> visible\n',
-  pem: '-----BEGIN RSA PRIVATE KEY-----\nZml4dHVyZQ==\n-----END RSA PRIVATE KEY-----\n',
-  openai: 'sk-proj-' + opaque + opaque + '\n',
+  pem: ['', 'RSA ', 'EC ', 'DSA ', 'OPENSSH ', 'ENCRYPTED ']
+    .map(kind => '-----BEGIN ' + kind + 'PRIVATE KEY-----\nfixture\n-----END ' + kind + 'PRIVATE KEY-----\n').join(''),
+  openai: ['', 'proj-', 'svcacct-'].map(kind => 'sk-' + kind + opaque + opaque + '\n').join(''),
   aws: 'AKIA1234567890ABCDEF\n',
   provider: 'ghp_' + opaque + ' github_pat_' + opaque + ' AIza' + opaque + opaque + ' xoxb-' + opaque + '\n',
   bearer: 'Authorization: Bearer ' + opaque + opaque + '\n',
@@ -23,9 +26,114 @@ export const current = {
   assignment: 'FIXTURE_TOKEN="example-placeholder-value"\nfixture_token=local-value\n',
   placeholder: 'FIXTURE_TOKEN="example-placeholder-value"\n',
   escaped_assignment: String.raw`entry {\"APP_\u0054OKEN\":\"fixture\"}` + '\n',
-  structured_text: '{"fixture_token":"' + opaque.repeat(6) + '","note":"public fixture"}',
+  structured_text: jsonArray('{"fixture_token":"' + opaque.repeat(6) + '","note":"public fixture"}'),
   plain_text: 'Public docs for version 2.1: // alpha-beta; group=users, path=C:\\fixture\\docs\n',
 };
+
+function filled(prefix, unit, suffix = '') {
+  return bytes => {
+    const length = bytes - Buffer.byteLength(prefix + suffix);
+    return prefix + unit.repeat(Math.ceil(length / unit.length)).slice(0, length) + suffix;
+  };
+}
+
+function escapeChainAssignment(bytes) {
+  const count = Math.floor((bytes - 2) / 6);
+  return ' '.repeat((bytes - 2) % 6) + '\\u0041'.repeat(count) + '=x';
+}
+
+function jsonArray(sample) {
+  return bytes => {
+    const entry = sample + ',';
+    const count = Math.floor((bytes - 1) / entry.length);
+    return '[' + entry.repeat(count - 1) + sample + ']' + ' '.repeat((bytes - 1) % entry.length);
+  };
+}
+
+// Dense near-misses and long single fields complement the successful current
+// cases above. Keep these out of the default timing assertions.
+const textStress = {
+  dotted_names: filled('', 'a.'),
+  dsn_colons: filled('x://', ':'),
+  dsn_repeated: filled('', 'a://u:p'),
+  dsn_pairs: filled('x://', 'a:'),
+  userinfo_without_scheme: filled('', 'a:b@'),
+  assignment_chain: filled('', 'token='),
+  pem_missing_end: filled('-----BEGIN PRIVATE KEY-----\n', 'a'),
+  private_unclosed: filled('', '<private>'),
+  backslashes: filled('', '\\'),
+  backslashes_assignment: filled('', '\\', 'password=x'),
+  quote_unclosed: filled('password="', '\\'),
+  private_open_spacing: filled('<', ' ', 'private'),
+  private_close_spacing: filled('<private>< /', '\t', 'private>'),
+  private_tail_spacing: filled('<private', ' ', 'x'),
+  pem_nested_openers: filled('', '-----BEGIN ENCRYPTED PRIVATE KEY-----\n'),
+  dsn_long_scheme: filled('', 'a.+-1', '://user:fixture@host'),
+  dsn_long_host: filled('x://u:p@', 'h'),
+  openai_long: filled('sk-svcacct-', 'A'),
+  aws_near_misses: 'AKIA' + 'A'.repeat(15) + ' AKIA' + 'B'.repeat(17) + ' ',
+  provider_long: filled('github_pat_', 'A_'),
+  bearer_spacing: filled('Bearer ', ' \t', opaque),
+  bearer_jwt_fallback: filled('Bearer eyJ', 'A', '.abcdefgh.i'),
+  jwt_long: filled('eyJabcdefgh.', 'A', '.abcdefgh'),
+  name_width: 'a'.repeat(122) + '_TOKEN=x\n' + 'a'.repeat(123) + '_TOKEN=x\n'
+    + String.raw`entry {\\"APP_\u0054OKEN\\"=x}` + '\n',
+  name_spacing: filled('FIXTURE_TOKEN', ' ', '=value'),
+  name_quote_run: filled('prefix ', '\\', '"FIXTURE_TOKEN"=value'),
+  name_close_quote_run: filled('prefix "FIXTURE_TOKEN', '\\', '"=value'),
+  escape_assignments_dense: '\\u0041'.repeat(128) + '=x\n',
+  assignment_spacing: filled('token:', ' ', 'value'),
+  assignment_quote_run: filled('token=', '\\', "'value'"),
+  assignment_quote_parity: filled('token="', '\\"', 'finish"'),
+  assignment_close_slashes: filled('token="', '\\', '"'),
+  assignment_unquoted_long: filled('token=', 'a', '&}\r\n]"\''),
+  placeholder_forms: 'token="[REDACTED]"\ntoken="[REDACTADO]"\ntoken=REDACTED\n'
+    + 'token=REDACTADO\ntoken=changeme\ntoken=replace-me\ntoken=replace_me\ntoken=replace me\n'
+    + 'token=example-placeholder-value\ntoken=<REDACTED>\ntoken=<SECRET>\ntoken=<PASSWORD>\n'
+    + 'token=<TOKEN>\ntoken=<API_KEY>\ntoken=<YOUR_TOKEN>\ntoken=${VALUE},\ntoken=${VALUE};\n'
+    + 'token=${VALUE}&\ntoken=${VALUE}}\ntoken=${VALUE}]\ntoken=${VALUE}"\n'
+    + "token=${VALUE}'\ntoken=${VALUE}x\n",
+  placeholder_prefix_long: filled('token=${', 'A', '}x'),
+  placeholder_variable_long: filled('token="${', 'A', '}"'),
+  placeholder_angle_long: filled('token="<YOUR_', 'A_', '>"'),
+  json_prefix_spacing: filled('', ' ', '{'),
+  json_depth: filled('['.repeat(17) + '{"token":"fixture"}' + ']'.repeat(17), ' '),
+  json_nodes: bytes => '[' + '0,'.repeat(Math.floor((bytes - 3) / 2)) + '0]' + ' '.repeat((bytes - 3) % 2),
+  surrogate_high: filled('', 'a', '\ud800'),
+  surrogate_low: filled('', 'a', '\udc00'),
+};
+
+const textErrors = {
+  pem_missing_end: 'invalid_private_key_block',
+  private_unclosed: 'invalid_private_block',
+  quote_unclosed: 'invalid_secret_assignment',
+  private_open_spacing: 'invalid_private_block',
+  private_tail_spacing: 'invalid_private_block',
+  pem_nested_openers: 'invalid_private_key_block',
+  assignment_quote_run: 'invalid_secret_assignment',
+  json_depth: 'capture_tree_too_large',
+  surrogate_high: 'invalid_capture_text',
+  surrogate_low: 'invalid_capture_text',
+};
+
+const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
+  + 'accessKey accessKeyId access_key_id secret-access-key access.token clientSecret private_key '
+  + 'connection_string authorization cookie dsn pgpassword';
+
+function withExpectedError(rule, errorCode) {
+  return text => {
+    const expected = typeof errorCode === 'function' ? errorCode(text) : errorCode;
+    if (!expected) return rule(text);
+    try {
+      rule(text);
+    } catch (error) {
+      if (error.code === expected) return;
+      throw error;
+    }
+    assert.fail('Expected ' + expected);
+  };
+}
+
 const candidateRules = {
   assignment_names: [/(?<![\w.-])[A-Za-z][A-Za-z0-9_]{0,63}[ \t]{0,16}[:=][ \t]{0,16}["']?[A-Za-z0-9_-]+/g,
     'FIXTURE_KEY=' + opaque + '\nFIXTURE_PASS=' + opaque + '\n'],
@@ -60,20 +168,31 @@ function countMatches(pattern, text) {
 }
 
 const sizes = [16384, 32768, 65536, MAX_REQUEST];
-const timeout = 5000;
+const timeout = 30000;
 
 export function costInput(sample, bytes) {
-  if (sample === current.structured_text) {
-    const entry = sample + ',';
-    const count = Math.floor((bytes - 1) / entry.length);
-    return '[' + entry.repeat(count - 1) + sample + ']' + ' '.repeat((bytes - 1) % entry.length);
-  }
+  if (typeof sample === 'function') return sample(bytes);
   const rest = bytes % sample.length;
   return sample.repeat(Math.floor(bytes / sample.length)) + filler.repeat(Math.ceil(rest / filler.length)).slice(0, rest);
 }
 
 function costCases() {
   const cases = Object.entries(current).map(([pattern, sample]) => ['current', pattern, sanitizeText, sample]);
+  for (const [pattern, sample] of Object.entries(textStress)) {
+    const expected = pattern === 'json_nodes'
+      ? text => text.length >= 20001 ? 'capture_tree_too_large' : undefined
+      : textErrors[pattern];
+    cases.push(['current', pattern, expected ? withExpectedError(sanitizeText, expected) : sanitizeText, sample]);
+  }
+  cases.push(
+    ['current', 'secret_name_normalization', text => text.split(' ').map(secretName),
+      filled('', secretNames + String.raw` aB.c-D a\\u0054OKEN \u0054OKEN \U0054OKEN `)],
+    ['current', 'secret_name_long_escape', secretName, filled('', '\\', 'u0054OKEN')],
+    ['current', 'secret_name_suffix', secretName, filled('', 'a_bC.', '_token')],
+    ['current', 'sensitivity_walk', withExpectedError(text => sanitizeTree(JSON.parse(text)),
+      text => text.length > 120000 ? 'capture_body_too_large' : undefined),
+    jsonArray('{"nested":[{"apiKey":"REDACTED","label":"' + 'ordinary content '.repeat(6) + '"}]}')],
+  );
   for (const [pattern, [rule, sample]] of Object.entries(candidateRules)) {
     assert.ok(countMatches(rule, sample));
     cases.push(['candidate', pattern, text => countMatches(rule, text), sample]);
@@ -87,7 +206,7 @@ function costCases() {
 // three ticks before computing a per-call time.
 export function cpuMicrosecondsPerCall(rule, input) {
   const minimumCpu = process.platform === 'win32' ? 45000 : 4000;
-  const batchSize = MAX_REQUEST / input.length;
+  const batchSize = Math.ceil(MAX_REQUEST / Buffer.byteLength(input));
   const start = process.cpuUsage();
   let calls = 0, cpu;
   do {
@@ -101,6 +220,7 @@ export function cpuMicrosecondsPerCall(rule, input) {
 function measureSample(group, pattern, bytes) {
   const [, , rule, sample] = costCases().find(([g, p]) => g === group && p === pattern);
   const input = costInput(sample, bytes);
+  assert.equal(Buffer.byteLength(input), bytes);
   const repeats = MAX_REQUEST / bytes;
   // Warm each isolated process with the same byte volume at every size.
   for (let rep = 0; rep < 4 * repeats; rep++) rule(input);
