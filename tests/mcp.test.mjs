@@ -29,6 +29,23 @@ function platform(t, value) {
   t.after(() => Object.defineProperty(process, 'platform', original));
 }
 
+function clearSyncEnvironment(t) {
+  const keys = () => Object.keys(process.env).filter(name => /^(?:OneDrive.*|LOCALAPPDATA|APPDATA)$/i.test(name));
+  const original = Object.fromEntries(keys().map(name => [name, process.env[name]]));
+  for (const name of keys()) delete process.env[name];
+  t.after(() => {
+    for (const name of keys()) delete process.env[name];
+    Object.assign(process.env, original);
+  });
+}
+
+function windowsDoctor(t, keyFile, location = () => 'X:\\local-fixture\\private.key') {
+  clearSyncEnvironment(t);
+  platform(t, 'win32');
+  const realpath = fs.realpathSync.native;
+  t.mock.method(fs.realpathSync, 'native', name => name === keyFile ? location() : realpath(name));
+}
+
 test('POSIX key modes 0644 and 0640 refuse before sending and 0600 works', async t => {
   const { key, secret } = fixture(t);
   platform(t, 'linux');
@@ -147,9 +164,9 @@ function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests') {
 
 test('Windows doctor reports shared access without blocking online checks', async t => {
   const f = installed(t);
-  platform(t, 'win32');
+  windowsDoctor(t, f.keyFile);
   const icacls = t.mock.method(childProcess, 'execFileSync', () =>
-    'fixture.key BUILTIN\\Users:(I)(RX)\r\n            BUILTIN\\Administrators:(I)(F)\r\n');
+    'fixture.key Everyone:(I)(RX)\r\n            BUILTIN\\Administrators:(I)(F)\r\n');
   const result = await doctor(f.root, { online: true, transport: mcpServer, now: () => NOW });
   assert.equal(icacls.mock.callCount(), 1);
   assert.equal(result.status, 'ready');
@@ -157,23 +174,40 @@ test('Windows doctor reports shared access without blocking online checks', asyn
   assert.equal(JSON.stringify(result).includes(f.secret), false);
 });
 
-test('Windows doctor detects a synchronized root and tolerates a failed ACL command', async t => {
+test('Windows doctor ignores denied, inherit-only and synchronize-only ACL entries', async t => {
   const f = installed(t);
-  platform(t, 'win32');
-  const original = process.env.OneDriveCommercial;
-  process.env.OneDriveCommercial = f.base;
-  t.after(() => {
-    if (original === undefined) delete process.env.OneDriveCommercial;
-    else process.env.OneDriveCommercial = original;
-  });
+  windowsDoctor(t, f.keyFile);
+  let permissions;
+  const icacls = t.mock.method(childProcess, 'execFileSync', () => `fixture.key Everyone:${permissions}\r\n`);
+  for (const entry of ['(DENY)(R)', '(OI)(CI)(IO)(RX)', '(S)']) {
+    permissions = entry;
+    const result = await doctor(f.root);
+    assert.equal(result.status, 'configured', entry);
+    assert.equal(result.warnings, undefined, entry);
+  }
+  assert.equal(icacls.mock.callCount(), 3);
+});
+
+test('Windows doctor detects named and configured sync roots when the ACL command fails', async t => {
+  const f = installed(t);
+  let resolved = 'X:\\OneDrive - Fixture\\private.key';
+  windowsDoctor(t, f.keyFile, () => resolved);
   const icacls = t.mock.method(childProcess, 'execFileSync', () => { throw Error('ACL fixture failure'); });
-  const result = await doctor(f.root);
-  assert.equal(icacls.mock.callCount(), 1);
-  assert.equal(result.status, 'configured');
-  assert.deepEqual(result.warnings, ['key_file_synced']);
-  assert.equal(JSON.stringify(result).includes(f.secret), false);
+  for (const variable of [null, 'OneDrive', 'OneDriveCommercial']) {
+    if (variable) {
+      process.env[variable] = 'X:\\relocated';
+      resolved = 'x:\\RELOCATED\\private.key';
+    }
+    const result = await doctor(f.root);
+    assert.equal(result.status, 'configured');
+    assert.deepEqual(result.warnings, ['key_file_synced'], variable ?? 'named path');
+    assert.equal(JSON.stringify(result).includes(f.secret), false);
+    if (variable) delete process.env[variable];
+  }
+  assert.equal(icacls.mock.callCount(), 3);
 });
 test('doctor expands Windows short paths and detects synchronized locations', t => {
+  clearSyncEnvironment(t);
   platform(t, 'win32');
   t.mock.method(childProcess, 'execFileSync', () => '');
   const forms = [
@@ -188,8 +222,6 @@ test('doctor expands Windows short paths and detects synchronized locations', t 
     assert.deepEqual(keyFileWarnings('X:\\SYNCR~1\\key'), ['key_file_synced'], form);
   }
   for (const variable of ['OneDrive', 'OneDriveCommercial', 'OneDriveConsumer', 'LOCALAPPDATA', 'APPDATA']) {
-    const original = process.env[variable];
-    t.after(() => { if (original === undefined) delete process.env[variable]; else process.env[variable] = original; });
     process.env[variable] = variable.endsWith('APPDATA') ? 'X:\\profile' : 'X:\\relocated';
     resolved = 'x:\\RELOCATED\\key';
     if (variable.endsWith('APPDATA')) {
@@ -202,13 +234,9 @@ test('doctor expands Windows short paths and detects synchronized locations', t 
 });
 
 test('macOS doctor detects CloudStorage and configured sync roots', t => {
+  clearSyncEnvironment(t);
   platform(t, 'darwin');
   assert.deepEqual(keyFileWarnings('/fixture/Library/CloudStorage/Other/key'), ['key_file_synced']);
-  const original = process.env.OneDriveConsumer;
-  t.after(() => {
-    if (original === undefined) delete process.env.OneDriveConsumer;
-    else process.env.OneDriveConsumer = original;
-  });
   process.env.OneDriveConsumer = '/fixture/Relocated';
   assert.deepEqual(keyFileWarnings('/fixture/relocated/key'), ['key_file_synced']);
 });
@@ -218,9 +246,10 @@ test('install and doctor reject an open POSIX key by error code', async t => {
   const originalStat = fs.statSync, originalFstat = fs.fstatSync;
   // Unit-test the POSIX branch even when this suite runs on Windows.
   platform(t, 'linux');
+  let pathMode = 0o100644;
   t.mock.method(fs, 'statSync', (target, ...args) => {
     const stat = originalStat(target, ...args);
-    if (target === f.keyFile) stat.mode = 0o100644;
+    if (target === f.keyFile) stat.mode = pathMode;
     return stat;
   });
   t.mock.method(fs, 'fstatSync', (fd, ...args) => {
@@ -231,6 +260,9 @@ test('install and doctor reject an open POSIX key by error code', async t => {
   const denied = error => error instanceof KairosError && error.code === 'key_file_too_open';
   assert.throws(() => planInstall({ root: f.root, keyFile: f.keyFile, project: 'alpha',
     url: 'http://127.0.0.1:5173', clients: ['claude'] }), denied);
+  // The key appears private at installation validation, then opens with a broader mode.
+  pathMode = 0o100600;
+  assert.doesNotThrow(() => loadInstallation(f.root));
   await assert.rejects(doctor(f.root), denied);
 });
 
