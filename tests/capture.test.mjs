@@ -205,6 +205,37 @@ test('the full capture request stays within the measured wall budget', t => {
   assert.ok(elapsed <= 400, elapsed + ' ms');
 });
 
+test('many short strings that only look like JSON stay within the request budget', t => {
+  const f = fixture(t);
+  const shapes = {
+    quotes: Array(6000).fill('"'),
+    loglines: Array.from({ length: 4000 }, (_, i) => '[INFO] step ' + (i % 10) + ' ok'),
+    checklist: Array.from({ length: 1000 }, (_, i) => ({ title: '[x] task ' + i, ref: '{owner}/{repo}' })),
+  };
+  for (const [shape, output] of Object.entries(shapes)) {
+    const input = { ...f.input, tool_response: { output: JSON.stringify(output) } };
+    let elapsed;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const start = performance.now();
+      normalizeHook('claude', input, { ...f.options, mode: 'full' });
+      elapsed = performance.now() - start;
+      if (elapsed <= 400) break;
+    }
+    assert.ok(elapsed <= 400, shape + ': ' + elapsed + ' ms');
+  }
+});
+
+test('embedded JSON is still found with JSON whitespace around it, and look-alikes stay text', () => {
+  assert.equal(sanitizeText(' \r\n{"password":"fixture-value"}\t ').value, '{"password":"[REDACTED]"}');
+  assert.equal(sanitizeText('["password=fixture-value"] ').value, '["password=[REDACTED]"]');
+  assert.equal(sanitizeText('"password=fixture-value"').value, '"password=[REDACTED]"');
+  assert.deepEqual(sanitizeText('"'), { value: '"', redacted: false });
+  for (const text of ['[INFO] password=fixture-value', '{owner} password=fixture-value', ' {"password":"fixture-value"}']) {
+    assert.equal(sanitizeText(text).redacted, true, text);
+  }
+  assert.equal(Error.stackTraceLimit > 0, true);
+});
+
 test('foreign roots, unknown tools, every MCP tool and recursive stop cannot create captures', t => {
   const f = fixture(t);
   assert.equal(normalizeHook('claude', { ...f.input, cwd: f.root }, f.options).ignored, 'foreign_project');
