@@ -72,6 +72,7 @@ test('JSON key collision checks scale linearly with the number of keys', () => {
     const input = JSON.stringify(source);
     const has = Set.prototype.has;
     const iterate = Set.prototype[Symbol.iterator];
+    const keys = Object.keys;
     let checks = 0;
     Set.prototype.has = function (key) {
       if (key.startsWith('[REDACT')) checks++;
@@ -83,12 +84,18 @@ test('JSON key collision checks scale linearly with the number of keys', () => {
         yield key;
       }
     };
+    Object.keys = function (object) {
+      const names = keys(object);
+      if (names[0]?.startsWith('[REDACT')) checks += names.length;
+      return names;
+    };
     let result;
     try {
       result = sanitizeText(input);
     } finally {
       Set.prototype.has = has;
       Set.prototype[Symbol.iterator] = iterate;
+      Object.keys = keys;
     }
     assert.equal(result.redacted, true);
     const output = JSON.parse(result.value);
@@ -98,6 +105,52 @@ test('JSON key collision checks scale linearly with the number of keys', () => {
   }
   const small = probes(128), large = probes(512);
   assert.ok(small > 0 && large <= 5 * small && large <= 5 * 512, JSON.stringify({ small, large }));
+});
+
+test('JSON duplicate detection scales with object members', () => {
+  function probes(count) {
+    const input = '{' + Array.from({ length: count }, (_, index) => '"item' + index + '":0').join(',')
+      + ',"item0":1,"token":"fixture"}';
+    const own = Object.hasOwn;
+    const keys = Object.keys;
+    let checks = 0;
+    Object.hasOwn = function (object, key) {
+      if (key.startsWith('item')) checks++;
+      return own(object, key);
+    };
+    Object.keys = function (object) {
+      const names = keys(object);
+      if (names[0] === 'item0') checks += names.length;
+      return names;
+    };
+    let result;
+    try {
+      result = sanitizeText(input);
+    } finally {
+      Object.hasOwn = own;
+      Object.keys = keys;
+    }
+    const clean = JSON.parse(result.value);
+    assert.equal(clean.item0, 1);
+    assert.equal(clean.token, '[REDACTED]');
+    assert.equal(Object.keys(clean).length, count + 1);
+    return checks;
+  }
+  const small = probes(128), large = probes(512);
+  assert.ok(small > 0 && large <= 5 * small && large <= 4 * 512, JSON.stringify({ small, large }));
+});
+
+test('trailing garbage after a JSON object is checked as text', () => {
+  const token = 'mp_' + 'F'.repeat(43);
+  const prefix = '{"x":0,"keep":"[REDACTED]"}';
+  const input = prefix + ' ' + token + ' }';
+  assert.deepEqual(sanitizeText(input), { value: prefix + ' [REDACTED] }', redacted: true });
+});
+
+test('lexically deep JSON rejects before an escaped credential can pass as text', () => {
+  const escaped = '\\u006d' + 'p_' + 'F'.repeat(43);
+  const input = '{"x":0,"y":'.repeat(34) + '"' + escaped + '"' + '}'.repeat(34);
+  assert.throws(() => sanitizeText(input), { code: 'capture_tree_too_large' });
 });
 
 test('scanning many token-like JSON keys bounds the total text copied', () => {
@@ -173,6 +226,7 @@ test('shared redaction cases', async t => {
   let unchanged = 0;
   for (const sample of contract.cases) {
     const fields = ['id', 'input', 'must_keep', 'must_remove'];
+    if (Object.hasOwn(sample, 'error')) fields.push('error');
     if (Object.hasOwn(sample, 'expect')) fields.push('expect');
     if (Object.hasOwn(sample, 'expect_server')) fields.push('expect_server');
     assert.deepEqual(Object.keys(sample).sort(), fields.sort());
@@ -187,6 +241,11 @@ test('shared redaction cases', async t => {
     if (Object.hasOwn(sample, 'expect_server')) {
       assert.equal(sample.expect_server.replaceAll('[REDACTADO]', '[REDACTED]'),
         sample.expect.replaceAll('[REDACTADO]', '[REDACTED]'), sample.id);
+    }
+    if (Object.hasOwn(sample, 'error')) {
+      assert.equal(typeof sample.error, 'string');
+      await t.test(sample.id, () => assert.throws(() => sanitizeText(sample.input), { code: sample.error }));
+      continue;
     }
     if (!sample.must_remove.length) {
       assert.equal(sample.expect, sample.input);
