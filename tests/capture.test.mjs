@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { normalizeHook, canonical, digest, effectiveMode, contextQuery } from '../lib/capture.mjs';
-import { sanitizeText, sanitizeTree } from '../lib/privacy.mjs';
+import { sanitizeText, sanitizeTree, validateSerializedCapture } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { KairosError } from '../lib/errors.mjs';
 import { current, costInput, cpuMicrosecondsPerCall, textStress, textErrors, withExpectedError } from './measure-redaction.mjs';
@@ -23,6 +23,10 @@ function budgetCase(row) {
   let value = row.fill.repeat(row.repeat);
   for (const layer of row.layers) {
     if (layer === 'capture') return { input: { command: 'ls' }, result: value, status: 'completed', tool: 'bash' };
+    if (layer === 'padded-object') {
+      const [fill, count] = row.padding;
+      value = { body: value, pad: fill.repeat(count) };
+    }
     if (layer === 'key') value = { [value]: null };
     if (layer === 'object' || layer === 'ascii-object') value = { body: value, status: 200 };
     value = JSON.stringify(value);
@@ -38,7 +42,10 @@ test('shared privacy budget cases use exactly the capture wire text', t => {
     const value = budgetCase(row);
     const capture = typeof value === 'object';
     const wire = capture ? canonical(value) : value;
-    const scanners = [() => sanitizeText(wire).value];
+    const scanners = [() => sanitizeText(wire).value, () => {
+      validateSerializedCapture(wire);
+      return wire;
+    }];
     if (capture) scanners.push(() => normalizeHook('claude', { ...f.input, tool_input: value.input, tool_response: value.result },
       { ...f.options, mode: 'full' }).event.payload.content);
     else scanners.push(() => sanitizeTree({ result: wire, unrelated: 'x'.repeat(10000) }).value.result);
@@ -178,11 +185,10 @@ test('sanitizer scales with document size', () => {
     const rounds = Array.from({ length: 3 }, () => inputs.map(value => cpuMicrosecondsPerCall(scan, value)));
     const ratios = rounds.map(([small, large]) => large / small);
     // Sub-millisecond families make the ratio timer noise on a busy host. A
-    // 64 KB call within 1/16 of the 400 ms request budget stays inside that
-    // budget at the 256 KB maximum even if it grew quadratically; the old
-    // quadratic rules took 1.5 s or more here.
+    // At 256 KB a quadratic pass can cost 16 times the 64 KB sample.
+    // Reserve room for five passes within the 400 ms request budget.
     const fastest = Math.min(...rounds.map(([, large]) => large));
-    assert.ok(Math.min(...ratios) <= 8 || fastest <= 400000 / 16,
+    assert.ok(Math.min(...ratios) <= 8 || fastest <= 400000 / 16 / 5,
       family + ': ' + ratios.join(', ') + ' CPU ratios; ' + fastest + ' us at 64 KB');
   }
 });

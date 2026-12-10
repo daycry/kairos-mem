@@ -101,5 +101,116 @@
       "capture"
     ],
     "accept": false
+  },
+  {
+    "name": "emoji padding fits the Unicode scan budget",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object"
+    ],
+    "padding": [
+      "🌳",
+      800
+    ],
+    "accept": true
+  },
+  {
+    "name": "emoji padding exceeds the Unicode scan budget",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object"
+    ],
+    "padding": [
+      "🌳",
+      400
+    ],
+    "accept": false
+  },
+  {
+    "name": "emoji padding fits the capture wire budget",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object",
+      "capture"
+    ],
+    "padding": [
+      "🌳",
+      3000
+    ],
+    "accept": true
+  },
+  {
+    "name": "emoji padding exceeds the capture wire budget",
+    "fill": "x",
+    "repeat": 2000,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object",
+      "capture"
+    ],
+    "padding": [
+      "🌳",
+      370
+    ],
+    "accept": false
+  },
+  {
+    "name": "eight serialized levels fit",
+    "fill": "x",
+    "repeat": 1,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object"
+    ],
+    "padding": [
+      "x",
+      5000
+    ],
+    "accept": true
+  },
+  {
+    "name": "nine serialized levels exceed the nesting bound",
+    "fill": "x",
+    "repeat": 1,
+    "layers": [
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "string",
+      "padded-object"
+    ],
+    "padding": [
+      "x",
+      5000
+    ],
+    "accept": false
   }
 ]
