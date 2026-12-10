@@ -19,7 +19,7 @@ test('entropy includes equality and excludes hex, UUID and ULID before scoring',
   assert.equal(entropySecret('Ab3dE6gH9jK2mN5pQ8sT1vW4', 1), true);
   assert.equal(entropySecret('0123456789ABCDEFabcdef01', 0), false);
   assert.equal(entropySecret('6b2a1c87-5da9-4e15-ab18-e3d704987cc5', 0), false);
-  assert.equal(entropySecret('01k742sg00p7v9nbqx4fwe9j2f', 0), false);
+  assert.equal(entropySecret('01K742SG00P7V9NBQX4FWE9J2F', 0), false);
 });
 
 test('budget validation still visits members redacted by entropy', () => {
@@ -29,8 +29,31 @@ test('budget validation still visits members redacted by entropy', () => {
   assert.throws(() => validateSerializedCapture(wire), { code: 'invalid_capture_text' });
 });
 
+test('shared token boundaries', () => {
+  for (const [prefix, parts] of contract.token_boundaries.tokens) {
+    const token = parts.join('');
+    for (const separator of contract.token_boundaries.separators) {
+      const value = 'line' + separator + prefix + token;
+      assert.deepEqual(sanitizeText(value), { value: 'line' + separator + prefix + '[REDACTED]', redacted: true },
+        JSON.stringify([separator, prefix, parts[0].slice(0, 6)]));
+    }
+    const value = 'insideWordX' + prefix + token;
+    assert.deepEqual(sanitizeText(value), { value, redacted: false });
+    if (parts[0] === 'AKIA') {
+      assert.deepEqual(sanitizeText('x' + token), { value: 'x[REDACTED]', redacted: true });
+    }
+  }
+});
+
+test('rejects unclosed triple and escaped assignments and non-ASCII tag whitespace', () => {
+  for (const value of ['password="""example-value', 'password=\\"""']) {
+    assert.throws(() => sanitizeText(value), { code: 'invalid_secret_assignment' });
+  }
+  assert.throws(() => sanitizeText('<private\u00a0>hidden</private>'), { code: 'invalid_private_block' });
+});
+
 test('shared redaction cases', async t => {
-  assert.deepEqual(Object.keys(contract).sort(), ['cases', 'schema']);
+  assert.deepEqual(Object.keys(contract).sort(), ['cases', 'schema', 'token_boundaries']);
   assert.equal(contract.schema, 'kairos/redaction-cases/v1');
   assert.ok(Array.isArray(contract.cases) && contract.cases.length >= 40);
   const seen = new Set();
