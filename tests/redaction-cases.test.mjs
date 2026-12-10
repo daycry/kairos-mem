@@ -5,6 +5,24 @@ import { entropySecret, sanitizeText, validateSerializedCapture } from '../lib/p
 
 const contract = JSON.parse(readFileSync(new URL('../../docs/contracts/redaction-cases.json', import.meta.url), 'utf8'));
 
+function validateContractMetadata(data) {
+  assert.deepEqual(Object.keys(data).sort(), ['cases', 'notes', 'schema', 'token_boundaries']);
+  assert.equal(data.schema, 'kairos/redaction-cases/v2');
+  const nonempty = item => typeof item === 'string' && item.length > 0;
+  assert.ok(nonempty(data.notes));
+  const boundaries = data.token_boundaries;
+  assert.deepEqual(Object.keys(boundaries).sort(), ['separators', 'tokens']);
+  assert.ok(Array.isArray(boundaries.separators) && boundaries.separators.length && boundaries.separators.every(nonempty));
+  assert.ok(Array.isArray(boundaries.tokens) && boundaries.tokens.length);
+  for (const family of boundaries.tokens) {
+    assert.ok(Array.isArray(family) && family.length === 2);
+    const [prefix, parts] = family;
+    assert.equal(typeof prefix, 'string');
+    assert.ok(Array.isArray(parts) && parts.length && parts.every(nonempty));
+  }
+  return boundaries;
+}
+
 test('provider prefix preserves the right dash and Unicode boundaries and stops at newline', () => {
   const token = 'hf_' + 'F'.repeat(30);
   for (const suffix of ['-', '𐐀']) {
@@ -22,6 +40,24 @@ test('entropy includes equality and excludes hex, UUID and ULID before scoring',
   assert.equal(entropySecret('01K742SG00P7V9NBQX4FWE9J2F', 0), false);
 });
 
+test('entropy word segments and ULID exclusions', () => {
+  // At f=0 the assertion isolates exclusions from the entropy threshold.
+  const cases = [
+    ['AbcDefGhiJakMno1X2Z3Q4V5B6W7D8', true],
+    ['AbcDefGhiJakMnoPaq1X2Z3Q4V5B6W', false],
+    ['AbcDefGhiJakMnoPaqRtu1X2Z3Q4V', false],
+    ['AbEcIdOfUgAyEzIxOvUy1X2Z3Q4V5B', true],
+    ['BydFyhJylMypQysTyv1X2Z3Q4V5B6W', true],
+    ['AQRSTuHmacGenDefBCDE1X2Z3Q', false],
+    ['AeioBCDEJklBYdXMLBCDEBCDE1X2Z3Q', true],
+    ['RADARAeioOpqrsEdghjDefEdghjBASeBCDEDef123456789', true],
+    ['TvyUtuvwAyxyzBYdAbcBCDE1234', false],
+    ['01k742sg00p7v9nbqx4fwe9j2f', true],
+    ['91K742SG00P7V9NBQX4FWE9J2F', true],
+  ];
+  for (const [value, scored] of cases) assert.equal(entropySecret(value, 0), scored, value);
+});
+
 test('budget validation still visits members redacted by entropy', () => {
   const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.repeat(8);
   let wire = { key: token };
@@ -29,10 +65,16 @@ test('budget validation still visits members redacted by entropy', () => {
   assert.throws(() => validateSerializedCapture(wire), { code: 'invalid_capture_text' });
 });
 
+test('budget validation visits curl argv without redacting its password', () => {
+  const wire = JSON.stringify(['curl', '-u', 'password=":fixture']);
+  assert.doesNotThrow(() => validateSerializedCapture(wire));
+});
+
 test('shared token boundaries', () => {
-  for (const [prefix, parts] of contract.token_boundaries.tokens) {
+  const boundaries = validateContractMetadata(contract);
+  for (const [prefix, parts] of boundaries.tokens) {
     const token = parts.join('');
-    for (const separator of contract.token_boundaries.separators) {
+    for (const separator of boundaries.separators) {
       const value = 'line' + separator + prefix + token;
       assert.deepEqual(sanitizeText(value), { value: 'line' + separator + prefix + '[REDACTED]', redacted: true },
         JSON.stringify([separator, prefix, parts[0].slice(0, 6)]));
@@ -57,8 +99,8 @@ test('rejects unclosed triple and escaped assignments and non-ASCII tag whitespa
 });
 
 test('shared redaction cases', async t => {
-  assert.deepEqual(Object.keys(contract).sort(), ['cases', 'schema', 'token_boundaries']);
-  assert.equal(contract.schema, 'kairos/redaction-cases/v1');
+  validateContractMetadata(contract);
+  assert.throws(() => validateContractMetadata({ ...contract, schema: 'kairos/redaction-cases/v1' }));
   assert.ok(Array.isArray(contract.cases) && contract.cases.length >= 40);
   const seen = new Set();
   let unchanged = 0;
@@ -84,6 +126,7 @@ test('shared redaction cases', async t => {
       for (const part of sample.must_remove) assert.ok(!value.includes(part), 'forbidden substring survived');
       for (const part of sample.must_keep) assert.ok(value.includes(part), 'required substring was removed');
       if (Object.hasOwn(sample, 'expect')) assert.equal(value, sample.expect);
+      assert.deepEqual(sanitizeText(value), { value, redacted: false });
     });
   }
   assert.ok(unchanged >= 15);
