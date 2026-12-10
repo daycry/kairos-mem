@@ -187,7 +187,16 @@ test('sanitizer scales with document size', () => {
   }
 });
 
-test('the full capture request stays within the measured wall budget', t => {
+// CPU time of this process: the 400 ms request budget must not depend on
+// what else the host (or a parallel test file) is running.
+const cpuMilliseconds = run => {
+  const start = process.cpuUsage();
+  run();
+  const used = process.cpuUsage(start);
+  return (used.user + used.system) / 1000;
+};
+
+test('the full capture request stays within the 400 ms CPU budget', t => {
   const f = fixture(t);
   const nested = value => JSON.stringify(JSON.stringify(JSON.stringify(value)));
   const text = nested(costInput(textStress.dsn_pairs, 49_500));
@@ -196,16 +205,15 @@ test('the full capture request stays within the measured wall budget', t => {
   assert.ok(expected.length >= 99_000 && expected.length <= 100_000);
   let elapsed;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const start = performance.now();
-    const capture = normalizeHook('claude', input, { ...f.options, mode: 'full' });
-    elapsed = performance.now() - start;
+    let capture;
+    elapsed = cpuMilliseconds(() => { capture = normalizeHook('claude', input, { ...f.options, mode: 'full' }); });
     assert.equal(capture.event.payload.content, expected);
     if (elapsed <= 400) break;
   }
   assert.ok(elapsed <= 400, elapsed + ' ms');
 });
 
-test('many short strings that only look like JSON stay within the request budget', t => {
+test('many short strings that only look like JSON stay within the 400 ms CPU budget', t => {
   const f = fixture(t);
   const shapes = {
     quotes: Array(6000).fill('"'),
@@ -216,9 +224,7 @@ test('many short strings that only look like JSON stay within the request budget
     const input = { ...f.input, tool_response: { output: JSON.stringify(output) } };
     let elapsed;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const start = performance.now();
-      normalizeHook('claude', input, { ...f.options, mode: 'full' });
-      elapsed = performance.now() - start;
+      elapsed = cpuMilliseconds(() => normalizeHook('claude', input, { ...f.options, mode: 'full' }));
       if (elapsed <= 400) break;
     }
     assert.ok(elapsed <= 400, shape + ': ' + elapsed + ' ms');
