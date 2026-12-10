@@ -1,9 +1,32 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sanitizeText } from '../lib/privacy.mjs';
+import { entropySecret, sanitizeText, validateSerializedCapture } from '../lib/privacy.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../docs/contracts/redaction-cases.json', import.meta.url), 'utf8'));
+
+test('provider prefix preserves the right dash and Unicode boundaries and stops at newline', () => {
+  const token = 'hf_' + 'F'.repeat(30);
+  for (const suffix of ['-', '𐐀']) {
+    const value = token + suffix;
+    assert.deepEqual(sanitizeText(value), { value, redacted: false });
+  }
+  const value = 'sk_' + 'live_' + 'F'.repeat(24) + '\npublic';
+  assert.deepEqual(sanitizeText(value), { value: '[REDACTED]\npublic', redacted: true });
+});
+
+test('entropy includes equality and excludes hex and UUID before scoring', () => {
+  assert.equal(entropySecret('Ab3dE6gH9jK2mN5pQ8sT1vW4', 1), true);
+  assert.equal(entropySecret('0123456789ABCDEFabcdef01', 0), false);
+  assert.equal(entropySecret('6b2a1c87-5da9-4e15-ab18-e3d704987cc5', 0), false);
+});
+
+test('budget validation still visits members redacted by entropy', () => {
+  const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.repeat(8);
+  let wire = { key: token };
+  for (let layer = 0; layer < 5; layer++) wire = JSON.stringify(wire);
+  assert.throws(() => validateSerializedCapture(wire), { code: 'invalid_capture_text' });
+});
 
 test('shared redaction cases', async t => {
   assert.deepEqual(Object.keys(contract).sort(), ['cases', 'schema']);
