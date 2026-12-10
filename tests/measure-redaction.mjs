@@ -131,6 +131,9 @@ export const phase8PatternStress = {
   basic_header: filled('Authorization: Basic ', 'F', '%%%'),
   embedded_json_scalar: filled('prefix {"token":', '7', ',"x":1}'),
   trailing_escaped_assignment: filled('token=', 'F', '\\"'),
+  entropy_long_candidate: filled('key=', 'aB2_'),
+  entropy_dense_candidates: 'key=' + opaque + '\n',
+  entropy_repeated_context: filled('', 'key='),
 };
 
 const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
@@ -149,39 +152,6 @@ export function withExpectedError(rule, errorCode) {
     }
     assert.fail('Expected ' + expected);
   };
-}
-
-const candidateRules = {
-  assignment_names: [/(?<![\w.-])[A-Za-z][A-Za-z0-9_]{0,63}[ \t]{0,16}[:=][ \t]{0,16}["']?[A-Za-z0-9_-]+/g,
-    'FIXTURE_KEY=' + opaque + '\nFIXTURE_PASS=' + opaque + '\n'],
-  provider_prefixes: [/\b(?:sk_live_|sk_test_|rk_live_|glpat-|hf_|npm_|mp_)[A-Za-z0-9_-]{16,}/g,
-    ['sk_live_', 'sk_test_', 'rk_live_', 'glpat-', 'hf_', 'npm_', 'mp_'].map(prefix => prefix + opaque).join(' ') + ' '],
-  curl_user: [/\bcurl(?=[ \t])[^\r\n]{0,256}?[ \t](?:-u|--user)(?:[ \t]{1,16}|=)["']?[^\s"'<>]+/g,
-    'curl --silent --user fixture:synthetic https://service.invalid\n'],
-  basic_auth: [/\bAuthorization[ \t]{0,16}:[ \t]{0,16}Basic[ \t]{1,16}[A-Za-z0-9+/]+={0,2}/gi,
-    'Authorization: Basic Zml4dHVyZTpzeW50aGV0aWM=\n'],
-};
-
-function entropyCandidates(text) {
-  const contexts = /(?<![\w.-])([A-Za-z][A-Za-z0-9_]{0,63})["']?[ \t]{0,16}[:=][ \t]{0,16}["']?([^ \t\r\n"'\x60,;<>]+)/g;
-  let found = 0;
-  for (const [, name, value] of text.matchAll(contexts)) {
-    if (value.length < 24 || !/(?:^|_)(?:password|passwd|passphrase|secret|token|key|credential)$/i.test(name)
-      || !/^[A-Za-z0-9_-]+={0,2}$/.test(value)
-      || /^(?:[0-9a-f]{64}|[0-9a-f]{7,40}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(value)) continue;
-    const counts = new Map();
-    for (const character of value) counts.set(character, 1 + (counts.get(character) ?? 0));
-    let score = Math.log2(value.length);
-    for (const count of counts.values()) score -= count * Math.log2(count) / value.length;
-    if (score >= 4.7) found++;
-  }
-  return found;
-}
-
-function countMatches(pattern, text) {
-  let matches = 0;
-  for (const match of text.matchAll(pattern)) if (match[0]) matches++;
-  return matches;
 }
 
 const sizes = [16384, 32768, 65536, MAX_REQUEST];
@@ -211,12 +181,6 @@ function costCases() {
       text => text.length > 120000 ? 'capture_body_too_large' : undefined),
     jsonArray('{"nested":[{"apiKey":"REDACTED","label":"' + 'ordinary content '.repeat(6) + '"}]}')],
   );
-  for (const [pattern, [rule, sample]] of Object.entries(candidateRules)) {
-    assert.ok(countMatches(rule, sample));
-    cases.push(['candidate', pattern, text => countMatches(rule, text), sample]);
-  }
-  assert.equal(entropyCandidates('API_TOKEN=' + opaque), 1);
-  cases.push(['candidate', 'entropy', entropyCandidates, 'path=/srv/fixture/reference API_TOKEN=' + opaque + '\n']);
   return cases;
 }
 

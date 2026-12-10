@@ -222,6 +222,37 @@ test('the full capture request stays within the 400 ms CPU budget', t => {
   assert.ok(elapsed <= 400, elapsed + ' ms');
 });
 
+test('entropy in a maximum-length capture stays within 400 ms of CPU', t => {
+  const f = fixture(t);
+  const token = 'Ab3dE6gH9jK2mN5pQ8sT1vW4';
+  const nested = value => JSON.stringify(JSON.stringify(JSON.stringify(value)));
+  const output = 'key=[REDACTED]';
+  const body = command => canonical({
+    input: { command }, result: { output }, tool: 'bash', status: 'completed',
+  });
+  const text = nested(costInput(phase8PatternStress.entropy_repeated_context, 100000 - body(nested('')).length));
+  const input = { ...f.input, tool_input: { command: text }, tool_response: { output: 'key=' + token } };
+  const expected = body(text);
+  assert.equal(Buffer.byteLength(expected), 100000);
+  let elapsed;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let capture;
+    elapsed = cpuMilliseconds(() => { capture = normalizeHook('claude', input, { ...f.options, mode: 'full' }); });
+    assert.equal(capture.redacted, true);
+    assert.equal(capture.event.payload.content, expected);
+    if (elapsed <= 400) break;
+  }
+  assert.ok(elapsed <= 400, elapsed + ' ms');
+});
+
+test('entropy redacts key in structured and serialized captures', () => {
+  const token = 'Ab3dE6gH9jK2mN5pQ8sT1vW4';
+  const source = { key: token, token: 'synthetic fixture', reference: token };
+  const expected = { key: '[REDACTED]', token: '[REDACTED]', reference: token };
+  assert.deepEqual({ ...sanitizeTree(source).value }, expected);
+  assert.deepEqual(JSON.parse(sanitizeText(JSON.stringify(source)).value), expected);
+});
+
 test('many short strings that only look like JSON stay within the 400 ms CPU budget', t => {
   const f = fixture(t);
   const shapes = {
