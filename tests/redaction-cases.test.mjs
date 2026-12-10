@@ -39,6 +39,10 @@ test('shared token boundaries', () => {
     }
     const value = 'insideWordX' + prefix + token;
     assert.deepEqual(sanitizeText(value), { value, redacted: false });
+    if (parts[0] === 'ghp_') {
+      const insideUnicodeWord = '\u00e9' + token;
+      assert.deepEqual(sanitizeText(insideUnicodeWord), { value: insideUnicodeWord, redacted: false });
+    }
     if (parts[0] === 'AKIA') {
       assert.deepEqual(sanitizeText('x' + token), { value: 'x[REDACTED]', redacted: true });
     }
