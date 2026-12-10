@@ -9,7 +9,7 @@ import { sanitizeText, sanitizeTree, validateSerializedCapture } from '../lib/pr
 import { Outbox } from '../lib/outbox.mjs';
 import { KairosError } from '../lib/errors.mjs';
 import {
-  current, costInput, cpuMicrosecondsPerCall, phase8PatternStress, textStress, textErrors, withExpectedError,
+  current, costInput, cpuMicrosecondsPerCall, escapedNameStress, phase8PatternStress, textStress, textErrors, withExpectedError,
 } from './measure-redaction.mjs';
 
 function fixture(t) {
@@ -108,7 +108,7 @@ test('prefixed assignments, provider tokens, nested and serialized JSON are reda
     assert.equal(sanitizeText(clean.value).value,clean.value);
     const spec=normalizeHook('claude',{ ...f.input,tool_response:{ output: value } },{ ...f.options,mode:'full' });
     assert.ok(!JSON.stringify(spec).includes(secret));
-    if(value.includes('alpha,beta')) assert.ok(!clean.value.includes('beta')&&!clean.value.includes('gamma'));
+    if (value.includes('alpha,beta')) assert.equal(clean.value, 'APP_PASSWORD=[REDACTED],beta;gamma');
   }
   assert.ok(!JSON.stringify(sanitizeTree({ result: [{ DB_PASSWORD:secret,dbPassword:secret }] })).includes(secret));
   assert.equal(sanitizeText('https://example.invalid/path user@example.invalid').redacted,false);
@@ -148,7 +148,7 @@ test('credential redaction preserves overlapping quote, CRLF, name width and DSN
   const name128 = String.raw`9\u0041` + 'a'.repeat(117) + '_TOKEN';
   const name129 = String.raw`9\u0041` + 'a'.repeat(118) + '_TOKEN';
   const cases = [
-    [String.raw`password=x:\"token="fixture"`, 'password=[REDACTED]"token="fixture"'],
+    [String.raw`password=x:\"token="fixture"`, 'password=[REDACTED]"token="[REDACTED]"'],
     ['password=fixture\r\nordinary', 'password=[REDACTED]\r\nordinary'],
     ['token=${FIXTURE}\r\nordinary', 'token=${FIXTURE}\r\nordinary'],
     ['prefix ' + name128 + '=fixture', 'prefix ' + name128 + '=[REDACTED]'],
@@ -220,6 +220,35 @@ test('the full capture request stays within the 400 ms CPU budget', t => {
     if (elapsed <= 400) break;
   }
   assert.ok(elapsed <= 400, elapsed + ' ms');
+});
+
+test('escaped assignment names fit the full capture CPU budget', t => {
+  const f = fixture(t);
+  const nested = value => JSON.stringify(JSON.stringify(JSON.stringify(value)));
+  const body = command => canonical({
+    input: { command }, result: { output: 'ok' }, tool: 'bash', status: 'completed',
+  });
+  for (const [family, sample] of Object.entries(escapedNameStress)) {
+    const make = size => nested(costInput(sample, size));
+    let low = 0, high = 100000;
+    while (low < high) {
+      const middle = Math.floor((low + high + 1) / 2);
+      if (Buffer.byteLength(body(make(middle))) <= 100000) low = middle;
+      else high = middle - 1;
+    }
+    const command = make(low);
+    const input = { ...f.input, tool_input: { command }, tool_response: { output: 'ok' } };
+    const expected = body(command);
+    assert.ok(Buffer.byteLength(expected) >= 99_980, family);
+    let elapsed;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let capture;
+      elapsed = cpuMilliseconds(() => { capture = normalizeHook('claude', input, { ...f.options, mode: 'full' }); });
+      assert.equal(capture.event.payload.content, expected, family);
+      if (elapsed <= 200) break;
+    }
+    assert.ok(elapsed <= 200, family + ' ' + elapsed + ' ms of CPU');
+  }
 });
 
 test('entropy in a maximum-length capture stays within 400 ms of CPU', t => {

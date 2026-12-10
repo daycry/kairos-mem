@@ -144,6 +144,12 @@ export const phase8PatternStress = {
   entropy_repeated_context: filled('', 'key='),
 };
 
+export const escapedNameStress = {
+  u20_names: filled('', '\\u0020a'.repeat(64) + '='),
+  pct_names_long: filled('', '%20' + 'a'.repeat(120) + '='),
+  esc_names_long: filled('%', 'a'.repeat(126) + 'b='),
+};
+
 const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
   + 'accessKey accessKeyId access_key_id secret-access-key access.token clientSecret private_key '
   + 'connection_string authorization cookie dsn pgpassword';
@@ -172,7 +178,7 @@ export function costInput(sample, bytes) {
 }
 
 function costCases() {
-  const cases = Object.entries({ ...current, ...phase8PatternStress })
+  const cases = Object.entries({ ...current, ...phase8PatternStress, ...escapedNameStress })
     .map(([pattern, sample]) => ['current', pattern, sanitizeText, sample]);
   for (const [pattern, sample] of Object.entries(textStress)) {
     const expected = pattern === 'json_nodes'
