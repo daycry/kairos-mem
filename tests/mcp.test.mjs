@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
-import { setTimeout as delay } from 'node:timers/promises';
+import { EventEmitter } from 'node:events';
+import { setImmediate as flush } from 'node:timers/promises';
 import path from 'node:path';
 import { keyFileWarnings } from '../lib/files.mjs';
 import { randomUUID } from 'node:crypto';
@@ -165,30 +166,32 @@ function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests', captu
   return { root, base, keyFile, secret, file };
 }
 
-test('doctor finishes within one second when the dispatcher accepts IPC but hangs', { timeout: 60000 }, async t => {
+test('doctor finishes within one second when the dispatcher accepts IPC but hangs', async t => {
   const f = installed(t, undefined, 'summary');
   t.mock.method(childProcess, 'execFileSync', () => '');
   const { root, data } = loadInstallation(f.root);
   const config = lifecycleConfig(root, data);
   fs.mkdirSync(config.directory, { recursive: true });
-  const called = Promise.withResolvers();
-  const server = http.createServer(request => { request.resume(); called.resolve(); });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  try {
-    fs.writeFileSync(path.join(config.directory, 'endpoint.json'), JSON.stringify({
-      schema: 2, version: VERSION, pid: process.pid, port: server.address().port, binding: config.binding, nonce: '0'.repeat(64),
-    }));
-    const result = await Promise.race([
-      doctor(f.root).then(async diagnosis => { await called.promise; return diagnosis; }),
-      delay(900, null, { ref: false }),
-    ]);
-    assert.ok(result, 'doctor waited at least 900 ms for a hung dispatcher');
-    assert.equal(result.dispatcher, 'compatible');
-  } finally {
-    const stopped = new Promise(resolve => server.close(resolve));
-    server.closeAllConnections();
-    await stopped;
-  }
+  fs.writeFileSync(path.join(config.directory, 'endpoint.json'), JSON.stringify({
+    schema: 2, version: VERSION, pid: process.pid, port: 5173, binding: config.binding, nonce: '0'.repeat(64),
+  }));
+  const submitted = Promise.withResolvers();
+  const request = new EventEmitter();
+  request.end = () => submitted.resolve();
+  request.destroy = () => {
+    request.emit('error', new Error('test dispatcher timed out'));
+    request.emit('close');
+  };
+  const ipc = t.mock.method(http, 'request', () => request);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  const diagnosis = doctor(f.root);
+  await Promise.race([submitted.promise, diagnosis.then(() => assert.fail('doctor skipped dispatcher IPC'))]);
+  assert.equal(ipc.mock.calls[0].arguments[0].path, '/status');
+  t.mock.timers.tick(999);
+  const result = await Promise.race([diagnosis, flush()]);
+  assert.ok(result, 'doctor waited at least one second for a hung dispatcher');
+  assert.equal(result.dispatcher, 'compatible');
 });
 
 test('Windows doctor reports shared access without blocking online checks', async t => {
