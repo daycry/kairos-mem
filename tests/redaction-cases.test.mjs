@@ -15,10 +15,11 @@ test('provider prefix preserves the right dash and Unicode boundaries and stops 
   assert.deepEqual(sanitizeText(value), { value: '[REDACTED]\npublic', redacted: true });
 });
 
-test('entropy includes equality and excludes hex and UUID before scoring', () => {
+test('entropy includes equality and excludes hex, UUID and ULID before scoring', () => {
   assert.equal(entropySecret('Ab3dE6gH9jK2mN5pQ8sT1vW4', 1), true);
   assert.equal(entropySecret('0123456789ABCDEFabcdef01', 0), false);
   assert.equal(entropySecret('6b2a1c87-5da9-4e15-ab18-e3d704987cc5', 0), false);
+  assert.equal(entropySecret('01k742sg00p7v9nbqx4fwe9j2f', 0), false);
 });
 
 test('budget validation still visits members redacted by entropy', () => {
