@@ -70,17 +70,25 @@ test('JSON key collision checks scale linearly with the number of keys', () => {
     const source = { '[REDACTED]': -1 };
     for (let index = 0; index < count; index++) source['mp_' + String(index).padStart(43, '0')] = index;
     const input = JSON.stringify(source);
-    const original = Object.hasOwn;
+    const has = Set.prototype.has;
+    const iterate = Set.prototype[Symbol.iterator];
     let checks = 0;
-    Object.hasOwn = function (object, key) {
+    Set.prototype.has = function (key) {
       if (key.startsWith('[REDACT')) checks++;
-      return original(object, key);
+      return has.call(this, key);
+    };
+    Set.prototype[Symbol.iterator] = function* () {
+      for (const key of { [Symbol.iterator]: () => iterate.call(this) }) {
+        if (typeof key === 'string' && key.startsWith('[REDACT')) checks++;
+        yield key;
+      }
     };
     let result;
     try {
       result = sanitizeText(input);
     } finally {
-      Object.hasOwn = original;
+      Set.prototype.has = has;
+      Set.prototype[Symbol.iterator] = iterate;
     }
     assert.equal(result.redacted, true);
     const output = JSON.parse(result.value);
@@ -176,6 +184,10 @@ test('shared redaction cases', async t => {
       for (const part of parts) assert.ok(typeof part === 'string' && part && sample.input.includes(part));
     }
     if (Object.hasOwn(sample, 'expect')) assert.equal(typeof sample.expect, 'string');
+    if (Object.hasOwn(sample, 'expect_server')) {
+      assert.equal(sample.expect_server.replaceAll('[REDACTADO]', '[REDACTED]'),
+        sample.expect.replaceAll('[REDACTADO]', '[REDACTED]'), sample.id);
+    }
     if (!sample.must_remove.length) {
       assert.equal(sample.expect, sample.input);
       unchanged++;
