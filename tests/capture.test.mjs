@@ -175,11 +175,15 @@ test('sanitizer scales with document size', () => {
       for (let warmup = 0; warmup < 4 * sizes[1] / size; warmup++) scan(value);
       return value;
     });
-    const ratios = Array.from({ length: 3 }, () => {
-      const [small, large] = inputs.map(value => cpuMicrosecondsPerCall(scan, value));
-      return large / small;
-    });
-    assert.ok(Math.min(...ratios) <= 8, family + ': ' + ratios.join(', ') + ' CPU ratios');
+    const rounds = Array.from({ length: 3 }, () => inputs.map(value => cpuMicrosecondsPerCall(scan, value)));
+    const ratios = rounds.map(([small, large]) => large / small);
+    // Sub-millisecond families make the ratio timer noise on a busy host. A
+    // 64 KB call within 1/16 of the 400 ms request budget stays inside that
+    // budget at the 256 KB maximum even if it grew quadratically; the old
+    // quadratic rules took 1.5 s or more here.
+    const fastest = Math.min(...rounds.map(([, large]) => large));
+    assert.ok(Math.min(...ratios) <= 8 || fastest <= 400000 / 16,
+      family + ': ' + ratios.join(', ') + ' CPU ratios; ' + fastest + ' us at 64 KB');
   }
 });
 

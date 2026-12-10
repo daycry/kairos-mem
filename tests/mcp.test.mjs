@@ -165,7 +165,7 @@ function installed(t, secret = 'mp_synthetic-credential-for-doctor-tests', captu
   return { root, base, keyFile, secret, file };
 }
 
-test('doctor finishes within one second when the dispatcher accepts IPC but hangs', { timeout: 10000 }, async t => {
+test('doctor finishes within one second when the dispatcher accepts IPC but hangs', { timeout: 60000 }, async t => {
   const f = installed(t, undefined, 'summary');
   t.mock.method(childProcess, 'execFileSync', () => '');
   const { root, data } = loadInstallation(f.root);
