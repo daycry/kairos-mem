@@ -58,6 +58,13 @@ test('entropy word segments and ULID exclusions', () => {
   for (const [value, scored] of cases) assert.equal(entropySecret(value, 0), scored, value);
 });
 
+test('JSON keys retain redaction for embedded credential assignments', () => {
+  const value = JSON.stringify({ 'password=synthetic-value': 1, token: 'fixture' });
+  assert.deepEqual(sanitizeText(value), {
+    value: '{"password=[REDACTED]":1,"token":"[REDACTED]"}', redacted: true,
+  });
+});
+
 test('budget validation still visits members redacted by entropy', () => {
   const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.repeat(8);
   let wire = { key: token };
