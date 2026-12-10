@@ -65,6 +65,58 @@ test('JSON keys retain redaction for embedded credential assignments', () => {
   });
 });
 
+test('JSON key collision checks scale linearly with the number of keys', () => {
+  function probes(count) {
+    const source = { '[REDACTED]': -1 };
+    for (let index = 0; index < count; index++) source['mp_' + String(index).padStart(43, '0')] = index;
+    const input = JSON.stringify(source);
+    const original = Object.hasOwn;
+    let checks = 0;
+    Object.hasOwn = function (object, key) {
+      if (key.startsWith('[REDACT')) checks++;
+      return original(object, key);
+    };
+    let result;
+    try {
+      result = sanitizeText(input);
+    } finally {
+      Object.hasOwn = original;
+    }
+    assert.equal(result.redacted, true);
+    const output = JSON.parse(result.value);
+    assert.equal(Object.keys(output).length, count + 1);
+    assert.equal(output['[REDACTED]#' + (count + 1)], count - 1);
+    return checks;
+  }
+  const small = probes(128), large = probes(512);
+  assert.ok(small > 0 && large <= 5 * small && large <= 5 * 512, JSON.stringify({ small, large }));
+});
+
+test('scanning many token-like JSON keys bounds the total text copied', () => {
+  function copied(count) {
+    const keys = new Set(Array.from({ length: count }, (_, index) =>
+      String(index).padStart(5, '0') + 'xeyJ'.repeat(120)));
+    const input = JSON.stringify(Object.fromEntries(Array.from(keys, key => [key, 'plain'])));
+    const original = String.prototype.slice;
+    let length = 0;
+    String.prototype.slice = function (...args) {
+      const result = original.apply(this, args);
+      if (keys.has(this)) length += result.length;
+      return result;
+    };
+    try {
+      assert.deepEqual(sanitizeText(input), { value: input, redacted: false });
+    } finally {
+      String.prototype.slice = original;
+    }
+    return length;
+  }
+  for (const count of [48, 192]) {
+    const length = copied(count);
+    assert.ok(length <= 12 * count * 485, JSON.stringify({ count, length }));
+  }
+});
+
 test('budget validation still visits members redacted by entropy', () => {
   const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.repeat(8);
   let wire = { key: token };
@@ -114,6 +166,7 @@ test('shared redaction cases', async t => {
   for (const sample of contract.cases) {
     const fields = ['id', 'input', 'must_keep', 'must_remove'];
     if (Object.hasOwn(sample, 'expect')) fields.push('expect');
+    if (Object.hasOwn(sample, 'expect_server')) fields.push('expect_server');
     assert.deepEqual(Object.keys(sample).sort(), fields.sort());
     assert.ok(typeof sample.id === 'string' && sample.id && !seen.has(sample.id));
     seen.add(sample.id);
