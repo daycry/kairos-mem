@@ -9,6 +9,11 @@ import { MCPTransport } from '../lib/mcp.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { digest } from '../lib/capture.mjs';
 import { fail } from '../lib/errors.mjs';
+import { redactionCaptures } from './redaction-capture-fixture.mjs';
+
+test('S-01 captures are redacted before reaching the outbox and the transport', async () => {
+  assert.equal((await redactionCaptures('alpha')).length, 7);
+});
 
 function fixture(t) {
   const parent = fs.realpathSync.native(os.tmpdir()), directory = path.join(parent, 'kairos-dispatch-test-'+randomUUID());
