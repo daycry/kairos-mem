@@ -49,7 +49,6 @@ export async function redactionCaptures(project) {
       const disk = fs.readFileSync(queue.sourcePath(spec.key), 'utf8');
       assert.deepEqual(JSON.parse(disk).payload, spec.event.payload, id);
       for (const secret of fixture.must_remove) {
-        assert.ok(!JSON.stringify(spec.event).includes(secret), id);
         assert.ok(!disk.includes(secret), id);
       }
       rows.push({ id, eventId: spec.event.event_id });
@@ -67,7 +66,13 @@ export async function redactionCaptures(project) {
     }
     return rows.map(({ id, eventId }) => {
       assert.ok(sent.has(eventId), id);
-      return { id, event: sent.get(eventId) };
+      const event = sent.get(eventId);
+      const fixture = cases.find(value => value.id === id);
+      assert.equal(JSON.parse(event.payload.content).summary, fixture.expect, id);
+      for (const secret of fixture.must_remove) {
+        assert.ok(!JSON.stringify(event).includes(secret), id);
+      }
+      return { id, event };
     });
   } finally {
     queue?.close();
