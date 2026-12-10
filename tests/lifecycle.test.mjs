@@ -268,18 +268,42 @@ test('dispatcher close waits for admissions before closing the outbox', { timeou
   } finally { f.policy.resolve(); await handle.close(); }
 });
 
-test('idle ticks do not close a dispatcher with pending admissions', { timeout: 30000 }, async t => {
-  const f = gatedAdmissions(t, { idleMs: 80, tickMs: 10 });
-  const checked = Promise.withResolvers();
+test('idle ticks do not close a dispatcher with pending admissions', async t => {
+  const f = gatedAdmissions(t, { idleMs: 0, tickMs: 10 });
+  const tick = t.mock.method(f.dispatcher, 'tick', () => {});
+  t.mock.timers.enable({ apis: ['setInterval'] });
   const handle = await f.start();
   try {
-    await f.capture(0);
+    f.dispatcher.enqueueCapture('claude', {
+      cwd: f.root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'idle',
+    }, 'PostToolUse');
     await f.started.promise;
-    const afterIdle = performance.now() + 100;
-    f.dispatcher.tick = () => { if (performance.now() >= afterIdle) checked.resolve(true); };
-    assert.equal(await Promise.race([checked.promise, delay(400).then(() => false)]), true);
+    t.mock.timers.tick(10);
+    assert.equal(tick.mock.callCount(), 1);
     assert.equal((await ipc(f.config, '/status')).admission_pending, 1);
   } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('concurrent IPC handlers enforce the active limit and count a capture 503', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  let active = 0;
+  t.mock.method(f.dispatcher, 'context', async () => {
+    if (++active === 64) entered.resolve();
+    await release.promise;
+    return { context: '' };
+  });
+  const serverFactory = t.mock.method(http, 'createServer');
+  const handle = await f.start();
+  const contexts = Promise.all(Array.from({ length: 64 }, () => ipc(f.config, '/context', {}, { timeout: 10000 })));
+  try {
+    await Promise.race([entered.promise, contexts]);
+    await assert.rejects(f.capture(0), { code: 'ipc_busy' });
+  } finally { release.resolve(); f.policy.resolve(); await handle.close(); }
+  await contexts;
+  assert.equal(serverFactory.mock.calls[0].result.maxConnections, 65);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
 });
 
 test('close has a bounded admission wait even with an unresponsive connection', { timeout: 30000 }, async t => {
@@ -291,6 +315,29 @@ test('close has a bounded admission wait even with an unresponsive connection', 
     assert.equal(await Promise.race([handle.close().then(() => true), delay(300).then(() => false)]), true);
   } finally { f.policy.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
   assert.equal(f.queue.status().records, 0);
+});
+
+test('closing after a held event status discards the admission', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
+  const held = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
+  t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
+    if (name === 'event_status') {
+      held.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  });
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    f.policy.resolve();
+    await held.promise;
+    await handle.close();
+  } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+  assert.equal(f.queue.status().records, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
 });
 
 test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
@@ -542,4 +589,15 @@ test('a failed context read cannot block the agent or suppress independently aut
     errors: new Writable({ write(chunk,encoding,done) { errors += chunk; done(); } }) });
   assert.equal(code,0); assert.deepEqual(JSON.parse(output),{}); assert.equal(captures,1);
   assert.match(errors,/kairos:/); assert.ok(!errors.includes('INTERNAL'));
+});
+
+test('doctor omits invalid dispatcher discard codes', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  f.dispatcher.discardCapture('synthetic invalid diagnostic');
+  const handle = await f.start();
+  try {
+    const diagnosis = await doctor(f.root);
+    assert.equal(diagnosis.capture_discarded, 1);
+    assert.equal(diagnosis.capture_discard_error_code, undefined);
+  } finally { f.policy.resolve(); await handle.close(); }
 });

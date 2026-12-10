@@ -35,7 +35,7 @@ function fixture(t) {
   t.after(() => { queue.close(); assert.equal(path.dirname(directory), parent); assert.ok(path.basename(directory).startsWith('kairos-dispatch-test-')); fs.rmSync(directory, { recursive: true }); });
   return { config, calls, connection, persisted, input, jobs, state,
     get queue() { return queue; }, get dispatcher() { return dispatcher; },
-    advance() { now += 70000; }, policy(value) { policy = value; },
+    advance(ms = 70000) { now += ms; }, policy(value) { policy = value; },
     reopen() { queue.close(); queue = new Outbox(state, binding); dispatcher = new Dispatcher(config, queue, { connection, now: () => now }); } };
 }
 
@@ -62,7 +62,7 @@ test('a wire budget rejection is counted without persistence', async t => {
   assert.equal(f.dispatcher.status().capture_discard_error_code, 'invalid_capture_text');
 });
 
-test('remember carries the server privacy 422 through the MCP transport', async t => {
+test('remember carries each server privacy refusal through the MCP transport', async t => {
   const f = fixture(t);
   const keyFile = path.join(path.dirname(f.config.root), 'key');
   fs.writeFileSync(keyFile, 'synthetic-private-key-for-test', { mode: 0o600 });
@@ -72,14 +72,17 @@ test('remember carries the server privacy 422 through the MCP transport', async 
     [200, result('Error executing tool remember: Serialized privacy input exceeds its scan budget')],
     [200, result('Error executing tool remember: Serialized privacy input is too deeply nested')],
     [200, result('Error executing tool remember: Capture text exceeds its supported bound')],
+    [200, result('Error executing tool remember: Privacy input exceeds its supported bound')],
   ]) {
-    const transport = new MCPTransport('http://127.0.0.1:5173', keyFile, { fetcher: async (_url, request) => {
-      const { id, method } = JSON.parse(request.body);
-      if (method === 'tools/call' && status === 422) return Response.json(error, { status });
-      return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/call' ? error : {} });
-    } });
-    const connection = new MemoryConnection(f.config, { transport });
-    await assert.rejects(connection.tool('remember', {}), { code: 'invalid_capture_text' });
+    await t.test(status === 422 ? 'HTTP 422' : error.content[0].text, async () => {
+      const transport = new MCPTransport('http://127.0.0.1:5173', keyFile, { fetcher: async (_url, request) => {
+        const { id, method } = JSON.parse(request.body);
+        if (method === 'tools/call' && status === 422) return Response.json(error, { status });
+        return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/call' ? error : {} });
+      } });
+      const connection = new MemoryConnection(f.config, { transport });
+      await assert.rejects(connection.tool('remember', {}), { code: 'invalid_capture_text' });
+    });
   }
 });
 
@@ -112,6 +115,12 @@ test('a successful admission clears the admission error but preserves the discar
   await f.dispatcher.admissionTail;
   assert.equal(f.dispatcher.status().admission_error_code, 'invalid_capture_policy');
   f.connection.tool = original;
+  f.policy('off');
+  f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_error_code, 'invalid_capture_policy');
+  assert.equal(f.queue.status().records, 0);
+  f.policy('summary');
   f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
   await f.dispatcher.admissionTail;
   assert.equal(f.dispatcher.status().admission_error_code, null);
@@ -202,10 +211,33 @@ test('uncertain request replays only after confirmed absence; auth/network failu
   assert.equal(f.queue.status().phases.accepted, 1);
 });
 
-test('policy downgrade keeps admitted full content pending; mismatched receipts never erase recoverable bodies', async t => {
-  const f = fixture(t); await f.dispatcher.capture('claude', f.input); f.policy('summary');
-  await f.dispatcher.tick(); assert.equal(f.calls.filter(c => c.name === 'remember').length, 0);
-  const original = f.connection.tool; f.policy('full');
+for (const [mode, code] of [['off', 'capture_not_authorized'], ['summary', 'capture_policy_downgraded']]) {
+  test('tick removes full capture from disk when consent becomes ' + mode, async t => {
+    const f = fixture(t);
+    await f.dispatcher.capture('claude', f.input);
+    const [row] = f.queue.pending();
+    const body = f.queue.sourcePath(row.key);
+    assert.ok(fs.existsSync(body));
+    f.policy(mode);
+    await f.dispatcher.tick();
+    const status = f.dispatcher.status();
+    assert.equal(status.phases.retired, 1);
+    assert.equal(status.capture_discarded, 1);
+    assert.equal(status.capture_discard_error_code, code);
+    assert.equal(status.recent[0].error_code, code);
+    assert.ok(!fs.existsSync(body));
+    f.policy('full');
+    f.advance();
+    await f.dispatcher.tick();
+    assert.equal(f.calls.filter(call => call.name === 'remember').length, 0);
+    assert.equal(f.dispatcher.status().capture_discarded, 1);
+  });
+}
+
+test('mismatched receipts never erase recoverable bodies', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
   f.connection.tool = async (name, args) => { const value = await original(name, args); return name === 'remember' ? { ...value, item_id: randomUUID() } : value; };
   f.advance(); await f.dispatcher.tick(); assert.equal(f.queue.status().phases.unknown, 1); assert.ok(f.queue.pending()[0].event);
   f.connection.tool = original; f.advance(); await f.dispatcher.tick(); assert.equal(f.queue.status().phases.complete, 1);
@@ -320,4 +352,47 @@ test('failed accepted work leaves active rotation; operator retry polls the rece
   assert.equal(f.calls.length,count); assert.equal(f.queue.status().phases.failed,1);
   failed=false; f.queue.retry(id); f.advance(); await f.dispatcher.tick();
   assert.equal(f.queue.status().phases.complete,1); assert.equal(f.calls.filter(row=>row.name==='remember').length,1);
+});
+
+test('completed admissions release bytes for subsequent waves', async t => {
+  const f = fixture(t);
+  f.policy('summary');
+  const input = { ...f.input, tool_response: 'x'.repeat(240000) };
+  for (let wave = 0; wave < 3; wave++) {
+    for (let index = 0; index < 16; index++) {
+      const queued = f.dispatcher.enqueueCapture('claude', { ...input, tool_use_id: 'wave-' + wave + '-' + index }, 'PostToolUse');
+      assert.equal(queued.status, 'queued');
+    }
+    await f.dispatcher.admissionTail;
+    assert.equal(f.queue.status().records, (wave + 1) * 16);
+  }
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+});
+
+test('each admission batch requests consent again', async t => {
+  const f = fixture(t);
+  f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  f.policy('off');
+  assert.equal(f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: 'after' }, 'PostToolUse').status, 'queued');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.calls.filter(call => call.name === 'capture_policy').length, 2);
+  assert.equal(f.queue.status().records, 1);
+});
+
+test('admission refreshes consent before persisting after five seconds in a batch', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    const result = await original(name, args);
+    if (name === 'event_status') {
+      f.advance(5001);
+      f.policy('off');
+    }
+    return result;
+  };
+  for (const id of ['one', 'two']) f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.queue.status().records, 0);
+  assert.equal(f.calls.filter(call => call.name === 'capture_policy').length, 2);
 });
