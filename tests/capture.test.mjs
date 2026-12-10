@@ -8,7 +8,9 @@ import { normalizeHook, canonical, digest, effectiveMode, contextQuery } from '.
 import { sanitizeText, sanitizeTree, validateSerializedCapture } from '../lib/privacy.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 import { KairosError } from '../lib/errors.mjs';
-import { current, costInput, cpuMicrosecondsPerCall, textStress, textErrors, withExpectedError } from './measure-redaction.mjs';
+import {
+  current, costInput, cpuMicrosecondsPerCall, phase8PatternStress, textStress, textErrors, withExpectedError,
+} from './measure-redaction.mjs';
 
 function fixture(t) {
   const parent = fs.realpathSync.native(os.tmpdir()), root = path.join(parent, 'kairos-capture-test-'+randomUUID()); fs.mkdirSync(root);
@@ -173,7 +175,8 @@ test('sanitizer scales with document size', () => {
     'backslashes_assignment', 'dsn_host_chain', 'private_candidate_near_miss',
     'dotted_names', 'bearer_spacing', 'provider_long', 'openai_long',
   ];
-  const samples = { ...current, ...Object.fromEntries(stressFamilies.map(name => [name, textStress[name]])) };
+  const samples = { ...current, ...phase8PatternStress,
+    ...Object.fromEntries(stressFamilies.map(name => [name, textStress[name]])) };
   for (const [family, sample] of Object.entries(samples)) {
     const scan = withExpectedError(sanitizeText, textErrors[family]);
     const inputs = sizes.map(size => {

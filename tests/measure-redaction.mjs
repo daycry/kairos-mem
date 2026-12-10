@@ -119,6 +119,20 @@ export const textErrors = {
   surrogate_low: 'invalid_capture_text',
 };
 
+export const phase8PatternStress = {
+  ...Object.fromEntries(['sk_live_', 'sk_test_', 'rk_live_', 'glpat-', 'hf_', 'npm_', 'mp_']
+    .map(prefix => ['prefix_' + prefix.replace(/[_-]$/, ''), filled(prefix, 'F', '_fixture')])),
+  ...Object.fromEntries(['KEY', 'PASS', 'PASSWD', 'PWD', 'SECRET', 'TOKEN']
+    .map(suffix => ['name_' + suffix.toLowerCase(), 'FIXTURE_' + suffix + '="example-placeholder-value"\n'])),
+  curl_short: filled('curl -u fixture:', 'F'),
+  curl_long: filled('curl --user fixture:', 'F'),
+  curl_equals: filled('curl --user=fixture:', 'F'),
+  curl_many_flags: filled('curl ', '--user=fixture '),
+  basic_header: filled('Authorization: Basic ', 'F', '%%%'),
+  embedded_json_scalar: filled('prefix {"token":', '7', ',"x":1}'),
+  trailing_escaped_assignment: filled('token=', 'F', '\\"'),
+};
+
 const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
   + 'accessKey accessKeyId access_key_id secret-access-key access.token clientSecret private_key '
   + 'connection_string authorization cookie dsn pgpassword';
@@ -180,7 +194,8 @@ export function costInput(sample, bytes) {
 }
 
 function costCases() {
-  const cases = Object.entries(current).map(([pattern, sample]) => ['current', pattern, sanitizeText, sample]);
+  const cases = Object.entries({ ...current, ...phase8PatternStress })
+    .map(([pattern, sample]) => ['current', pattern, sanitizeText, sample]);
   for (const [pattern, sample] of Object.entries(textStress)) {
     const expected = pattern === 'json_nodes'
       ? text => text.length >= 20001 ? 'capture_tree_too_large' : undefined
