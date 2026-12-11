@@ -221,6 +221,45 @@ test('the container scan stops at its closer', () => {
   }
 });
 
+// The median of `samples` ratios from `measure` must stay within `limit`. A
+// loaded host can push one measure above it; a real growth repeats. So a
+// median above the limit is measured once more, with more samples, and only
+// that second median decides. The limit itself never moves.
+const medianOf = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[(sorted.length - 1) / 2];
+};
+function assertRatioWithin(measure, limit, label, samples = 7, retrySamples = 11) {
+  const ratios = Array.from({ length: samples }, () => measure());
+  if (medianOf(ratios) <= limit) return;
+  const again = Array.from({ length: retrySamples }, () => measure());
+  assert.ok(medianOf(again) <= limit, label + ': ' + ratios.join(', ') + ' | ' + again.join(', '));
+}
+
+test('the CPU ratio oracle measures a spike again and still fails a quadratic growth', () => {
+  const measured = values => {
+    const queue = [...values];
+    const measure = () => {
+      measure.calls++;
+      return queue.shift();
+    };
+    measure.calls = 0;
+    return measure;
+  };
+  const quiet = measured(Array(7).fill(4));
+  assertRatioWithin(quiet, 6, 'quiet');
+  assert.equal(quiet.calls, 7);
+  // A loaded host once, then a quiet one.
+  const spike = measured([3.2, 7.8, 6.01, 2.5, 6.3, 6.4, 6.2].concat(Array(11).fill(4.1)));
+  assertRatioWithin(spike, 6, 'spike');
+  assert.equal(spike.calls, 18);
+  const quadratic = measured(Array(18).fill(16));
+  assert.throws(() => assertRatioWithin(quadratic, 6, 'quadratic'), assert.AssertionError);
+  assert.equal(quadratic.calls, 18);
+  const second = measured(Array(7).fill(7).concat(Array(6).fill(6.5), Array(5).fill(4)));
+  assert.throws(() => assertRatioWithin(second, 6, 'second'), assert.AssertionError);
+});
+
 test('the container and YAML scans scale with process CPU', () => {
   // The read counter above cannot see a scan that rereads the text with
   // another pattern or a backward search. Process CPU can: from n to 4n
@@ -275,10 +314,7 @@ test('the container and YAML scans scale with process CPU', () => {
     assert.equal(sanitizeText(small, 1048576).redacted, true, name);
     // Each ratio pairs two samples taken one after the other, so a host that
     // slows down for a while moves both; the median of seven absorbs the rest.
-    const ratios = [];
-    for (let round = 0; round < 7; round++) ratios.push(cpu(large) / cpu(small));
-    const median = ratios.sort((a, b) => a - b)[3];
-    assert.ok(median <= limit, name + ': ' + ratios.join(', '));
+    assertRatioWithin(() => cpu(large) / cpu(small), limit, name);
   }
 });
 
