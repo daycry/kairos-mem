@@ -19,7 +19,7 @@ import {VERSION} from '../lib/config.mjs';
 
 const parent=fs.realpathSync.native(os.tmpdir()),base=path.join(parent,'kairos-original-upgrade-'+randomUUID());fs.mkdirSync(base);
 const root=path.join(base,'project');fs.mkdirSync(root);
-const keyFile=path.join(base,'synthetic.key');fs.writeFileSync(keyFile,'synthetic-private-fixture-key');
+const keyFile=path.join(base,'synthetic.key');fs.writeFileSync(keyFile,'synthetic-private-fixture-key',{mode:0o600});
 const options={root,keyFile,url:'http://127.0.0.1:1',project:'synthetic',clients:['claude','codex','opencode'],openCodeVersion:2,
   automation:{capture:'summary',context:'auto',state_directory:path.join(base,'state')}};
 let handle,queue;

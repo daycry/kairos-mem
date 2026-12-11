@@ -10,7 +10,7 @@ import { VERSION } from '../lib/config.mjs';
 import { pathToFileURL } from 'node:url';
 function fixture(t) {
   const parent=fs.realpathSync.native(os.tmpdir()),base=path.join(parent,'kairos-code-'+randomUUID()),root=path.join(base,'project');fs.mkdirSync(root,{recursive:true});
-  const key=path.join(base,'test.key');fs.writeFileSync(key,'synthetic-kairos-code-analysis-test-key');
+  const key=path.join(base,'test.key');fs.writeFileSync(key,'synthetic-kairos-code-analysis-test-key',{mode:0o600});
   t.after(()=>{const target=fs.realpathSync.native(base);assert.equal(path.dirname(target),parent);assert.ok(path.basename(target).startsWith('kairos-code-'));fs.rmSync(target,{recursive:true});});
   const write=(name,content)=>{fs.mkdirSync(path.dirname(path.join(root,name)),{recursive:true});fs.writeFileSync(path.join(root,name),content);};
   return {root,key,base,write};

@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { Readable, Writable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 import { planInstall, applyInstall, loadInstallation, recover } from '../lib/install.mjs';
 import { hash, atomicWrite } from '../lib/files.mjs';
 import { lifecycleConfig } from '../lib/lifecycle-config.mjs';
@@ -15,13 +16,15 @@ import { adapterV1, adapterV2 } from '../lib/opencode.mjs';
 import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
 import { VERSION } from '../lib/config.mjs';
 import { Outbox } from '../lib/outbox.mjs';
+import { Dispatcher } from '../lib/dispatcher.mjs';
+import { KairosError } from '../lib/errors.mjs';
 import { normalizeHook } from '../lib/capture.mjs';
 import { main } from '../lib/cli.mjs';
 
 function fixture(t, automation = { capture: 'summary', context: 'auto' }) {
   const parent = fs.realpathSync.native(os.tmpdir()), base = path.join(parent,'kairos-lifecycle-test-'+randomUUID()); fs.mkdirSync(base);
   const root = path.join(base,"project é 'one', 🌳"); fs.mkdirSync(root);
-  const keyFile = path.join(base,'private.key'); fs.writeFileSync(keyFile,'synthetic-private-kairos-token');
+  const keyFile = path.join(base,'private.key'); fs.writeFileSync(keyFile,'synthetic-private-kairos-token',{mode:0o600});
   const options = { root, keyFile, project: 'alpha', url: 'http://127.0.0.1:5173', clients: ['claude','codex','opencode'], openCodeVersion: 2,
     automation: { ...automation, state_directory: path.join(base,'private-state') } };
   t.after(() => { assert.equal(path.dirname(base),parent); assert.ok(path.basename(base).startsWith('kairos-lifecycle-test-')); fs.rmSync(base,{ recursive: true }); });
@@ -67,7 +70,7 @@ test('unrelated hooks added after installation preserve order and do not disable
 test('plugin host executable differs from Node while validation and daemon launch use the registered runtime', async t => {
   const f=fixture(t); applyInstall(planInstall(f.options));
   const original=process.execPath; let handlePromise,launched=false;
-  const fake={running:false,async tick(){},status(){return {records:0};},async capture(){return {status:'pending'};},async context(){return {context:'fixture memory'};}};
+  const fake={running:false,async tick(){},status(){return {records:0};},enqueueCapture(){return {status:'pending'};},async context(){return {context:'fixture memory'};}};
   try {
     process.execPath=path.join(f.base,'opencode.exe');
     const {data}=loadInstallation(f.root); assert.equal(data.node,fs.realpathSync.native(original));
@@ -146,7 +149,7 @@ test('real loopback IPC rejects foreign Origin, Host and nonce; status never ret
   const f = fixture(t); applyInstall(planInstall(f.options)); const { data } = loadInstallation(f.root);
   const config = lifecycleConfig(f.root,data), calls = [];
   const dispatcher = { running: false, async tick() {}, status() { return { records: 0 }; },
-    async capture(...args) { calls.push(args); return { status: 'pending' }; }, async context() { return { context: 'authorized evidence' }; } };
+    enqueueCapture(...args) { calls.push(args); return { status: 'pending' }; }, async context() { return { context: 'authorized evidence' }; } };
   const handle = await startDispatcher(config,{ dispatcher, tickMs: 60000, errors: { write() {} } });
   t.after(() => handle.close());
   assert.deepEqual(await ipc(config,'/status'),{ records: 0,runtime_version:VERSION,ipc_schema:2 });
@@ -168,6 +171,213 @@ test('real loopback IPC rejects foreign Origin, Host and nonce; status never ret
 test('oversized and malformed native input is rejected without log or source files', async () => {
   await assert.rejects(boundedInput(Readable.from(['x'.repeat(262145)])),/hook_input_too_large/);
   await assert.rejects(boundedInput(Readable.from(['{bad}'])),/invalid_hook_input/);
+});
+
+function gatedAdmissions(t, options = {}) {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root);
+  const config = lifecycleConfig(root, data);
+  const queue = new Outbox(config.directory, config.binding);
+  const policy = Promise.withResolvers(), started = Promise.withResolvers();
+  const calls = [];
+  const dispatcher = new Dispatcher(config, queue, { connection: { async tool(name, args) {
+    calls.push(name);
+    if (name === 'capture_policy') {
+      started.resolve();
+      await policy.promise;
+      return { project_id: 'alpha', capture_mode: 'summary', capture_allowed: true };
+    }
+    assert.equal(name, 'event_status');
+    return { found: false, project_id: 'alpha', event_id: args.event_id };
+  } } });
+  const capture = index => ipc(config, '/capture', { runtime: 'claude', event: 'PostToolUse', delivery_id: 'fixture',
+    input: { cwd: root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'call-' + index } }, { timeout: 3000 });
+  return { root, config, queue, dispatcher, calls, capture, policy, started,
+    start: () => startDispatcher(config, { queue, dispatcher, tickMs: 60000, errors: { write() {} }, ...options }) };
+}
+
+test('capture acknowledges queued while live consent is held and leaves disk unchanged', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  const handle = await f.start();
+  const disk = () => fs.readdirSync(f.config.directory, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)).sort()
+    .map(file => [file, hash(fs.readFileSync(file))]);
+  const before = disk();
+  try {
+    const reply = f.capture(0);
+    await f.started.promise;
+    assert.deepEqual(await reply, { status: 'queued' });
+    assert.equal(f.queue.status().records, 0);
+    assert.deepEqual(disk(), before);
+    f.policy.resolve();
+    await f.dispatcher.admissionTail;
+    assert.deepEqual(f.calls, ['capture_policy', 'event_status']);
+    assert.equal(f.queue.status().records, 1);
+    assert.notDeepEqual(disk(), before);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('capture IPC applies its 1000 ms deadline to a hung request', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const endpoint = { schema: 2, version: VERSION, pid: process.pid, port: 1, nonce: '0'.repeat(64), binding: config.binding };
+  const request = new (await import('node:events')).EventEmitter();
+  request.end = () => {};
+  request.destroy = t.mock.fn(() => { request.emit('error'); request.emit('close'); });
+  t.mock.method(http, 'request', () => request);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const result = ipc(config, '/capture', {}, { endpoint });
+  const rejected = assert.rejects(result, { code: 'dispatcher_unavailable' });
+  t.mock.timers.tick(999);
+  assert.equal(request.destroy.mock.callCount(), 0);
+  t.mock.timers.tick(1);
+  assert.equal(request.destroy.mock.callCount(), 1);
+  await rejected;
+});
+
+test('twelve parallel PostToolUse requests are admitted without ipc_busy', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  const handle = await f.start();
+  try {
+    const results = await Promise.allSettled(Array.from({ length: 12 }, (_, index) => f.capture(index)));
+    assert.deepEqual(results.map(result => result.value?.status ?? result.reason?.code), Array(12).fill('queued'));
+    const status = await ipc(f.config, '/status');
+    assert.equal(status.capture_discarded, 0);
+    f.policy.resolve();
+    await f.dispatcher.admissionTail;
+    assert.equal(f.calls.filter(name => name === 'capture_policy').length, 1);
+    assert.equal(f.queue.status().records, 12);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('dispatcher close waits for admissions before closing the outbox', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  const closed = t.mock.method(f.queue, 'close');
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.started.promise;
+    const closing = handle.close();
+    try {
+      await Promise.race([closing, delay(60)]);
+      assert.equal(closed.mock.callCount(), 0);
+    } finally { f.policy.resolve(); await closing; }
+    assert.equal(f.queue.status().records, 1);
+    assert.equal(closed.mock.callCount(), 1);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('idle ticks do not close a dispatcher with pending admissions', async t => {
+  const f = gatedAdmissions(t, { idleMs: 0, tickMs: 10 });
+  const tick = t.mock.method(f.dispatcher, 'tick', () => {});
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const handle = await f.start();
+  try {
+    f.dispatcher.enqueueCapture('claude', {
+      cwd: f.root, session_id: 'fixture', tool_name: 'Bash', tool_use_id: 'idle',
+    }, 'PostToolUse');
+    await f.started.promise;
+    t.mock.timers.tick(10);
+    assert.equal(tick.mock.callCount(), 1);
+    assert.equal((await ipc(f.config, '/status')).admission_pending, 1);
+  } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('concurrent IPC handlers enforce the active limit and count a capture 503', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  let active = 0;
+  t.mock.method(f.dispatcher, 'context', async () => {
+    if (++active === 64) entered.resolve();
+    await release.promise;
+    return { context: '' };
+  });
+  const serverFactory = t.mock.method(http, 'createServer');
+  const handle = await f.start();
+  const contexts = Promise.all(Array.from({ length: 64 }, () => ipc(f.config, '/context', {}, { timeout: 10000 })));
+  try {
+    await Promise.race([entered.promise, contexts]);
+    await assert.rejects(f.capture(0), { code: 'ipc_busy' });
+  } finally { release.resolve(); f.policy.resolve(); await handle.close(); }
+  await contexts;
+  assert.equal(serverFactory.mock.calls[0].result.maxConnections, 65);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
+});
+
+test('close has a bounded admission wait even with an unresponsive connection', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.started.promise;
+    assert.equal(await Promise.race([handle.close().then(() => true), delay(300).then(() => false)]), true);
+  } finally { f.policy.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+  assert.equal(f.queue.status().records, 0);
+});
+
+test('closing after a held event status discards the admission', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
+  const held = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
+  t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
+    if (name === 'event_status') {
+      held.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  });
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    f.policy.resolve();
+    await held.promise;
+    await handle.close();
+  } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+  assert.equal(f.queue.status().records, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
+});
+
+test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const queue = new Outbox(config.directory, config.binding);
+  const dispatcher = new Dispatcher(config, queue, { connection: { async tool() {
+    throw new KairosError('invalid_capture_policy');
+  } } });
+  const handle = await startDispatcher(config, { queue, dispatcher, tickMs: 60000, errors: { write() {} } });
+  try {
+    await assert.rejects(ipc(config, '/capture', { runtime: 'claude', event: 'Stop',
+      input: { cwd: root, session_id: '../fixture' }, delivery_id: 'fixture' }),
+    error => error instanceof KairosError && error.code === 'invalid_capture_session');
+    const reply = await ipc(config, '/capture', { runtime: 'claude', event: 'Stop',
+      input: { cwd: root, session_id: 'fixture' }, delivery_id: 'fixture' });
+    assert.equal(reply.status, 'queued');
+    const status = await ipc(config, '/status');
+    assert.equal(status.error_code, 'invalid_capture_policy');
+    assert.equal(status.records, 0);
+    dispatcher.error = 'capture_retry_limit';
+    const deliveryStatus = await ipc(config, '/status');
+    assert.equal(deliveryStatus.error_code, 'capture_retry_limit');
+    assert.equal(deliveryStatus.admission_error_code, 'invalid_capture_policy');
+    const diagnosis = await doctor(root);
+    assert.equal(diagnosis.admission_error_code, 'invalid_capture_policy');
+    assert.equal(diagnosis.capture_discarded, 1);
+    assert.equal(diagnosis.capture_discard_error_code, 'invalid_capture_policy');
+    assert.equal(diagnosis.status, 'degraded');
+  } finally { await handle.close(); }
+});
+
+test('status IPC surfaces an unavailable dispatcher as a safe diagnostic', async t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root);
+  const config = lifecycleConfig(root, data);
+  const handle = await startDispatcher(config);
+  await handle.close();
+  await assert.rejects(ipc(config, '/status', {}, { endpoint: handle.endpoint }), { code: 'dispatcher_unavailable' });
 });
 
 test('legacy live endpoints are rejected without IPC contact and doctor diagnoses the runtime', async t => {
@@ -371,7 +581,7 @@ test('a failed context read cannot block the agent or suppress independently aut
   const f = fixture(t); applyInstall(planInstall(f.options)); const { data } = loadInstallation(f.root);
   const config = lifecycleConfig(f.root,data); let captures = 0, output = '', errors = '';
   const dispatcher = { running: false, status() { return { records: 0 }; }, async tick() {},
-    async context() { throw new Error('INTERNAL MUST NOT LEAK'); }, async capture() { captures++; return { status: 'pending' }; } };
+    async context() { throw new Error('INTERNAL MUST NOT LEAK'); }, enqueueCapture() { captures++; return { status: 'pending' }; } };
   const handle = await startDispatcher(config,{ dispatcher, tickMs: 60000, errors: { write() {} } }); t.after(() => handle.close());
   const code = await runHook({ root: f.root, runtime: 'codex', event: 'SessionStart',
     input: Readable.from([JSON.stringify({ cwd: f.root, session_id: 's1' })]),
@@ -379,4 +589,15 @@ test('a failed context read cannot block the agent or suppress independently aut
     errors: new Writable({ write(chunk,encoding,done) { errors += chunk; done(); } }) });
   assert.equal(code,0); assert.deepEqual(JSON.parse(output),{}); assert.equal(captures,1);
   assert.match(errors,/kairos:/); assert.ok(!errors.includes('INTERNAL'));
+});
+
+test('doctor omits invalid dispatcher discard codes', { timeout: 30000 }, async t => {
+  const f = gatedAdmissions(t);
+  f.dispatcher.discardCapture('synthetic invalid diagnostic');
+  const handle = await f.start();
+  try {
+    const diagnosis = await doctor(f.root);
+    assert.equal(diagnosis.capture_discarded, 1);
+    assert.equal(diagnosis.capture_discard_error_code, undefined);
+  } finally { f.policy.resolve(); await handle.close(); }
 });
