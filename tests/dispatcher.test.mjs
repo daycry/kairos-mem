@@ -126,6 +126,20 @@ test('an admission 429 parks new captures and pauses context until the same dead
 const enqueue = (f, id) => f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
 const limit = (code, seconds) => new KairosError(code, { retryAfter: seconds });
 
+async function parkAdmission(f) {
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status') throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  try {
+    assert.deepEqual(enqueue(f, 'parked'), { status: 'queued' });
+    await f.dispatcher.admissionTail;
+    assert.equal(f.dispatcher.status().admission_pending, 1);
+    assert.equal(f.queue.status().records, 0);
+  } finally { f.connection.tool = original; }
+}
+
 test('a twelve-hour write quota admits 70 new captures to disk and still serves reads', async t => {
   const f = fixture(t);
   await f.dispatcher.capture('claude', f.input);
@@ -258,13 +272,87 @@ test('shutdown counts captures awaiting policy without persisting raw input', as
   f.connection.tool = async () => { throw limit('rate_limited', 17); };
   for (const id of ['first', 'second']) enqueue(f, id);
   await f.dispatcher.admissionTail;
-  f.dispatcher.cancelAdmissions();
-  f.dispatcher.cancelAdmissions();
+  f.advance(17000);
+  assert.equal(f.dispatcher.cancelAdmissions(), 2);
+  assert.equal(f.dispatcher.cancelAdmissions(), 0);
   assert.equal(f.dispatcher.status().admission_pending, 0);
   assert.equal(f.dispatcher.status().capture_discarded, 2);
   assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
   f.reopen();
   assert.equal(f.queue.status().records, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+test('shutdown refreshes local capture settings before saving a parked full capture', { timeout: 5000 }, async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy') {
+      entered.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  };
+  f.advance(17000);
+  try {
+    await f.dispatcher.tick();
+    await entered.promise;
+    f.dispatcher.refresh = () => ({ ...f.config, capture: 'summary' });
+    const discarded = f.dispatcher.cancelAdmissions();
+    assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+    assert.equal(f.queue.status().records, 0);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+    assert.equal(discarded, 1);
+  } finally { release.resolve(); await f.dispatcher.admissionTail; }
+});
+
+test('resuming under summary policy clears the parked full capture before checking event status', { timeout: 5000 }, async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  f.policy('summary');
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status') {
+      entered.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  };
+  f.advance(17000);
+  const before = f.calls.length;
+  try {
+    await f.dispatcher.tick();
+    await entered.promise;
+    assert.deepEqual(f.calls.slice(before).map(call => call.name), ['capture_policy']);
+    f.dispatcher.cancelAdmissions();
+  } finally { release.resolve(); await f.dispatcher.admissionTail; }
+  f.reopen();
+  assert.equal(f.queue.status().records, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+test('a persisted admission with an unverifiable legacy receipt is retired without another poll', async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  f.dispatcher.cancelAdmissions();
+  f.reopen();
+  const [row] = f.queue.pending();
+  assert.equal(row?.phase, 'admission_pending');
+  f.persisted.set(row.event_id, { receipt: {
+    event_id: row.event_id, item_id: row.item_id, version: 1, status: 'accepted', jobs: [],
+  } });
+  const before = f.calls.length;
+  f.advance(17000);
+  await f.dispatcher.tick();
+  f.advance(61000);
+  await f.dispatcher.tick();
+  assert.deepEqual(f.calls.slice(before).map(call => call.name), ['capture_policy', 'event_status']);
+  assert.equal(f.queue.status().phases.retired, 1);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'capture_legacy_receipt_unverifiable');
   assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
 });
 
