@@ -240,14 +240,23 @@ test('escaped assignment names fit the full capture CPU budget', t => {
     const input = { ...f.input, tool_input: { command }, tool_response: { output: 'ok' } };
     const expected = body(command);
     assert.ok(Buffer.byteLength(expected) >= 99_980, family);
-    let elapsed;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      let capture;
-      elapsed = cpuMilliseconds(() => { capture = normalizeHook('claude', input, { ...f.options, mode: 'full' }); });
-      assert.equal(capture.event.payload.content, expected, family);
-      if (elapsed <= 200) break;
-    }
-    assert.ok(elapsed <= 200, family + ' ' + elapsed + ' ms of CPU');
+    const capture = () => normalizeHook('claude', input, { ...f.options, mode: 'full' });
+    assert.equal(capture().event.payload.content, expected, family);
+    // Windows counts process CPU in 15.6 ms ticks: each sample averages the
+    // captures of at least 100 ms of CPU, and the median of five absorbs a busy host.
+    const measure = () => {
+      const start = process.cpuUsage();
+      let calls = 0, used;
+      do {
+        capture();
+        calls++;
+        const cpu = process.cpuUsage(start);
+        used = (cpu.user + cpu.system) / 1000;
+      } while (used < 100);
+      return used / calls;
+    };
+    const samples = Array.from({ length: 5 }, measure).sort((a, b) => a - b);
+    assert.ok(samples[2] <= 200, family + ' ' + samples.join(', ') + ' ms of CPU');
   }
 });
 

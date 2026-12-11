@@ -174,6 +174,53 @@ test('stable text rescans spend the decoded budget', () => {
   assert.throws(() => sanitizeText(input), { code: 'invalid_capture_text' });
 });
 
+test('stable text spends each rescanned candidate', () => {
+  // Two levels: the raw and the escaped candidate of each level spend their
+  // full length, so this shape needs a padding of 959 characters to fit.
+  const level = (inner, pad) => stableLevel(inner).slice(0, -1) + ',"pad":"' + 'q'.repeat(pad) + '"}';
+  const text = pad => level(level('public fixture '.repeat(40), 0), pad);
+  assert.throws(() => sanitizeText(text(950)), { code: 'invalid_capture_text' });
+  const { value, redacted } = sanitizeText(text(970));
+  assert.equal(redacted, true);
+  assert.ok(!value.includes('mp_' + 'F'.repeat(43)));
+});
+
+test('stabilizing passes spend the decoded budget', () => {
+  const token = '\\u006dp_' + 'F'.repeat(43);
+  // Invalid JSON with a newline: the redacted text gets stabilizing passes.
+  const stabilized = inner => '{"password":"a\\x","c":' + JSON.stringify(inner) + '}\n';
+  const shadowed = (inner, pad = 0) => '{"c":' + JSON.stringify(inner) + ',"p":"' + token + '","p":0,"pad":"' + 'q'.repeat(pad) + '"}';
+  const text = pad => shadowed(stabilized(shadowed(stabilized('public fixture '.repeat(40)))), pad);
+  assert.throws(() => sanitizeText(text(850)), { code: 'invalid_capture_text' });
+  const { value, redacted } = sanitizeText(text(900));
+  assert.equal(redacted, true);
+  assert.ok(!value.includes('p_' + 'F'.repeat(43)));
+});
+
+test('the container scan stops at its closer', () => {
+  // Count the reads of the container scanner, not CPU time.
+  const source = /[\[\]{}"'`\\]/g.source;
+  const exec = RegExp.prototype.exec;
+  const reads = text => {
+    let calls = 0;
+    RegExp.prototype.exec = function count(value) {
+      if (this.source === source) calls++;
+      return exec.call(this, value);
+    };
+    try {
+      sanitizeText(text);
+    } finally {
+      RegExp.prototype.exec = exec;
+    }
+    return calls;
+  };
+  for (const shape of ['token:[] ', 'token:{} ', "token:['a'] ", 'token:[[x]] ', 'token:[ ', 'token:["] ']) {
+    const small = reads(shape.repeat(500)), large = reads(shape.repeat(2000));
+    assert.ok(small > 0, shape);
+    assert.ok(large <= 5 * small && large <= 8 * 2000, shape + ': ' + small + ', ' + large);
+  }
+});
+
 test('redacted JSON levels at the capture size stay within 400 ms of CPU', () => {
   const pipe = size => {
     let text = '-';
