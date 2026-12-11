@@ -153,6 +153,74 @@ test('lexically deep JSON rejects before an escaped credential can pass as text'
   assert.throws(() => sanitizeText(input), { code: 'capture_tree_too_large' });
 });
 
+test('lexically deep text that is not JSON is checked as text', () => {
+  const token = 'mp_' + 'F'.repeat(43);
+  // One closer short: the lexer passes its depth bound before the syntax error.
+  const input = '{"x":0,"y":'.repeat(34) + '"' + token + '"' + '}'.repeat(33);
+  assert.deepEqual(sanitizeText(input), { value: input.replace(token, '[REDACTED]'), redacted: true });
+});
+
+const stableLevel = (inner, trigger = true) => '{"c":' + JSON.stringify(inner) + ','
+  + (trigger ? '"t":"{\\"token\\":null}",' : '') + '"p":"mp_' + 'F'.repeat(43) + '","p":0}';
+
+test('stable text rescans spend the decoded budget', () => {
+  const token = 'mp_' + 'F'.repeat(43);
+  let input = stableLevel('public fixture '.repeat(400));
+  const once = sanitizeText(input);
+  assert.equal(once.redacted, true);
+  assert.ok(!once.value.includes(token));
+  assert.deepEqual(sanitizeText(once.value), { value: once.value, redacted: false });
+  for (let level = 0; level < 3; level++) input = stableLevel(input);
+  assert.throws(() => sanitizeText(input), { code: 'invalid_capture_text' });
+});
+
+test('redacted JSON levels at the capture size stay within 400 ms of CPU', () => {
+  const pipe = size => {
+    let text = '-';
+    for (let index = 0; text.length < size; index++) text += 'n' + index + '=|';
+    return text.slice(0, size);
+  };
+  const names = size => {
+    let text = '';
+    for (let index = 0; ; index++) {
+      const name = 'n' + index + '=';
+      if (text.length + name.length > size) return text + ' '.repeat(size - text.length);
+      text += name;
+    }
+  };
+  for (const [family, sample] of Object.entries({ distinct_pipe: pipe, distinct_names: names })) {
+    for (const trigger of [true, false]) {
+      const nested = size => {
+        let value = sample(size);
+        for (let level = 0; level < 4; level++) value = stableLevel(value, trigger);
+        return value;
+      };
+      let low = 0, high = 100000;
+      while (low < high) {
+        const middle = Math.floor((low + high + 1) / 2);
+        if (Buffer.byteLength(nested(middle)) <= 100000) low = middle;
+        else high = middle - 1;
+      }
+      const input = nested(low);
+      let elapsed;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const start = process.cpuUsage();
+        assert.throws(() => sanitizeText(input), { code: 'invalid_capture_text' }, family);
+        const used = process.cpuUsage(start);
+        elapsed = (used.user + used.system) / 1000;
+        if (elapsed <= 400) break;
+      }
+      assert.ok(elapsed <= 400, family + ' ' + trigger + ' ' + elapsed + ' ms of CPU');
+    }
+  }
+});
+
+test('stable text keeps a valid inner JSON with an escaped backslash', () => {
+  const input = JSON.stringify({ msg: '{"token":"mp_' + 'F'.repeat(43) + '","token":null}', b: 'C:\\' });
+  const { value } = sanitizeText(input);
+  assert.deepEqual(JSON.parse(value), { msg: '{"token":null}', b: 'C:\\' });
+});
+
 test('scanning many token-like JSON keys bounds the total text copied', () => {
   function copied(count) {
     const keys = new Set(Array.from({ length: count }, (_, index) =>
