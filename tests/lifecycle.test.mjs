@@ -340,28 +340,43 @@ test('closing a dispatcher logs the number of rate-limited admissions dropped', 
   assert.ok(Number.isFinite(Date.parse(at)));
 });
 
-test('closing after a held event status discards the admission', { timeout: 30000 }, async t => {
-  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
-  const held = Promise.withResolvers(), release = Promise.withResolvers();
-  const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
-  t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
-    if (name === 'event_status') {
-      held.resolve();
-      await release.promise;
+for (const limited of [false, true]) {
+  const title = limited ? 'closing with a rate limit and held event status reports one discard'
+    : 'closing with a held event status and no rate limit creates no discard report';
+  test(title, { timeout: 30000 }, async t => {
+    const messages = [];
+    const f = gatedAdmissions(t, { admissionCloseMs: 30, errors: { write: message => messages.push(message) } });
+    const held = Promise.withResolvers(), release = Promise.withResolvers();
+    const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
+    t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
+      if (name === 'context') throw new KairosError('rate_limited', { retryAfter: 17 });
+      if (name === 'event_status') {
+        held.resolve();
+        await release.promise;
+      }
+      return original(name, args);
+    });
+    const handle = await f.start();
+    try {
+      await f.capture(0);
+      f.policy.resolve();
+      await held.promise;
+      if (limited) await assert.rejects(f.dispatcher.tool('context', {}), { code: 'rate_limited' });
+      await handle.close();
+    } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+    assert.equal(f.queue.status().records, 0);
+    assert.equal(f.dispatcher.status().capture_discarded, 1);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, limited ? 'limit_shutdown' : 'ipc_busy');
+    assert.deepEqual(messages, limited ? ['kairos: limit_shutdown discarded=1\n'] : []);
+    const file = path.join(f.config.directory, 'limit-shutdown.json');
+    assert.equal(fs.existsSync(file), limited);
+    if (limited) {
+      const { at, ...report } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.deepEqual(report, { code: 'limit_shutdown', discarded: 1 });
+      assert.ok(Number.isFinite(Date.parse(at)));
     }
-    return original(name, args);
   });
-  const handle = await f.start();
-  try {
-    await f.capture(0);
-    f.policy.resolve();
-    await held.promise;
-    await handle.close();
-  } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
-  assert.equal(f.queue.status().records, 0);
-  assert.equal(f.dispatcher.status().capture_discarded, 1);
-  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
-});
+}
 
 test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
   const f = fixture(t); applyInstall(planInstall(f.options));
