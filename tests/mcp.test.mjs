@@ -27,11 +27,8 @@ function sink(){let content='';return{value:new Writable({write(chunk,enc,done){
 const message=(id=1,method='tools/list')=>({jsonrpc:'2.0',id,method,params:{}});
 const reply=(id,result={})=>new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'content-type':'application/json'}});
 
-const limitMessages = {
-  rate_limited: 'Rate limit exceeded',
-  quota_exceeded: 'Daily write quota exceeded',
-  too_many_streams: 'Too many activity streams',
-};
+const limitMessages = JSON.parse(fs.readFileSync(new URL('../../mcp/tests/limit-messages.json', import.meta.url), 'utf8'));
+const fixedLimit = (code, seconds) => limitMessages[code].replace('{seconds}', seconds);
 
 test('MCP tool limits preserve the exact code and a bounded delay in seconds', async t => {
   const { key } = fixture(t);
@@ -39,10 +36,11 @@ test('MCP tool limits preserve the exact code and a bounded delay in seconds', a
   const transport = new MCPTransport('http://localhost:5173', key, {
     fetcher: async () => reply(1, { isError: true, content: [{ type: 'text', text }] }),
   });
-  for (const [code, message] of Object.entries(limitMessages)) {
+  assert.deepEqual(Object.keys(limitMessages).sort(), ['quota_exceeded', 'rate_limited', 'too_many_streams']);
+  for (const code of Object.keys(limitMessages)) {
     for (const prefix of ['', 'Error executing tool remember: ']) {
       for (const [raw, seconds] of [['17', 17], ['0', 1], ['-2', 1], ['bogus', 1], ['86400', 86400], ['9'.repeat(400), 86401]]) {
-        text = `${prefix}${message} [code=${code} retry_after=${raw}]`;
+        text = prefix + fixedLimit(code, raw);
         await assert.rejects(transport.call(1, 'tools/call', { name: 'remember' }), {
           name: 'KairosError', code, retryAfter: seconds,
         });
@@ -53,9 +51,9 @@ test('MCP tool limits preserve the exact code and a bounded delay in seconds', a
 
 test('MCP tool error containing a limit message still rejects as an ordinary tool error', async t => {
   const { key } = fixture(t);
-  const fixed = 'Rate limit exceeded [code=rate_limited retry_after=17]';
+  const fixed = fixedLimit('rate_limited', 17);
   for (const text of [`Error executing tool remember: quoted "${fixed}"`, fixed + '\n',
-    fixed + ' trailing text', 'Error executing tool search: ' + fixed, 'Daily write quota exceeded [code=rate_limited retry_after=17]']) {
+    fixed + ' trailing text', 'Error executing tool search: ' + fixed, fixedLimit('quota_exceeded', 17).replace('[code=quota_exceeded', '[code=rate_limited')]) {
     const transport = new MCPTransport('http://localhost:5173', key, {
       fetcher: async () => reply(1, { isError: true, content: [{ type: 'text', text }] }),
     });
