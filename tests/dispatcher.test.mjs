@@ -172,15 +172,38 @@ test('a shorter concurrent rate limit preserves both the read and write deadline
   await assert.rejects(quota, { code: 'quota_exceeded' });
   replies.get('event_status')(limit('rate_limited', 2));
   await assert.rejects(later, { code: 'rate_limited' });
-  f.advance(2000);
-  await assert.rejects(f.dispatcher.context({ cwd: f.config.root }), { code: 'rate_limited', retryAfter: 15 });
-  f.advance(15000);
   f.connection.tool = async name => {
     assert.equal(name, 'context');
     return { context: '', items: [] };
   };
+  f.advance(2000);
+  await assert.rejects(f.dispatcher.context({ cwd: f.config.root }), { code: 'rate_limited', retryAfter: 15 });
+  f.advance(15000);
   assert.deepEqual(await f.dispatcher.context({ cwd: f.config.root }), { context: '' });
   await assert.rejects(f.dispatcher.tool('remember', {}), { code: 'quota_exceeded', retryAfter: 43183 });
+});
+
+test('polling an accepted capture just before quota expiry lets a write send at the deadline', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  await f.dispatcher.capture('claude', { ...f.input, tool_use_id: 'waiting' });
+  const original = f.connection.tool;
+  let sends = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember' && ++sends === 2) throw limit('quota_exceeded', 43200);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  assert.equal(f.queue.status().phases.accepted, 1);
+  f.reopen();
+  f.advance(43_199_999);
+  await f.dispatcher.tick();
+  assert.equal(f.queue.status().phases.complete, 1);
+  assert.equal(sends, 2);
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(sends, 3);
+  assert.equal(f.persisted.size, 2);
 });
 
 test('a backwards clock on reopen caps the restored deadline and the queued send', async t => {
