@@ -78,6 +78,7 @@ test('remember carries each server privacy refusal through the MCP transport', a
     [200, result('Error executing tool remember: Serialized privacy input is too deeply nested')],
     [200, result('Error executing tool remember: Capture text exceeds its supported bound')],
     [200, result('Error executing tool remember: Privacy input exceeds its supported bound')],
+    [200, result('Error executing tool remember: Serialized privacy input exceeds its supported bound')],
   ]) {
     await t.test(status === 422 ? 'HTTP 422' : error.content[0].text, async () => {
       const transport = new MCPTransport('http://127.0.0.1:5173', keyFile, { fetcher: async (_url, request) => {
