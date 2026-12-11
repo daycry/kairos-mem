@@ -242,21 +242,32 @@ test('escaped assignment names fit the full capture CPU budget', t => {
     assert.ok(Buffer.byteLength(expected) >= 99_980, family);
     const capture = () => normalizeHook('claude', input, { ...f.options, mode: 'full' });
     assert.equal(capture().event.payload.content, expected, family);
+    // A plain capture of the same size, measured between the samples, shows how busy the host is.
+    const plain = { ...input, tool_input: { command: nested('ordinary public text '.repeat(5000).slice(0, low)) } };
+    const reference = () => normalizeHook('claude', plain, { ...f.options, mode: 'full' });
     // Windows counts process CPU in 15.6 ms ticks: each sample averages the
     // captures of at least 100 ms of CPU, and the median of five absorbs a busy host.
-    const measure = () => {
+    const measure = run => {
       const start = process.cpuUsage();
       let calls = 0, used;
       do {
-        capture();
+        run();
         calls++;
         const cpu = process.cpuUsage(start);
         used = (cpu.user + cpu.system) / 1000;
       } while (used < 100);
       return used / calls;
     };
-    const samples = Array.from({ length: 5 }, measure).sort((a, b) => a - b);
-    assert.ok(samples[2] <= 200, family + ' ' + samples.join(', ') + ' ms of CPU');
+    const median = values => values.sort((a, b) => a - b)[2];
+    const samples = [], ratios = [];
+    for (let round = 0; round < 5; round++) {
+      const used = measure(capture);
+      samples.push(used);
+      ratios.push(used / measure(reference));
+    }
+    // Quiet host: the 200 ms budget. Busy host: at most 8 plain captures (measured 2 to 5).
+    assert.ok(median(samples) <= 200 || median(ratios) <= 8,
+      family + ' ' + samples.join(', ') + ' ms of CPU; ratios ' + ratios.join(', '));
   }
 });
 
