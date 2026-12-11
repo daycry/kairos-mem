@@ -188,11 +188,13 @@ test('redacted JSON levels at the capture size stay within 400 ms of CPU', () =>
       text += name;
     }
   };
+  // The heaviest accepted shapes and the deepest ones, which the budget rejects.
+  const shapes = [[1, true, true], [2, false, true], [4, true, 'invalid_capture_text'], [4, false, 'invalid_capture_text']];
   for (const [family, sample] of Object.entries({ distinct_pipe: pipe, distinct_names: names })) {
-    for (const trigger of [true, false]) {
+    for (const [depth, trigger, expected] of shapes) {
       const nested = size => {
         let value = sample(size);
-        for (let level = 0; level < 4; level++) value = stableLevel(value, trigger);
+        for (let level = 0; level < depth; level++) value = stableLevel(value, trigger);
         return value;
       };
       let low = 0, high = 100000;
@@ -205,14 +207,30 @@ test('redacted JSON levels at the capture size stay within 400 ms of CPU', () =>
       let elapsed;
       for (let attempt = 0; attempt < 3; attempt++) {
         const start = process.cpuUsage();
-        assert.throws(() => sanitizeText(input), { code: 'invalid_capture_text' }, family);
+        let outcome;
+        try {
+          const result = sanitizeText(input);
+          assert.ok(!result.value.includes('mp_' + 'F'.repeat(43)), family);
+          outcome = result.redacted;
+        } catch (error) {
+          outcome = error.code;
+        }
         const used = process.cpuUsage(start);
+        assert.equal(outcome, expected, family + ' ' + depth + ' ' + trigger);
         elapsed = (used.user + used.system) / 1000;
         if (elapsed <= 400) break;
       }
-      assert.ok(elapsed <= 400, family + ' ' + trigger + ' ' + elapsed + ' ms of CPU');
+      assert.ok(elapsed <= 400, family + ' ' + depth + ' ' + trigger + ' ' + elapsed + ' ms of CPU');
     }
   }
+});
+
+test('duplicate keys spend the decoded budget', () => {
+  // Without the three shadowed keys this text would fit its 4x allowance.
+  const key = 'k'.repeat(400);
+  let input = '{' + [0, 1, 2, 3].map(index => '"' + key + '":' + index).join(',') + ',"f":""}';
+  for (let level = 0; level < 4; level++) input = JSON.stringify(input);
+  assert.throws(() => sanitizeText(input), { code: 'invalid_capture_text' });
 });
 
 test('stable text keeps a valid inner JSON with an escaped backslash', () => {
