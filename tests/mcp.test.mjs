@@ -61,16 +61,17 @@ test('MCP tool error containing a limit message still rejects as an ordinary too
   }
 });
 
-test('MCP HTTP 429 uses Retry-After and a known code, with a fallback for a bare proxy response', async t => {
+test('MCP HTTP 429 uses Retry-After and a known code, with a fallback for proxy responses', async t => {
   const { key } = fixture(t);
-  for (const [raw, seconds, code] of [['17', 17, 'quota_exceeded'], ['4', 4, 'too_many_streams'],
-    ['0', 1], ['-1', 1], ['n/a', 1], ['999999', 86401], [undefined, 1]]) {
+  for (const [raw, seconds, code, expectedCode = code ?? 'rate_limited'] of [['17', 17, 'quota_exceeded'], ['4', 4, 'too_many_streams'],
+    ['0', 1], ['-1', 1], ['n/a', 1], ['999999', 86401], [undefined, 1],
+    ['23', 23, 'capture_not_authorized', 'rate_limited']]) {
     const transport = new MCPTransport('http://localhost:5173', key, {
       fetcher: async () => new Response(code ? JSON.stringify({ error: { code, retry_after: 123 } }) : null,
         { status: 429, headers: raw === undefined ? {} : { 'Retry-After': raw } }),
     });
     await assert.rejects(transport.call(1, 'tools/call', { name: 'remember' }), {
-      name: 'KairosError', code: code ?? 'rate_limited', retryAfter: seconds,
+      name: 'KairosError', code: expectedCode, retryAfter: seconds,
     });
   }
 });

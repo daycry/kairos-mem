@@ -1,0 +1,14 @@
+[
+  "build_corpus",
+  "corpus_answer",
+  "observation_add",
+  "observation_record_event",
+  "prime_corpus",
+  "publish_document",
+  "rebuild_corpus",
+  "remember",
+  "reprime_corpus",
+  "revoke_document",
+  "team_work_write",
+  "work_state_write"
+]

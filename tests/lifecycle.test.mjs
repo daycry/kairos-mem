@@ -317,6 +317,29 @@ test('close has a bounded admission wait even with an unresponsive connection', 
   assert.equal(f.queue.status().records, 0);
 });
 
+test('closing a dispatcher logs the number of rate-limited admissions dropped', async t => {
+  const messages = [];
+  const f = gatedAdmissions(t, { errors: { write: message => messages.push(message) } });
+  t.mock.method(f.dispatcher.connection, 'tool', async () => {
+    throw new KairosError('rate_limited', { retryAfter: 17 });
+  });
+  const handle = await f.start();
+  try {
+    await f.capture(0);
+    await f.capture(1);
+    await f.dispatcher.admissionTail;
+  } finally { await handle.close(); }
+  assert.deepEqual(messages, ['kairos: limit_shutdown discarded=2\n']);
+  assert.equal(f.dispatcher.status().capture_discarded, 2);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+  assert.equal(f.queue.status().records, 0);
+  const file = path.join(f.config.directory, 'limit-shutdown.json');
+  assert.ok(fs.existsSync(file));
+  const { at, ...report } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(report, { code: 'limit_shutdown', discarded: 2 });
+  assert.ok(Number.isFinite(Date.parse(at)));
+});
+
 test('closing after a held event status discards the admission', { timeout: 30000 }, async t => {
   const f = gatedAdmissions(t, { admissionCloseMs: 30 });
   const held = Promise.withResolvers(), release = Promise.withResolvers();

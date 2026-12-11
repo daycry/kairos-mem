@@ -123,6 +123,170 @@ test('an admission 429 parks new captures and pauses context until the same dead
   assert.equal(f.dispatcher.status().admission_pending, 0);
 });
 
+const enqueue = (f, id) => f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
+const limit = (code, seconds) => new KairosError(code, { retryAfter: seconds });
+
+test('a twelve-hour write quota admits 70 new captures to disk and still serves reads', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  let sends = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember' && ++sends === 1) throw limit('quota_exceeded', 43200);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  for (let i = 0; i < 70; i++) {
+    assert.deepEqual(enqueue(f, 'quota-' + i), { status: 'queued' });
+    await f.dispatcher.admissionTail;
+  }
+  assert.match((await f.dispatcher.context({ cwd: f.config.root })).context, /Unverified memory/);
+  await assert.rejects(f.dispatcher.tool('publish_document', {}), { code: 'quota_exceeded' });
+  await assert.rejects(f.dispatcher.tool('corpus_answer', {}), { code: 'quota_exceeded' });
+  f.advance(43_199_999);
+  await f.dispatcher.tick();
+  assert.equal(sends, 1);
+  assert.equal(f.dispatcher.status().next_attempt_at, f.now() + 1);
+  f.dispatcher.cancelAdmissions();
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  f.reopen();
+  assert.equal(f.queue.status().records, 71);
+  assert.equal(fs.readdirSync(path.join(f.state, 'sources')).length, 71);
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(sends, 5);
+  assert.equal(f.persisted.size, 4);
+});
+
+test('a shorter concurrent rate limit preserves both the read and write deadlines', async t => {
+  const f = fixture(t);
+  const replies = new Map();
+  f.connection.tool = name => new Promise((_resolve, reject) => replies.set(name, reject));
+  const throttled = f.dispatcher.context({ cwd: f.config.root });
+  const later = f.dispatcher.tool('event_status', {});
+  const quota = f.dispatcher.tool('remember', {});
+  replies.get('context')(limit('rate_limited', 17));
+  await assert.rejects(throttled, { code: 'rate_limited' });
+  replies.get('remember')(limit('quota_exceeded', 43200));
+  await assert.rejects(quota, { code: 'quota_exceeded' });
+  replies.get('event_status')(limit('rate_limited', 2));
+  await assert.rejects(later, { code: 'rate_limited' });
+  f.advance(2000);
+  await assert.rejects(f.dispatcher.context({ cwd: f.config.root }), { code: 'rate_limited', retryAfter: 15 });
+  f.advance(15000);
+  f.connection.tool = async name => {
+    assert.equal(name, 'context');
+    return { context: '', items: [] };
+  };
+  assert.deepEqual(await f.dispatcher.context({ cwd: f.config.root }), { context: '' });
+  await assert.rejects(f.dispatcher.tool('remember', {}), { code: 'quota_exceeded', retryAfter: 43183 });
+});
+
+test('a backwards clock on reopen caps the restored deadline and the queued send', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  f.advance(200_000_000);
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember') throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  f.advance(-200_000_000);
+  f.reopen();
+  assert.equal(f.dispatcher.status().next_attempt_at, f.now() + 86_401_000);
+  const before = f.calls.length;
+  f.advance(86_400_999);
+  await f.dispatcher.tick();
+  assert.equal(f.calls.length, before);
+  f.connection.tool = original;
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(f.persisted.size, 1);
+});
+
+test('an event_status 429 resumes the full admission batch', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  let checks = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status' && ++checks === 2) throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  for (const id of ['first', 'second', 'third']) enqueue(f, id);
+  await f.dispatcher.admissionTail;
+  assert.equal(f.queue.status().records, 1);
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.dispatcher.status().admission_pending, 2);
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(checks, 2);
+  f.advance(1);
+  await f.dispatcher.tick();
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.queue.status().records, 3);
+});
+
+test('shutdown counts captures awaiting policy without persisting raw input', async t => {
+  const f = fixture(t);
+  f.connection.tool = async () => { throw limit('rate_limited', 17); };
+  for (const id of ['first', 'second']) enqueue(f, id);
+  await f.dispatcher.admissionTail;
+  f.dispatcher.cancelAdmissions();
+  f.dispatcher.cancelAdmissions();
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 2);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+  f.reopen();
+  assert.equal(f.queue.status().records, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+for (const outcome of ['resume', 'downgrade', 'conflict']) {
+  test('shutdown persists only redacted admission work and rechecks ' + outcome, async t => {
+    const f = fixture(t);
+    const original = f.connection.tool;
+    f.connection.tool = async (name, args) => {
+      if (name === 'event_status') throw limit('rate_limited', 17);
+      return original(name, args);
+    };
+    const marker = 'private synthetic shutdown detail';
+    f.dispatcher.enqueueCapture('claude', { ...f.input, tool_response: { output: 'visible <private>' + marker + '</private>' } }, 'PostToolUse');
+    enqueue(f, 'still-raw');
+    await f.dispatcher.admissionTail;
+    f.dispatcher.cancelAdmissions();
+    assert.equal(f.dispatcher.status().admission_pending, 0);
+    assert.equal(f.dispatcher.status().capture_discarded, 1);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+    f.reopen();
+    const [row] = f.queue.pending();
+    assert.equal(row?.phase, 'admission_pending');
+    assert.equal(row.attempts, 0);
+    assert.match(row.event.payload.content, /visible/);
+    assert.doesNotMatch(fs.readFileSync(path.join(f.state, 'sources', row.key + '.json'), 'utf8'), /private synthetic shutdown detail/);
+    if (outcome === 'downgrade') f.policy('summary');
+    if (outcome === 'conflict') {
+      f.persisted.set(row.event_id, { receipt: {
+        event_id: row.event_id, item_id: row.item_id, version: 1, status: 'accepted', jobs: [], capture_hash: '0'.repeat(64),
+      } });
+    }
+    f.connection.tool = original;
+    const before = f.calls.length;
+    f.advance(16999);
+    await f.dispatcher.tick();
+    assert.equal(f.calls.length, before);
+    f.advance(1);
+    await f.dispatcher.tick();
+    const names = f.calls.slice(before).map(call => call.name);
+    assert.deepEqual(names, outcome === 'resume' ? ['capture_policy', 'event_status', 'remember']
+      : outcome === 'downgrade' ? ['capture_policy'] : ['capture_policy', 'event_status']);
+    assert.equal(f.queue.status().phases[outcome === 'resume' ? 'accepted' : 'retired'], 1);
+  });
+}
+
 test('ordinary tool rejection still spends an attempt and adds a failure', async t => {
   const f = fixture(t);
   await f.dispatcher.capture('claude', f.input);
