@@ -221,6 +221,58 @@ test('the container scan stops at its closer', () => {
   }
 });
 
+test('the container and YAML scans scale with process CPU', () => {
+  // The read counter above cannot see a scan that rereads the text with
+  // another pattern or a backward search. Process CPU can: from n to 4n
+  // characters a linear scan grows about 4 times and a quadratic one 16.
+  const shape = (unit, head = '', tail = '') => size =>
+    head + unit.repeat(Math.floor((size - head.length - tail.length) / unit.length)) + tail;
+  const shapes = {
+    quoted_elements: [shape("'a',", 'token:[', ']'), 16384],
+    double_quoted_elements: [shape('"a",', 'token:[', ']'), 16384],
+    quoted_containers: [shape("token:['a','b'] "), 16384],
+    escaped_elements: [shape('\\"a\\",', '"\\"token\\":[', ']"'), 16384],
+    prefixed_elements: [shape("b'a', f(x),", 'token:[', ']'), 16384],
+    // A quadratic search per name needs a larger text to stand out.
+    dash_values: [shape('token: -a '), 65536],
+    yaml_items: [shape('  - a\n', 'token:\n'), 8192],
+    yaml_sequences: [shape('token:\n  - a\n'), 8192],
+    yaml_comment_names: [shape('# token: # token:\n', '', '- a\n'), 8192],
+    yaml_field_items: [shape('  - a\n', 'msg="token:\n', '" next=x'), 8192],
+  };
+  // Windows counts process CPU in 15.6 ms ticks.
+  const cpu = text => {
+    const start = process.cpuUsage();
+    let calls = 0, used;
+    do {
+      sanitizeText(text, 1048576);
+      calls++;
+      const spent = process.cpuUsage(start);
+      used = (spent.user + spent.system) / 1000;
+    } while (used < 50);
+    return used / calls;
+  };
+  for (const [name, [make, size]] of Object.entries(shapes)) {
+    const small = make(size), large = make(4 * size);
+    assert.equal(sanitizeText(small, 1048576).redacted, true, name);
+    const ratios = [];
+    for (let round = 0; round < 5; round++) ratios.push(cpu(large) / cpu(small));
+    const median = ratios.sort((a, b) => a - b)[2];
+    assert.ok(median <= 6, name + ': ' + ratios.join(', '));
+  }
+});
+
+test('yaml sequences redact the same in decoded JSON', () => {
+  const cases = contract.cases.filter(sample => sample.id.startsWith('yaml-sequence-') && sample.must_remove.length);
+  assert.ok(cases.length >= 20);
+  for (const sample of cases) {
+    const direct = sanitizeText(sample.input).value;
+    const result = sanitizeText(JSON.stringify({ config: sample.input, n: 'keep-json' }));
+    assert.equal(result.redacted, true, sample.id);
+    assert.deepEqual(JSON.parse(result.value), { config: direct, n: 'keep-json' }, sample.id);
+  }
+});
+
 test('redacted JSON levels at the capture size stay within 400 ms of CPU', () => {
   const pipe = size => {
     let text = '-';
