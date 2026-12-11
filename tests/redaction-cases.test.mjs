@@ -227,7 +227,21 @@ test('the container and YAML scans scale with process CPU', () => {
   // characters a linear scan grows about 4 times and a quadratic one 16.
   const shape = (unit, head = '', tail = '') => size =>
     head + unit.repeat(Math.floor((size - head.length - tail.length) / unit.length)) + tail;
+  // Names that open quoted fields with distinct escaping, then escaped quotes.
+  const fieldCounts = size => {
+    let text = 'x\n';
+    for (let count = 1; text.length < size / 2; count++) text += '\\'.repeat(count) + '"token:\n- a\nx\n';
+    return text + '\\"'.repeat(Math.floor((size - text.length) / 2));
+  };
   const shapes = {
+    field_counts: [fieldCounts, 16384],
+    field_quoted_items: [shape('  - "a" b\n', 'msg="token:\n', '" next=x'), 16384],
+    comment_names_one_line: [shape('# token: ', 'token: ', '\n- a\n'), 16384],
+    // Many names on one deeply indented line ask for the column of that line.
+    indented_comment_names: [size => ' '.repeat(size / 2) + 'token: ' + '# token: '.repeat(Math.floor((size / 2 - 12) / 9)) + '\n- a\n', 16384],
+    // One line of comment names asks for the end of that line once.
+    long_comment_names_one_line: [shape('# token: ', 'token: ', '\n- a\n'), 65536],
+    long_yaml_sequences: [shape('token:\n  - a\n'), 65536],
     quoted_elements: [shape("'a',", 'token:[', ']'), 16384],
     double_quoted_elements: [shape('"a",', 'token:[', ']'), 16384],
     quoted_containers: [shape("token:['a','b'] "), 16384],

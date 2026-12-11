@@ -281,6 +281,36 @@ test('escaped assignment names fit the full capture CPU budget', t => {
   }
 });
 
+test('quoted field names with distinct escaping stay within the 400 ms CPU budget', t => {
+  // Each name opens a field with its own escaping; the search for the
+  // field's closer must not walk the quotes that follow every name.
+  const f = fixture(t);
+  const body = command => canonical({ input: { command }, result: { output: 'ok' }, tool: 'bash', status: 'completed' });
+  for (const quote of ['"', "'"]) {
+    const command = size => {
+      let text = 'x\n';
+      for (let count = 1; count <= 200; count++) text += '\\'.repeat(count) + quote + 'token:\n- a\nx\n';
+      return text + quote.repeat(Math.max(0, size - text.length));
+    };
+    let low = 0, high = 100000;
+    while (low < high) {
+      const middle = Math.floor((low + high + 1) / 2);
+      // Each of the 200 markers adds 9 bytes to the redacted body.
+      if (Buffer.byteLength(body(command(middle))) <= 100000 - 10 * 200) low = middle;
+      else high = middle - 1;
+    }
+    const input = { ...f.input, tool_input: { command: command(low) }, tool_response: { output: 'ok' } };
+    let elapsed;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let capture;
+      elapsed = cpuMilliseconds(() => { capture = normalizeHook('claude', input, { ...f.options, mode: 'full' }); });
+      assert.equal(capture.redacted, true, quote);
+      if (elapsed <= 400) break;
+    }
+    assert.ok(elapsed <= 400, quote + ' ' + elapsed + ' ms');
+  }
+});
+
 test('entropy in a maximum-length capture stays within 400 ms of CPU', t => {
   const f = fixture(t);
   const token = 'Ab3dE6gH9jK2mN5pQ8sT1vW4';
