@@ -242,8 +242,18 @@ test('escaped assignment names fit the full capture CPU budget', t => {
     assert.ok(Buffer.byteLength(expected) >= 99_980, family);
     const capture = () => normalizeHook('claude', input, { ...f.options, mode: 'full' });
     assert.equal(capture().event.payload.content, expected, family);
-    // A plain capture of the same size, measured between the samples, shows how busy the host is.
-    const plain = { ...input, tool_input: { command: nested('ordinary public text '.repeat(5000).slice(0, low)) } };
+    // A plain capture of the same size in bytes, measured between the samples, shows how busy the host is.
+    const plainCommand = size => nested('ordinary public text '.repeat(5000).slice(0, size));
+    let plainLow = 0, plainHigh = 100000;
+    while (plainLow < plainHigh) {
+      const middle = Math.floor((plainLow + plainHigh + 1) / 2);
+      if (Buffer.byteLength(body(plainCommand(middle))) <= Buffer.byteLength(expected)) plainLow = middle;
+      else plainHigh = middle - 1;
+    }
+    const plain = { ...input, tool_input: { command: plainCommand(plainLow) }, tool_response: { output: 'ok' } };
+    const plainBody = body(plainCommand(plainLow));
+    assert.equal(normalizeHook('claude', plain, { ...f.options, mode: 'full' }).event.payload.content, plainBody, family);
+    assert.ok(Buffer.byteLength(expected) - Buffer.byteLength(plainBody) <= 2, family);
     const reference = () => normalizeHook('claude', plain, { ...f.options, mode: 'full' });
     // Windows counts process CPU in 15.6 ms ticks: each sample averages the
     // captures of at least 100 ms of CPU, and the median of five absorbs a busy host.
@@ -265,8 +275,8 @@ test('escaped assignment names fit the full capture CPU budget', t => {
       samples.push(used);
       ratios.push(used / measure(reference));
     }
-    // Quiet host: the 200 ms budget. Busy host: at most 8 plain captures (measured 2 to 5).
-    assert.ok(median(samples) <= 200 || median(ratios) <= 8,
+    // The CA-27 bound of 400 ms of CPU, and at most 8 plain captures of the same size (measured 1.5 to 5.5).
+    assert.ok(median(samples) <= 400 && median(ratios) <= 8,
       family + ' ' + samples.join(', ') + ' ms of CPU; ratios ' + ratios.join(', '));
   }
 });
