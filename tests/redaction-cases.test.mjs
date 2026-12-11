@@ -254,7 +254,8 @@ test('the container and YAML scans scale with process CPU', () => {
     yaml_comment_names: [shape('# token: # token:\n', '', '- a\n'), 8192],
     yaml_field_items: [shape('  - a\n', 'msg="token:\n', '" next=x'), 8192],
   };
-  // Windows counts process CPU in 15.6 ms ticks.
+  // Windows counts process CPU in 15.6 ms ticks: each sample averages the
+  // scans of at least 100 ms, so a few ticks and a collection cannot decide it.
   const cpu = text => {
     const start = process.cpuUsage();
     let calls = 0, used;
@@ -263,7 +264,7 @@ test('the container and YAML scans scale with process CPU', () => {
       calls++;
       const spent = process.cpuUsage(start);
       used = (spent.user + spent.system) / 1000;
-    } while (used < 50);
+    } while (used < 100);
     return used / calls;
   };
   for (const [name, [make, size]] of Object.entries(shapes)) {
