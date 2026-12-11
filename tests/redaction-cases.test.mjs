@@ -273,15 +273,12 @@ test('the container and YAML scans scale with process CPU', () => {
   for (const [name, [make, size, limit = 6]] of Object.entries(shapes)) {
     const small = make(size), large = make(4 * size);
     assert.equal(sanitizeText(small, 1048576).redacted, true, name);
-    // A busy host only adds time: the fastest of five alternate samples of
-    // each size is the cost of the scan itself.
-    const smalls = [], larges = [];
-    for (let round = 0; round < 5; round++) {
-      larges.push(cpu(large));
-      smalls.push(cpu(small));
-    }
-    const ratio = Math.min(...larges) / Math.min(...smalls);
-    assert.ok(ratio <= limit, name + ': ' + ratio + ' (' + larges.join(', ') + ' / ' + smalls.join(', ') + ')');
+    // Each ratio pairs two samples taken one after the other, so a host that
+    // slows down for a while moves both; the median of seven absorbs the rest.
+    const ratios = [];
+    for (let round = 0; round < 7; round++) ratios.push(cpu(large) / cpu(small));
+    const median = ratios.sort((a, b) => a - b)[3];
+    assert.ok(median <= limit, name + ': ' + ratios.join(', '));
   }
 });
 
