@@ -239,9 +239,12 @@ test('the container and YAML scans scale with process CPU', () => {
     comment_names_one_line: [shape('# token: ', 'token: ', '\n- a\n'), 16384],
     // Many names on one deeply indented line ask for the column of that line.
     indented_comment_names: [size => ' '.repeat(size / 2) + 'token: ' + '# token: '.repeat(Math.floor((size / 2 - 12) / 9)) + '\n- a\n', 16384],
-    // One line of comment names asks for the end of that line once.
-    long_comment_names_one_line: [shape('# token: ', 'token: ', '\n- a\n'), 65536],
-    long_yaml_sequences: [shape('token:\n  - a\n'), 65536],
+    // One line of comment names asks for the end of that line once. At
+    // 64 KB and 256 KB the collector adds to a linear scan (2.7 to 5 alone,
+    // up to 6.2 beside the other test files); the uncached mutants give 11.8
+    // and 12.9, so these two allow 8.
+    long_comment_names_one_line: [shape('# token: ', 'token: ', '\n- a\n'), 65536, 8],
+    long_yaml_sequences: [shape('token:\n  - a\n'), 65536, 8],
     quoted_elements: [shape("'a',", 'token:[', ']'), 16384],
     double_quoted_elements: [shape('"a",', 'token:[', ']'), 16384],
     quoted_containers: [shape("token:['a','b'] "), 16384],
@@ -267,7 +270,7 @@ test('the container and YAML scans scale with process CPU', () => {
     } while (used < 100);
     return used / calls;
   };
-  for (const [name, [make, size]] of Object.entries(shapes)) {
+  for (const [name, [make, size, limit = 6]] of Object.entries(shapes)) {
     const small = make(size), large = make(4 * size);
     assert.equal(sanitizeText(small, 1048576).redacted, true, name);
     // A busy host only adds time: the fastest of five alternate samples of
@@ -278,7 +281,7 @@ test('the container and YAML scans scale with process CPU', () => {
       smalls.push(cpu(small));
     }
     const ratio = Math.min(...larges) / Math.min(...smalls);
-    assert.ok(ratio <= 6, name + ': ' + ratio + ' (' + larges.join(', ') + ' / ' + smalls.join(', ') + ')');
+    assert.ok(ratio <= limit, name + ': ' + ratio + ' (' + larges.join(', ') + ' / ' + smalls.join(', ') + ')');
   }
 });
 
