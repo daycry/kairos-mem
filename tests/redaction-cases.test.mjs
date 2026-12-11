@@ -282,6 +282,43 @@ test('the container and YAML scans scale with process CPU', () => {
   }
 });
 
+test('wrapped curl argv lists and Java properties scale with process CPU', () => {
+  // One long wrapper list, with and without curl, raw and decoded; items whose
+  // brackets could start other lists; and many Java properties. From n to 4n
+  // characters a linear scan grows about 4 times and a quadratic one 16.
+  const filled = (head, unit, tail = '') => size =>
+    head + unit.repeat(Math.ceil((size - head.length - tail.length) / unit.length)).slice(0, size - head.length - tail.length) + tail;
+  const shapes = {
+    argv_wrapper_chain: [filled("['sudo',", "'-E',", "'curl','-u','fixture:example-value']"), true],
+    argv_wrapper_chain_without_curl: [filled("['sudo',", "'-E',", "'x']"), false],
+    argv_wrapper_bracket_items: [filled("['sudo',", "'[ [ [',", "'x']"), false],
+    argv_wrapper_starts: [filled('', "['sudo','-E',"), false],
+    argv_wrapper_paths: [filled("['", '/', "sudo','curl','-u','fixture:example-value']"), true],
+    argv_json_wrapper_chain: [filled('["sudo",', '"-E",', '"curl","-u","fixture:example-value"]'), true],
+    java_properties: [filled('java ', '-Dpassword=fixture '), true],
+    java_property_near_misses: [filled('java ', '-Dfixture=x '), false],
+  };
+  const cpu = text => {
+    const start = process.cpuUsage();
+    let calls = 0, used;
+    do {
+      sanitizeText(text, 1048576);
+      calls++;
+      const spent = process.cpuUsage(start);
+      used = (spent.user + spent.system) / 1000;
+    } while (used < 100);
+    return used / calls;
+  };
+  for (const [name, [make, redacted]] of Object.entries(shapes)) {
+    const small = make(16384), large = make(65536);
+    assert.equal(sanitizeText(small, 1048576).redacted, redacted, name);
+    const ratios = [];
+    for (let round = 0; round < 7; round++) ratios.push(cpu(large) / cpu(small));
+    const median = ratios.sort((a, b) => a - b)[3];
+    assert.ok(median <= 6, name + ': ' + ratios.join(', '));
+  }
+});
+
 test('yaml sequences redact the same in decoded JSON', () => {
   const cases = contract.cases.filter(sample => sample.id.startsWith('yaml-sequence-') && sample.must_remove.length);
   assert.ok(cases.length >= 20);
