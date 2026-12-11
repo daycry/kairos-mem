@@ -27,6 +27,56 @@ function sink(){let content='';return{value:new Writable({write(chunk,enc,done){
 const message=(id=1,method='tools/list')=>({jsonrpc:'2.0',id,method,params:{}});
 const reply=(id,result={})=>new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'content-type':'application/json'}});
 
+const limitMessages = {
+  rate_limited: 'Rate limit exceeded',
+  quota_exceeded: 'Daily write quota exceeded',
+  too_many_streams: 'Too many activity streams',
+};
+
+test('MCP tool limits preserve the exact code and a bounded delay in seconds', async t => {
+  const { key } = fixture(t);
+  let text;
+  const transport = new MCPTransport('http://localhost:5173', key, {
+    fetcher: async () => reply(1, { isError: true, content: [{ type: 'text', text }] }),
+  });
+  for (const [code, message] of Object.entries(limitMessages)) {
+    for (const prefix of ['', 'Error executing tool remember: ']) {
+      for (const [raw, seconds] of [['17', 17], ['0', 1], ['-2', 1], ['bogus', 1], ['86400', 86400], ['9'.repeat(400), 86401]]) {
+        text = `${prefix}${message} [code=${code} retry_after=${raw}]`;
+        await assert.rejects(transport.call(1, 'tools/call', { name: 'remember' }), {
+          name: 'KairosError', code, retryAfter: seconds,
+        });
+      }
+    }
+  }
+});
+
+test('MCP tool error containing a limit message still rejects as an ordinary tool error', async t => {
+  const { key } = fixture(t);
+  const fixed = 'Rate limit exceeded [code=rate_limited retry_after=17]';
+  for (const text of [`Error executing tool remember: quoted "${fixed}"`, fixed + '\n',
+    fixed + ' trailing text', 'Error executing tool search: ' + fixed, 'Daily write quota exceeded [code=rate_limited retry_after=17]']) {
+    const transport = new MCPTransport('http://localhost:5173', key, {
+      fetcher: async () => reply(1, { isError: true, content: [{ type: 'text', text }] }),
+    });
+    await assert.rejects(transport.call(1, 'tools/call', { name: 'remember' }), { code: 'mcp_tool_rejected' });
+  }
+});
+
+test('MCP HTTP 429 uses Retry-After and a known code, with a fallback for a bare proxy response', async t => {
+  const { key } = fixture(t);
+  for (const [raw, seconds, code] of [['17', 17, 'quota_exceeded'], ['4', 4, 'too_many_streams'],
+    ['0', 1], ['-1', 1], ['n/a', 1], ['999999', 86401], [undefined, 1]]) {
+    const transport = new MCPTransport('http://localhost:5173', key, {
+      fetcher: async () => new Response(code ? JSON.stringify({ error: { code, retry_after: 123 } }) : null,
+        { status: 429, headers: raw === undefined ? {} : { 'Retry-After': raw } }),
+    });
+    await assert.rejects(transport.call(1, 'tools/call', { name: 'remember' }), {
+      name: 'KairosError', code: code ?? 'rate_limited', retryAfter: seconds,
+    });
+  }
+});
+
 function platform(t, value) {
   const original = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { ...original, value });
