@@ -164,6 +164,22 @@ export const namedFormStress = {
   named_xml_element_text: filled('<password>', 'a', '</passwor>'),
   named_xml_element_attributes: filled('<password ', 'a=1 '),
   named_xml_setting_chain: filled('', 'key="DB_PASS" value='),
+  named_shell_set_long_flags: filled('set', ' --export'),
+  named_env_item_chain: filled('', 'Set-Item Env:DB_PASS x\n'),
+  named_env_item_open: filled('', 'Set-Item -Path '),
+  named_xml_namespaced_chain: filled('', '<db:password>x</db:password>'),
+  named_xml_namespaced_open: filled('', '<db:password>'),
+  named_xml_prefix_near_misses: filled('', '<aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+  named_xml_attribute_chain: filled('', '<property name="password">x</property>'),
+  named_xml_attribute_open: filled('', '<entry key="db.password">'),
+  named_xml_attribute_keys: filled('<a ', 'key="password" ', '>x</a>'),
+  named_xml_attribute_unclosed: filled('<a ', 'name="password" '),
+  named_xml_value_before_key_chain: filled('', '<add value="x" key="DB_PASS"/>'),
+  named_xml_value_attributes: filled('<a ', 'value="x" ', 'key="password">'),
+  named_append_chain: filled('', 'DB_PASS+=x '),
+  named_placeholder_chain: filled('DB_PASS=', '${A}'),
+  named_placeholder_values: filled('', 'DB_PASS=a${A}} '),
+  named_brace_values: filled('', 'DB_PASS=a} '),
 };
 
 const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
