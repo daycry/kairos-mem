@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { planInstall, applyInstall, loadInstallation, recover } from '../lib/install.mjs';
 import { hash, atomicWrite } from '../lib/files.mjs';
 import { lifecycleConfig } from '../lib/lifecycle-config.mjs';
-import { startDispatcher, ipc, boundedInput, runHook, ensureDispatcher } from '../lib/lifecycle.mjs';
+import { startDispatcher, ipc, boundedInput, runHook, ensureDispatcher, installationSettings } from '../lib/lifecycle.mjs';
 import { hookHandler } from '../lib/hooks.mjs';
 import { adapterV1, adapterV2 } from '../lib/opencode.mjs';
 import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
@@ -666,4 +666,61 @@ test('the dispatcher rereads its settings without verifying the whole installati
     fs.appendFileSync(manifestFile, ' ');
     assert.throws(() => handle.worker.current(), /managed_runtime_conflict/);
   } finally { await handle.close(); }
+});
+
+test('the dispatcher keeps the settings of the manifest it verified, not of the bytes it read before', t => {
+  // The manifest can change between the cache read and the verification, and later return to the bytes read
+  // first. The cache must then hold the settings of those bytes, not of the version in between (T-67).
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const install = capture => applyInstall(planInstall({ ...f.options, automation: { ...f.options.automation, capture }, replace: true }));
+  const { root, data, manifest } = loadInstallation(f.root), settings = installationSettings(root, { manifest, settings: lifecycleConfig(root, data) });
+  assert.equal(settings().capture, 'summary');
+  install('off');
+  const manifestFile = path.join(root, '.kairos/installation.json'), original = fs.openSync; let opens = 0;
+  fs.openSync = function (file, ...rest) {
+    // The second open is the verification's own read: the user turns capture back on just before it.
+    if (path.resolve(String(file)) === manifestFile && ++opens === 2) install('summary');
+    return original.call(this, file, ...rest);
+  };
+  try { assert.equal(settings().capture, 'summary'); } finally { fs.openSync = original; }
+  assert.ok(opens >= 2, `the refresh opened the manifest ${opens} times`);
+  install('off');
+  assert.equal(settings().capture, 'off', 'the dispatcher kept capturing after the user turned capture off');
+});
+
+test('a same-length manifest change is verified again and a new project refuses the binding', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data, manifest } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const handle = await startDispatcher(config, { tickMs: 60000, errors: { write() {} }, manifest });
+  try {
+    handle.worker.current();
+    applyInstall(planInstall({ ...f.options, project: 'bravo', replace: true }));
+    assert.equal(fs.readFileSync(path.join(root, '.kairos/installation.json')).length, manifest.length);
+    assert.throws(() => handle.worker.current(), /capture_binding_changed/);
+  } finally { await handle.close(); }
+});
+
+test('the daemon command seeds the dispatcher with the installation it verified at start', { timeout: 30000 }, async t => {
+  // Without the seed, the first capture after the hook starts the daemon verifies the whole installation again.
+  const f = fixture(t, { capture: 'off', context: 'auto' }); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const original = fs.lstatSync; let calls = 0;
+  fs.lstatSync = function (...args) { calls++; return original.apply(this, args); };
+  t.after(() => { fs.lstatSync = original; });
+  calls = 0; loadInstallation(f.root); const verification = calls;
+  const before = new Set([...process.listeners('SIGINT'), ...process.listeners('SIGTERM')]);
+  assert.equal(await main(['daemon', '--root', f.root], { errors: { write() {} } }), 0);
+  const added = signal => process.listeners(signal).filter(listener => !before.has(listener));
+  const [stop] = added('SIGTERM');
+  try {
+    calls = 0;
+    const result = await ipc(config, '/capture', { runtime: 'claude', event: 'PostToolUse', delivery_id: 'synthetic-delivery', input: {} });
+    assert.equal(result.reason, 'capture_off');
+    assert.ok(calls < verification / 2, `the first capture made ${calls} lstat calls; one verification makes ${verification}`);
+  } finally {
+    for (const signal of ['SIGINT', 'SIGTERM']) for (const listener of added(signal)) process.removeListener(signal, listener);
+    stop();
+    const endpoint = path.join(config.directory, 'endpoint.json');
+    for (let index = 0; index < 250 && fs.existsSync(endpoint); index++) await delay(20);
+  }
 });
