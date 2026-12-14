@@ -123,6 +123,33 @@ test('an admission 429 parks new captures and pauses context until the same dead
   assert.equal(f.dispatcher.status().admission_pending, 0);
 });
 
+test('during an admission wait tick returns before it reads or changes the queue', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const before = f.queue.pending()[0];
+  const original = f.connection.tool;
+  let checks = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy' && checks++ === 0) throw new KairosError('rate_limited', { retryAfter: 17 });
+    return original(name, args);
+  };
+  f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: 'call-2' }, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 1);
+  const pending = t.mock.method(f.queue, 'pending');
+  const update = t.mock.method(f.queue, 'update');
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(pending.mock.callCount(), 0);
+  assert.equal(update.mock.callCount(), 0);
+  pending.mock.restore();
+  update.mock.restore();
+  const after = f.queue.pending()[0];
+  assert.deepEqual([after.key, after.phase, after.attempts, after.error_code ?? null, after.next_attempt_at ?? 0],
+    [before.key, before.phase, before.attempts, before.error_code ?? null, before.next_attempt_at ?? 0]);
+  assert.equal(checks, 1);
+});
+
 const enqueue = (f, id) => f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
 const limit = (code, seconds) => new KairosError(code, { retryAfter: seconds });
 
