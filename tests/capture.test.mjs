@@ -9,7 +9,8 @@ import { sanitizeText, sanitizeTree, validateSerializedCapture } from '../lib/pr
 import { Outbox } from '../lib/outbox.mjs';
 import { KairosError } from '../lib/errors.mjs';
 import {
-  current, costInput, cpuMicrosecondsPerCall, escapedNameStress, phase8PatternStress, textStress, textErrors, withExpectedError,
+  current, costInput, cpuMicrosecondsPerCall, escapedNameStress, namedFormStress, phase8PatternStress, textStress, textErrors,
+  withExpectedError,
 } from './measure-redaction.mjs';
 
 function fixture(t) {
@@ -175,7 +176,7 @@ test('sanitizer scales with document size', () => {
     'backslashes_assignment', 'dsn_host_chain', 'private_candidate_near_miss',
     'dotted_names', 'bearer_spacing', 'provider_long', 'openai_long',
   ];
-  const samples = { ...current, ...phase8PatternStress,
+  const samples = { ...current, ...phase8PatternStress, ...namedFormStress,
     ...Object.fromEntries(stressFamilies.map(name => [name, textStress[name]])) };
   for (const [family, sample] of Object.entries(samples)) {
     const scan = withExpectedError(sanitizeText, textErrors[family]);

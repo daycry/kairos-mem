@@ -150,6 +150,22 @@ export const escapedNameStress = {
   esc_names_long: filled('%', 'a'.repeat(126) + 'b='),
 };
 
+// Named secret forms without a separator after the name: environment
+// setters, indexed assignments, shell set commands and XML settings.
+export const namedFormStress = {
+  named_index_chain: filled('', "['DB_PASS']=x\n"),
+  named_index_near_misses: filled('', "[ 'DB_PASS' ] "),
+  named_setter_chain: filled('', "setenv('DB_PASS','x')\n"),
+  named_setter_open: filled('', 'setenv( '),
+  named_shell_set_flags: filled('set', ' -x'),
+  named_shell_set_lines: filled('', '\nset DB_PASS x;set '),
+  named_xml_element_chain: filled('', '<password>x</password>'),
+  named_xml_element_open: filled('', '<password>'),
+  named_xml_element_text: filled('<password>', 'a', '</passwor>'),
+  named_xml_element_attributes: filled('<password ', 'a=1 '),
+  named_xml_setting_chain: filled('', 'key="DB_PASS" value='),
+};
+
 const secretNames = 'password passwd pwd passphrase secret token credential credentials apiKey api_key '
   + 'accessKey accessKeyId access_key_id secret-access-key access.token clientSecret private_key '
   + 'connection_string authorization cookie dsn pgpassword';
