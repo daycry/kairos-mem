@@ -639,3 +639,31 @@ test('doctor omits invalid dispatcher discard codes', { timeout: 30000 }, async 
     assert.equal(diagnosis.capture_discard_error_code, undefined);
   } finally { f.policy.resolve(); await handle.close(); }
 });
+
+test('the dispatcher rereads its settings without verifying the whole installation on every tick', async t => {
+  // Each verification walks every runtime file up to the drive root. On Windows that is seconds of
+  // synchronous work, which froze the IPC listener past the hook and status deadlines (T-67).
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data, manifest } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const original = fs.lstatSync; let calls = 0;
+  fs.lstatSync = function (...args) { calls++; return original.apply(this, args); };
+  t.after(() => { fs.lstatSync = original; });
+  loadInstallation(f.root); const verification = calls;
+  // The daemon seeds the settings with the manifest it verified at start.
+  const handle = await startDispatcher(config, { tickMs: 60000, errors: { write() {} }, manifest });
+  try {
+    calls = 0;
+    for (let index = 0; index < 5; index++) handle.worker.current();
+    assert.ok(calls < verification / 2, `five refreshes made ${calls} lstat calls; one verification makes ${verification}`);
+    assert.equal(handle.worker.config.capture, 'summary');
+    applyInstall(planInstall({ ...f.options, automation: { ...f.options.automation, capture: 'off' }, replace: true }));
+    handle.worker.current();
+    assert.equal(handle.worker.config.capture, 'off');
+    // A changed manifest is verified in full again, so drift is still refused.
+    const runtime = path.join(f.root, '.kairos/runtime', VERSION, 'lib/errors.mjs'), manifestFile = path.join(f.root, '.kairos/installation.json');
+    fs.appendFileSync(runtime, '// changed\n');
+    handle.worker.current(); // the hook and status processes refuse this drift before they reach the dispatcher
+    fs.appendFileSync(manifestFile, ' ');
+    assert.throws(() => handle.worker.current(), /managed_runtime_conflict/);
+  } finally { await handle.close(); }
+});
