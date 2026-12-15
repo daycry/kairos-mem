@@ -15,7 +15,7 @@ npm pack --ignore-scripts --offline --pack-destination ./artifacts
 npx --offline --yes --package ./artifacts/daycry-kairos-0.4.2.tgz kairos --version
 ```
 
-Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. La comprobación no publica el paquete.
+Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. El control ejecuta los mismos archivos que `npm test`, uno por proceso y en serie. La comprobación no publica el paquete.
 
 La forma `npx @daycry/kairos install` sólo estará disponible cuando el paquete se publique y se compruebe esa distribución.
 
@@ -148,6 +148,6 @@ npm test
 npm pack --ignore-scripts --offline --pack-destination ./artifacts
 ```
 
-En un entorno que bloquee el spawn del runner de Node, ejecutar `node tests/run.mjs` recorre las mismas regresiones en proceso. El paquete distribuido contiene sólo `bin/`, `lib/`, README, licencia y `package.json`; no incluye fixtures, claves, configuración local ni `node_modules`.
+Si el entorno bloquea los subprocesos de Node, `node tests/run.mjs` recorre los mismos archivos en un solo proceso desde el repositorio. El contenedor aislado que solo monta `client/` informa de la única excepción, el contrato de redacción de `docs/contracts/` que se verifica en la CI del repositorio. El paquete distribuido contiene sólo `bin/`, `lib/`, README, licencia y `package.json`; no incluye fixtures, claves, configuración local ni `node_modules`.
 
 El código es propio de Kairos. Instalar el proxy básico no activa la automatización ni certifica todos los recorridos de cada versión de cliente.
