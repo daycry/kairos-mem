@@ -724,3 +724,40 @@ test('the daemon command seeds the dispatcher with the installation it verified 
     for (let index = 0; index < 250 && fs.existsSync(endpoint); index++) await delay(20);
   }
 });
+
+for (const variant of ['hash', 'inventory']) test('same-version runtime replacement checks the live dispatcher at plan and apply: ' + variant, t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { data } = loadInstallation(f.root);
+  const state = lifecycleConfig(f.root, data).directory;
+  fs.mkdirSync(state, { recursive: true });
+  const lock = path.join(state, 'queue.lock');
+  const start = () => fs.writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+  const file = path.join(f.root, '.kairos/installation.json');
+  const module = path.join(f.root, '.kairos', 'runtime', VERSION, 'lib/outbox.mjs');
+  const installed = fs.readFileSync(module);
+  const replace = { ...f.options, replace: true };
+  start();
+  assert.equal(applyInstall(planInstall(replace)).status, 'unchanged');
+  assert.doesNotThrow(() => planInstall({ ...replace, automation: { ...replace.automation, capture: 'off' } }));
+  fs.unlinkSync(lock);
+
+  if (variant === 'hash') {
+    fs.appendFileSync(module, '\n// earlier local build\n');
+    data.runtime.files['lib/outbox.mjs'] = hash(fs.readFileSync(module));
+  } else {
+    delete data.runtime.files['lib/mcp-write-tools.json'];
+  }
+  fs.writeFileSync(file, JSON.stringify(data));
+  const before = fs.readFileSync(file);
+  const preview = planInstall(replace);
+  start();
+  assert.throws(() => planInstall(replace), /dispatcher_upgrade_requires_stop/);
+  assert.throws(() => applyInstall(preview), /dispatcher_upgrade_requires_stop/);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(fs.existsSync(path.join(f.root, '.kairos/install.pending.json')), false);
+  fs.unlinkSync(lock);
+  applyInstall(preview);
+  assert.deepEqual(fs.readFileSync(module), installed);
+  assert.ok(loadInstallation(f.root).data.runtime.files['lib/mcp-write-tools.json']);
+});
