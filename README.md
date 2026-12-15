@@ -15,7 +15,7 @@ npm pack --ignore-scripts --offline --pack-destination ./artifacts
 npx --offline --yes --package ./artifacts/daycry-kairos-0.4.2.tgz kairos --version
 ```
 
-Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. El control ejecuta los mismos archivos que `npm test`, uno por proceso y en serie. La comprobación no publica el paquete.
+Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. El control ejecuta los mismos archivos que `npm test`, uno por proceso y con el mismo paralelismo. La comprobación no publica el paquete.
 
 La forma `npx @daycry/kairos install` sólo estará disponible cuando el paquete se publique y se compruebe esa distribución.
 

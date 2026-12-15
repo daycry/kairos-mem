@@ -23,7 +23,7 @@ try {
   const tests = suite.filter(file => !process.argv.includes('--standalone-client') ||
     file !== 'tests/redaction-cases.test.mjs');
   if (tests.length !== suite.length) console.warn('Standalone client mount excludes the repository-only redaction contract.');
-  run(process.execPath, ['--test', '--test-concurrency=1', ...tests], 900000);
+  run(process.execPath, ['--test', ...tests], 900000);
   run(process.execPath,['tests/npx-smoke.mjs']);
   const npm=packageManager('npm',['pack','--ignore-scripts','--offline','--json','--pack-destination',directory]);
   const result=JSON.parse(run(npm.command,npm.args));
