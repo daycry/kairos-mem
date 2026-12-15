@@ -795,3 +795,24 @@ test('admission refreshes consent before persisting after five seconds in a batc
   assert.equal(f.queue.status().records, 0);
   assert.equal(f.calls.filter(call => call.name === 'capture_policy').length, 2);
 });
+
+test('status keeps failed events visible after recent activity without loading bodies', t => {
+  const { queue } = fixture(t);
+  const add = (n, phase) => queue.put({ key: digest({n}), semantic_hash: digest({n, phase}), phase, event_id: 'event-' + n, item_id: 'item-' + n,
+    attempts: 2, error_code: phase === 'failed' ? 'capture_processing_failed' : null,
+    receipt: { private_field: 'do not expose' }, source_hash: 'do not expose' });
+  for (let i = 0; i < 21; i++) add(i, 'failed');
+  for (let i = 21; i < 47; i++) add(i, 'complete');
+  const status = queue.status();
+  assert.equal(status.phases.failed, 21);
+  assert.equal(status.processing_failed, 21);
+  assert.equal(status.recent.length, 20);
+  assert.equal(status.recent[0].event_id, 'event-27');
+  assert.equal(status.attention.length, 20);
+  assert.deepEqual(status.attention[0], { event_id: 'event-0', item_id: 'item-0', phase: 'failed',
+    attempts: 2, error_code: 'capture_processing_failed' });
+  assert.doesNotMatch(JSON.stringify(status), /do not expose/);
+  add(0, 'retired');
+  assert.equal(queue.status().attention[0].event_id, 'event-1');
+  assert.equal(queue.status().attention.at(-1).event_id, 'event-20');
+});
