@@ -1,0 +1,13 @@
+{
+  "command": ["status", "--json", "--root", "/work/my-project"],
+  "schema": "status",
+  "exit": 0,
+  "stdout": {
+    "logged_in": true,
+    "resource": "https://kairos.example.com/mcp",
+    "project_id": "my-project",
+    "scopes": ["read", "write"],
+    "expires_at": "2027-03-16T10:00:00Z",
+    "capture": true
+  }
+}

@@ -168,7 +168,7 @@ Las versiones de `kairos-mem` y del servidor son independientes. La compatibilid
 
 ### 5.2 CLI de contrato v1 (para custom-agents y otros plugins)
 
-Es estable y versionada. Sus esquemas JSON se publican en `contracts/cli/v1/`, y custom-agents los vendoriza con commit y hash como fuente de su doble (su tarea T-35). **Acordada con la sesión custom-agents el 2026-12-16.** stdout lleva solo el resultado o el error en JSON; los diagnósticos van por stderr.
+Es estable y versionada. Sus esquemas JSON están publicados en [`contracts/cli/v1/`](../contracts/cli/v1/README.md), y custom-agents los vendoriza con commit y hash como fuente de su doble (su tarea T-35). **Acordada con la sesión custom-agents el 2026-12-16.** stdout lleva solo el resultado o el error en JSON; los diagnósticos van por stderr.
 
 | Comando | Entrada | Salida correcta (stdout, exit 0) |
 |---|---|---|
@@ -294,7 +294,7 @@ Acordado con la sesión custom-agents el 2026-12-16:
 
 | Fase | Puerta para empezar | Entrega |
 |---|---|---|
-| **F0** (este commit) | — | README y este plan |
+| **F0** Preparación | — | README y este plan. Esquemas, ejemplos y test de conformidad de la CLI de contrato en `contracts/cli/v1/`, para el doble de custom-agents (T-35) |
 | **F1** Importación | Hito **H1** de `identity-oauth` cerrado; la sesión kairos confirma §2.2 | Historia importada (§3), `.gitattributes`, renombrado a `kairos-mem`, tests en verde con los contratos vendorizados y la CI básica (`test`, `vendor` y `release-check`). Tag `1.0.0-alpha.1`, sin npm |
 | **F2** Rediseño 1.0 | `design.md` de `identity-oauth` con los endpoints OAuth, el cliente propio y el contrato de CA-48 | Se retiran el puerto stdio y `--key-file` (§2.4). Entran `login`/`logout` contra el servidor simulado, el almacén de tokens, la CLI de contrato y sus esquemas, `setup` con el registro HTTP del MCP, los manifiestos, los hooks del plugin y las skills |
 | **F3** Integración | Hito **H3** (K4 y K5) en una imagen de GHCR con digest | Job `kairos-it`, eventos de referencia para Kairos, ensayo manual con los tres clientes (como CA-55) y prueba de aceptación de la distribución (§6.1): `kairos-mem` sola, y después con custom-agents |

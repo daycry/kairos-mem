@@ -1,0 +1,14 @@
+{
+  "contract": "1",
+  "success": 0,
+  "errors": {
+    "not_logged_in": 2,
+    "expired": 3,
+    "resource_mismatch": 4,
+    "transient": 5,
+    "insufficient_scope": 6,
+    "rejected": 7,
+    "uncertain": 8,
+    "usage": 64
+  }
+}

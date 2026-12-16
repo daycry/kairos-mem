@@ -11,12 +11,13 @@ Plugin de memoria de [Kairos](https://github.com/daycry/kairos) para **Claude Co
 - **Captura de sesiones** con hooks, una cola local con reintentos y conciliación, y redacción local verificada contra el contrato `redaction-cases.json` de Kairos.
 - **`kairos-mem doctor`** para diagnosticar la instalación, el token, la cola y la conexión.
 - **Skills** que enseñan a cualquier agente a consultar y guardar memoria.
-- **CLI de contrato** para otros plugins: `token`, `call` y `version`, con salida JSON versionada.
+- **CLI de contrato** para otros plugins: `version`, `status`, `call` y `token`, con salida JSON versionada.
 
 Se instala sola, desde su propio marketplace (`claude plugin marketplace add daycry/kairos-mem`), y funciona igual con o sin custom-agents.
 
 ## Documentación
 
+- [Contrato de la CLI v1](contracts/cli/v1/README.md): `version`, `status`, `call` y `token`, con sus esquemas JSON, códigos de salida y ejemplos.
 - [Plan de extracción](docs/plan-extraccion.md): qué se trae del monorepo, cómo se conserva la historia, la estructura del plugin, la CLI de contrato, la CI y el impacto en custom-agents.
 
 ## Licencia

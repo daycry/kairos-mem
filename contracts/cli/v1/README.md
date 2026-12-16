@@ -1,0 +1,51 @@
+# Contrato de la CLI de `kairos-mem`, versión 1
+
+> **Estado: borrador acordado** con las sesiones kairos y custom-agents el 2026-12-16. Recoge CA-73 de la spec `identity-oauth`, ampliado con `status` y los códigos 5, 7 y 8. Se congela al publicar `kairos-mem` 1.0.0. Hasta entonces, cualquier cambio se avisa a los consumidores con el commit y los hashes.
+
+Es la interfaz que usan otros plugins, como custom-agents, para hablar con Kairos a través de `kairos-mem`. El formato del token, el almacén de credenciales y los ficheros de `~/.kairos/` **no** son interfaz.
+
+## Descubrimiento
+
+Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
+
+## Comandos
+
+| Comando | stdin | stdout con exit 0 | Esquema |
+|---|---|---|---|
+| `kairos-mem version --json` | — | `{version, contract}` | [version.schema.json](version.schema.json) |
+| `kairos-mem status --json [--root DIR]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture}` | [status.schema.json](status.schema.json) |
+| `kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]` | Un objeto JSON con los argumentos de la herramienta | El resultado de `tools/call`, sin cambios | [call-result.schema.json](call-result.schema.json) |
+| `kairos-mem token --resource <url>` | — | `{token, expires_at}` | [token.schema.json](token.schema.json) |
+
+- `--root` elige el enlace del proyecto, `.kairos/project.json`. Por defecto se usa el directorio actual.
+- `--project`: si no coincide con el enlace, devuelve `resource_mismatch` y no envía nada.
+- `--timeout-ms` es el plazo total de la llamada, que impone el consumidor.
+- En `call`, un resultado con `isError: true` sale con exit 0: lo ha devuelto la herramienta, no es un fallo del transporte.
+- `token` es un comando avanzado. custom-agents no lo usa: hace todo con `status` y `call`, así que el token no entra en su proceso.
+
+## Errores
+
+Cualquier fallo escribe en stdout un único objeto que cumple [error.schema.json](error.schema.json) y sale con el código fijo de [exit-codes.json](exit-codes.json):
+
+| Exit | `code` | Cuándo | Qué hace el consumidor |
+|---:|---|---|---|
+| 2 | `not_logged_in` | No hay sesión para ese `resource` | `kairos-mem login` |
+| 3 | `expired` | La sesión ha caducado, en local o porque el servidor respondió 401 | `kairos-mem login` |
+| 4 | `resource_mismatch` | El `resource` o el `--project` no coinciden; no se ha enviado nada | Corregir la configuración |
+| 5 | `transient` | Fallo de red antes de enviar, un 5xx en una lectura, o un 429 o 503 (con `retry_after` si viene) | Reintentar |
+| 6 | `insufficient_scope` | El token no tiene el nivel necesario | `kairos-mem login --scope write` |
+| 7 | `rejected` | Rechazo definitivo del servidor (403, 409, 422…), con `server_code` y `http_status` | Dead-letter, sin reintento |
+| 8 | `uncertain` | Una escritura se cortó después de enviar el cuerpo | Conciliar con `event_status`; nunca descartar |
+| 64 | `usage` | Argumentos o stdin inválidos | Corregir la llamada |
+
+Los diagnósticos van por stderr. **Ningún campo, mensaje ni log contiene el token**; solo lo muestra `token`, y únicamente en su stdout.
+
+## Evolución
+
+Dentro de la versión 1 solo hay cambios aditivos: campos opcionales nuevos en la salida, opciones nuevas y códigos de error nuevos con un exit nuevo. Los consumidores deben ignorar los campos que no conozcan. Quitar o cambiar un campo, una opción o un código de salida obliga a pasar a `contract: "2"` y a crear la carpeta `v2/`.
+
+## Ejemplos
+
+[examples/](examples/) contiene un fichero por caso, con `command`, `stdin` (cuando lo hay), `exit` y `stdout`. Sirven como fuente para los dobles de prueba de los consumidores. `tests/contract-cli.test.mjs` comprueba que cada ejemplo cumple su esquema y que su exit coincide con `exit-codes.json`.
+
+Para vendorizarlo, copia esta carpeta y anota el commit de `daycry/kairos-mem` y el sha256 de cada fichero.

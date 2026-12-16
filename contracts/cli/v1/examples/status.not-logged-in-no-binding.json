@@ -1,0 +1,13 @@
+{
+  "command": ["status", "--json"],
+  "schema": "status",
+  "exit": 0,
+  "stdout": {
+    "logged_in": false,
+    "resource": null,
+    "project_id": null,
+    "scopes": [],
+    "expires_at": null,
+    "capture": false
+  }
+}

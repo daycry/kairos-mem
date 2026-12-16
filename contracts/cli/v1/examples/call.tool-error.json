@@ -1,0 +1,10 @@
+{
+  "command": ["call", "remember", "--json"],
+  "stdin": { "event": {} },
+  "schema": "call-result",
+  "exit": 0,
+  "stdout": {
+    "content": [{ "type": "text", "text": "invalid event" }],
+    "isError": true
+  }
+}

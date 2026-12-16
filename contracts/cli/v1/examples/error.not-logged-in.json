@@ -1,0 +1,6 @@
+{
+  "command": ["token", "--resource", "https://kairos.example.com/mcp"],
+  "schema": "error",
+  "exit": 2,
+  "stdout": { "error": { "code": "not_logged_in", "message": "No session for https://kairos.example.com/mcp: run kairos-mem login" } }
+}

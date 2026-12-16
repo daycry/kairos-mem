@@ -1,0 +1,7 @@
+{
+  "command": ["call", "search", "--json"],
+  "stdin": { "q": "x" },
+  "schema": "error",
+  "exit": 3,
+  "stdout": { "error": { "code": "expired", "message": "Token expired: run kairos-mem login", "http_status": 401 } }
+}

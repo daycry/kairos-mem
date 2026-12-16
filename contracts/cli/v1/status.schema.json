@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/status.schema.json",
+  "title": "kairos-mem status --json [--root DIR]",
+  "description": "Successful stdout of `kairos-mem status --json` (exit 0) for the project binding found at --root (default: the current directory). Never contains the token. Without a project binding, `project_id` and `resource` are null and `capture` is false.",
+  "type": "object",
+  "required": ["logged_in", "resource", "project_id", "scopes", "expires_at", "capture"],
+  "properties": {
+    "logged_in": {
+      "type": "boolean",
+      "description": "A non-expired token exists for `resource`."
+    },
+    "resource": {
+      "type": ["string", "null"],
+      "pattern": "^https?://",
+      "description": "Canonical resource (RFC 8707) of the bound Kairos instance, `<url>/mcp`."
+    },
+    "project_id": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Project of the binding in .kairos/project.json."
+    },
+    "scopes": {
+      "type": "array",
+      "items": { "enum": ["read", "write"] },
+      "description": "OAuth scopes of the stored token; empty when not logged in."
+    },
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Expiry of the stored token (RFC 3339, UTC); null when not logged in."
+    },
+    "capture": {
+      "type": "boolean",
+      "description": "kairos-mem captures sessions for THIS project (CA-74). When true, no other plugin sends sessions; when false, nobody does."
+    }
+  },
+  "additionalProperties": true
+}

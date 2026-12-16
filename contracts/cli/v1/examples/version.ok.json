@@ -1,0 +1,6 @@
+{
+  "command": ["version", "--json"],
+  "schema": "version",
+  "exit": 0,
+  "stdout": { "version": "1.0.0", "contract": "1" }
+}

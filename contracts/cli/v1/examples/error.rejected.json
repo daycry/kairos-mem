@@ -1,0 +1,7 @@
+{
+  "command": ["call", "remember", "--json"],
+  "stdin": { "event": {} },
+  "schema": "error",
+  "exit": 7,
+  "stdout": { "error": { "code": "rejected", "message": "The server rejected the request", "http_status": 409, "server_code": "conflict" } }
+}

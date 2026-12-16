@@ -1,0 +1,7 @@
+{
+  "command": ["call", "remember", "--json", "--timeout-ms", "40000"],
+  "stdin": { "event": {} },
+  "schema": "error",
+  "exit": 8,
+  "stdout": { "error": { "code": "uncertain", "message": "The write was sent but no answer arrived: reconcile with event_status before retrying" } }
+}
