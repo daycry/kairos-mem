@@ -243,11 +243,22 @@ test('doctor finishes within one second when the dispatcher accepts IPC but hang
   assert.equal(result.dispatcher, 'compatible');
 });
 
+// T-100 S2-3: the ACL is read as SDDL (`icacls /save`), whose account field is a SID or its SDDL alias in every language of Windows. The listing of icacls (names in
+// the language of the system, here German) is never what decides.
+function aclTool(t, keyFile, sddl) {
+  return t.mock.method(childProcess, 'execFileSync', (command, args) => {
+    assert.match(command, /\\System32\\icacls\.exe$/i, 'an absolute path, never a lookup through the current directory');
+    assert.equal(args[0], keyFile);
+    assert.equal(args[1], '/save');
+    fs.writeFileSync(args[2], `${path.basename(keyFile)}\r\n${typeof sddl === 'function' ? sddl() : sddl}\r\n`, 'utf16le');
+    return `${keyFile} Jeder:(I)(RX)\r\n            VORDEFINIERT\\Benutzer:(I)(RX)\r\n`;
+  });
+}
+
 test('Windows doctor reports shared access without blocking online checks', async t => {
   const f = installed(t);
   windowsDoctor(t, f.keyFile);
-  const icacls = t.mock.method(childProcess, 'execFileSync', () =>
-    'fixture.key Everyone:(I)(RX)\r\n            BUILTIN\\Administrators:(I)(F)\r\n');
+  const icacls = aclTool(t, f.keyFile, 'D:AI(A;ID;0x1200a9;;;WD)(A;ID;FA;;;BA)(A;ID;FA;;;SY)');
   const result = await doctor(f.root, { online: true, transport: mcpServer, now: () => NOW });
   assert.equal(icacls.mock.callCount(), 1);
   assert.equal(result.status, 'ready');
@@ -255,18 +266,23 @@ test('Windows doctor reports shared access without blocking online checks', asyn
   assert.equal(JSON.stringify(result).includes(f.secret), false);
 });
 
-test('Windows doctor ignores denied, inherit-only and synchronize-only ACL entries', async t => {
+test('Windows doctor recognises the broad accounts by SID whatever the language', async t => {
   const f = installed(t);
   windowsDoctor(t, f.keyFile);
-  let permissions;
-  const icacls = t.mock.method(childProcess, 'execFileSync', () => `fixture.key Everyone:${permissions}\r\n`);
-  for (const entry of ['(DENY)(R)', '(OI)(CI)(IO)(RX)', '(S)']) {
-    permissions = entry;
+  let entry;
+  const tool = aclTool(t, f.keyFile, () => `D:PAI(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;S-1-5-21-1-2-3-1001)${entry}`);
+  const broad = ['(A;;FR;;;WD)', '(A;ID;0x1200a9;;;AU)', '(A;;FA;;;BU)', '(A;;FR;;;AN)', '(A;;0x80000000;;;S-1-1-0)', '(A;;GR;;;s-1-5-11)',
+    '(A;;FW;;;S-1-5-32-545)', '(A;;0x1;;;S-1-5-7)', '(A;;WD;;;WD)'];
+  for (entry of broad) {
+    const result = await doctor(f.root);
+    assert.deepEqual(result.warnings, ['key_file_acl_open'], entry);
+  }
+  for (entry of ['', '(D;;FA;;;WD)', '(A;OICIIO;FA;;;WD)', '(A;;0x100000;;;WD)', '(A;;RC;;;AU)', '(A;;FA;;;BG)', '(A;;FA;;;S-1-5-21-1-2-3-500)']) {
     const result = await doctor(f.root);
     assert.equal(result.status, 'configured', entry);
-    assert.equal(result.warnings, undefined, entry);
+    assert.equal(result.warnings, undefined, entry || 'owner, system and administrators only');
   }
-  assert.equal(icacls.mock.callCount(), 3);
+  assert.equal(tool.mock.callCount(), broad.length + 7);
 });
 
 test('Windows doctor detects named and configured sync roots when the ACL command fails', async t => {
