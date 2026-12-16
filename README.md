@@ -1,5 +1,7 @@
 # Kairos CLI
 
+Si instalaste el servidor con el ZIP de Docker o Portainer, completa el asistente y crea el proyecto antes de ejecutar el instalador. Usa el origen del portal y una clave de agente de Kairos. La elección de OpenCode como cliente es independiente del proveedor de generación.
+
 Instalador Node y puente MCP local para **Claude Code, Codex CLI y OpenCode**. El cliente inicia un proceso stdio pequeño; éste conecta con el único MCP autenticado de Kairos. La extracción, los índices y la memoria permanecen en el servidor.
 
 Requiere **Node.js 20.12 o posterior**. El paquete no tiene dependencias npm, no requiere Python y no ejecuta scripts de instalación de terceros.
