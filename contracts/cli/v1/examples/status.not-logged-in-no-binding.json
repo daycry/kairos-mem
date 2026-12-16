@@ -8,6 +8,10 @@
     "project_id": null,
     "scopes": [],
     "expires_at": null,
-    "capture": false
+    "capture": false,
+    "kind": null,
+    "permissions": null,
+    "features": null,
+    "checked_at": null
   }
 }

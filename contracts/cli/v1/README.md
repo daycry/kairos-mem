@@ -13,10 +13,12 @@ Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH`
 | Comando | stdin | stdout con exit 0 | Esquema |
 |---|---|---|---|
 | `kairos-mem version --json` | — | `{version, contract}` | [version.schema.json](version.schema.json) |
-| `kairos-mem status --json [--root DIR]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture}` | [status.schema.json](status.schema.json) |
+| `kairos-mem status --json [--root DIR] [--online]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture, kind, permissions, features, checked_at}` | [status.schema.json](status.schema.json) |
 | `kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]` | Un objeto JSON con los argumentos de la herramienta | El resultado de `tools/call`, sin cambios | [call-result.schema.json](call-result.schema.json) |
 | `kairos-mem token --resource <url>` | — | `{token, expires_at}` | [token.schema.json](token.schema.json) |
 
+- En `status`, `kind`, `permissions` y `features` vienen de la última respuesta de `GET /v1/auth/me` (§9 del contrato OAuth de Kairos, `docs/contracts/kairos-oauth-clients.md`), y `checked_at` indica cuándo se leyó. `permissions` es lo que el token puede hacer en el proyecto del enlace; si es `[]`, el token no llega a ese proyecto. `scopes` son los ámbitos OAuth (`read`, `write`), no permisos. Sin `--online`, `status` no usa la red. Con `--online`, consulta `/v1/auth/me` en ese momento y, si falla, devuelve un error tipado.
+- `resource` es `<url>`, el recurso de `/v1` que usa el token de `kairos-mem`. Kairos acepta ese token tanto en `/v1` como en `/mcp`.
 - `--root` elige el enlace del proyecto, `.kairos/project.json`. Por defecto se usa el directorio actual.
 - `--project`: si no coincide con el enlace, devuelve `resource_mismatch` y no envía nada.
 - `--timeout-ms` es el plazo total de la llamada, que impone el consumidor.
@@ -30,7 +32,7 @@ Cualquier fallo escribe en stdout un único objeto que cumple [error.schema.json
 | Exit | `code` | Cuándo | Qué hace el consumidor |
 |---:|---|---|---|
 | 2 | `not_logged_in` | No hay sesión para ese `resource` | `kairos-mem login` |
-| 3 | `expired` | La sesión ha caducado, en local o porque el servidor respondió 401 | `kairos-mem login` |
+| 3 | `expired` | La sesión ha caducado en local, o el servidor respondió 401 `invalid_token`: token caducado, revocado o usuario deshabilitado | `kairos-mem login` |
 | 4 | `resource_mismatch` | El `resource` o el `--project` no coinciden; no se ha enviado nada | Corregir la configuración |
 | 5 | `transient` | Fallo de red antes de enviar, un 5xx en una lectura, o un 429 o 503 (con `retry_after` si viene) | Reintentar |
 | 6 | `insufficient_scope` | El token no tiene el nivel necesario | `kairos-mem login --scope write` |

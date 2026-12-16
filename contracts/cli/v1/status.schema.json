@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/status.schema.json",
-  "title": "kairos-mem status --json [--root DIR]",
-  "description": "Successful stdout of `kairos-mem status --json` (exit 0) for the project binding found at --root (default: the current directory). Never contains the token. Without a project binding, `project_id` and `resource` are null and `capture` is false.",
+  "title": "kairos-mem status --json [--root DIR] [--online]",
+  "description": "Successful stdout of `kairos-mem status --json` (exit 0) for the project binding found at --root (default: the current directory). Never contains the token. Without a project binding, `project_id` and `resource` are null and `capture` is false. The server fields (`kind`, `permissions`, `features`) come from the last answer of GET /v1/auth/me (Kairos OAuth clients contract, section 9), taken at login, by `doctor --online`, by `--online` or after a successful `call`; `checked_at` says when.",
   "type": "object",
-  "required": ["logged_in", "resource", "project_id", "scopes", "expires_at", "capture"],
+  "required": ["logged_in", "resource", "project_id", "scopes", "expires_at", "capture", "kind", "permissions", "features", "checked_at"],
   "properties": {
     "logged_in": {
       "type": "boolean",
@@ -13,7 +13,7 @@
     "resource": {
       "type": ["string", "null"],
       "pattern": "^https?://",
-      "description": "Canonical resource (RFC 8707) of the bound Kairos instance, `<url>/mcp`."
+      "description": "Canonical resource (RFC 8707) of the token kairos-mem holds for the bound Kairos instance: `<url>`, the resource of /v1 (Kairos OAuth clients contract, section 2)."
     },
     "project_id": {
       "type": ["string", "null"],
@@ -23,7 +23,7 @@
     "scopes": {
       "type": "array",
       "items": { "enum": ["read", "write"] },
-      "description": "OAuth scopes of the stored token; empty when not logged in."
+      "description": "OAuth scopes granted to the stored token (the `scope` of the token answer), not permissions; empty when not logged in."
     },
     "expires_at": {
       "type": ["string", "null"],
@@ -33,6 +33,41 @@
     "capture": {
       "type": "boolean",
       "description": "kairos-mem captures sessions for THIS project (CA-74). When true, no other plugin sends sessions; when false, nobody does."
+    },
+    "kind": {
+      "enum": ["oauth", "ci", "legacy", "service", null],
+      "description": "`key.kind` of /v1/auth/me: `oauth` after `kairos-mem login`, `ci` or `service` with KAIROS_MEM_TOKEN; null when unknown."
+    },
+    "permissions": {
+      "type": ["array", "null"],
+      "items": { "enum": ["read", "write", "publish", "validate", "admin"] },
+      "description": "`capabilities.projects.<project_id>.permissions` of /v1/auth/me for the bound project: what the token may do there. An empty array means the token does not reach the project (it was not chosen in the consent). Null when not logged in, without a binding, or before the first answer of /v1/auth/me."
+    },
+    "features": {
+      "type": ["object", "null"],
+      "required": ["server_extraction", "fact_predicates", "temporal_projection"],
+      "properties": {
+        "server_extraction": {
+          "type": "boolean",
+          "description": "`capabilities.features.server_extraction`: the server extracts facts itself."
+        },
+        "fact_predicates": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "`capabilities.features.fact_predicates`: version of the closed list of structural predicates the server knows."
+        },
+        "temporal_projection": {
+          "type": ["boolean", "null"],
+          "description": "`capabilities.features.projects.<project_id>.temporal_projection`: the bound project draws facts on the Map. Null when the server does not report it for that project."
+        }
+      },
+      "additionalProperties": true,
+      "description": "Server features relevant to the bound project; null when unknown."
+    },
+    "checked_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "When the server fields were last read from /v1/auth/me (RFC 3339, UTC); null if never. `--online` reads them now (network; it fails with a typed error)."
     }
   },
   "additionalProperties": true

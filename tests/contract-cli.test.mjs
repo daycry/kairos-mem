@@ -85,6 +85,12 @@ test('the validator rejects what the contract forbids', () => {
   assert.notDeepEqual(validate(SCHEMAS.version, { version: '1.0.0', contract: 1 }), []);
   assert.notDeepEqual(validate(SCHEMAS.status, { logged_in: true, resource: null, project_id: null, scopes: ['admin'], expires_at: null, capture: false }), []);
   assert.notDeepEqual(validate(SCHEMAS.status, { logged_in: true }), []);
+  const status = read('examples/status.logged-in-capturing.json').stdout;
+  assert.deepEqual(validate(SCHEMAS.status, status), []);
+  assert.notDeepEqual(validate(SCHEMAS.status, { ...status, permissions: ['delete'] }), []);
+  assert.notDeepEqual(validate(SCHEMAS.status, { ...status, kind: 'session' }), []);
+  assert.notDeepEqual(validate(SCHEMAS.status, { ...status, features: { server_extraction: false } }), []);
+  assert.notDeepEqual(validate(SCHEMAS.status, { ...status, checked_at: 'yesterday' }), []);
   assert.notDeepEqual(validate(SCHEMAS.token, { token: '', expires_at: '2027-03-16T10:00:00Z' }), []);
   assert.notDeepEqual(validate(SCHEMAS.token, { token: 'x', expires_at: 'next year' }), []);
   assert.notDeepEqual(validate(SCHEMAS['call-result'], { content: 'text', isError: false }), []);
