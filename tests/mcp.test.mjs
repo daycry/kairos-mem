@@ -261,6 +261,9 @@ test('Windows doctor reports shared access without blocking online checks', asyn
   const icacls = aclTool(t, f.keyFile, 'D:AI(A;ID;0x1200a9;;;WD)(A;ID;FA;;;BA)(A;ID;FA;;;SY)');
   const result = await doctor(f.root, { online: true, transport: mcpServer, now: () => NOW });
   assert.equal(icacls.mock.callCount(), 1);
+  const saved = icacls.mock.calls[0].arguments[1][2];
+  assert.ok(path.basename(path.dirname(saved)).startsWith('kairos-acl-'));
+  assert.equal(fs.existsSync(path.dirname(saved)), false, 'the private temporary folder of icacls is removed');
   assert.equal(result.status, 'ready');
   assert.deepEqual(result.warnings, ['key_file_acl_open']);
   assert.equal(JSON.stringify(result).includes(f.secret), false);
@@ -272,17 +275,43 @@ test('Windows doctor recognises the broad accounts by SID whatever the language'
   let entry;
   const tool = aclTool(t, f.keyFile, () => `D:PAI(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;S-1-5-21-1-2-3-1001)${entry}`);
   const broad = ['(A;;FR;;;WD)', '(A;ID;0x1200a9;;;AU)', '(A;;FA;;;BU)', '(A;;FR;;;AN)', '(A;;0x80000000;;;S-1-1-0)', '(A;;GR;;;s-1-5-11)',
-    '(A;;FW;;;S-1-5-32-545)', '(A;;0x1;;;S-1-5-7)', '(A;;WD;;;WD)'];
+    '(A;;FW;;;S-1-5-32-545)', '(A;;0x1;;;S-1-5-7)', '(A;;WD;;;WD)',
+    // fix2 of T-100: Guests and the Domain Users of any domain; the other types of an allowing entry; each right that reads, writes, appends, executes or takes the
+    // file on its own; and a right this code does not know, which counts as access
+    '(A;;FA;;;BG)', '(A;;FR;;;S-1-5-32-546)', '(A;;FR;;;DU)', '(A;;FR;;;S-1-5-21-1-2-3-513)', '(OA;;FA;;;WD)', '(ZA;;FA;;;WD)', '(XA;;FA;;;WD;(@User.x == "a"))',
+    '(A;;CC;;;WD)', '(A;;DC;;;WD)', '(A;;LC;;;WD)', '(A;;WP;;;WD)', '(A;;WO;;;WD)', '(A;;ZZ;;;WD)', '(A;;RCX;;;WD)', '(A;;;;;WD)'];
   for (entry of broad) {
     const result = await doctor(f.root);
     assert.deepEqual(result.warnings, ['key_file_acl_open'], entry);
   }
-  for (entry of ['', '(D;;FA;;;WD)', '(A;OICIIO;FA;;;WD)', '(A;;0x100000;;;WD)', '(A;;RC;;;AU)', '(A;;FA;;;BG)', '(A;;FA;;;S-1-5-21-1-2-3-500)']) {
+  const narrow = ['', '(D;;FA;;;WD)', '(A;OICIIO;FA;;;WD)', '(A;;0x100000;;;WD)', '(A;;RC;;;AU)', '(A;;FA;;;S-1-5-21-1-2-3-500)', '(A;;FA;;;S-1-5-21-1-2-3-1513)',
+    '(A;;FA;;;S-1-5-21-1-2-3-513-1)', '(A;;ZZ;;;BA)', 'S:AI(AU;SA;FA;;;WD)'];
+  for (entry of narrow) {
     const result = await doctor(f.root);
     assert.equal(result.status, 'configured', entry);
     assert.equal(result.warnings, undefined, entry || 'owner, system and administrators only');
   }
-  assert.equal(tool.mock.callCount(), broad.length + 7);
+  assert.equal(tool.mock.callCount(), broad.length + narrow.length);
+});
+
+test('Windows doctor warns of a null DACL and of an ACL it cannot read', async t => {
+  // fix2 of T-100: a null DACL (NO_ACCESS_CONTROL, or no D: at all) gives every right to everyone; an SDDL that cannot be read fails closed
+  const f = installed(t);
+  windowsDoctor(t, f.keyFile);
+  let sddl;
+  const tool = aclTool(t, f.keyFile, () => sddl);
+  const open = ['D:NO_ACCESS_CONTROL', 'D:PAINO_ACCESS_CONTROL', '', 'S:AI(AU;SA;FA;;;WD)', 'D:garbage', 'D:PAI(A;;FA;;;SY)garbage', 'D:PAI(A;;FA;;;SY',
+    'D:PAI(A;;FA)', '(A;;FA;;;SY)', 'X:(A;;FA;;;SY)'];
+  for (sddl of open) {
+    const result = await doctor(f.root);
+    assert.deepEqual(result.warnings, ['key_file_acl_open'], JSON.stringify(sddl));
+  }
+  const closed = ['D:', 'D:PAI(A;;FA;;;SY)(A;;FA;;;BA)S:AI(AU;SA;FA;;;WD)', 'O:BAG:SYD:PAI(A;;FA;;;SY)', 'D:(XA;;FA;;;BA;(@User.x == "a"))(A;;FA;;;SY)'];
+  for (sddl of closed) {
+    const result = await doctor(f.root);
+    assert.equal(result.warnings, undefined, sddl);
+  }
+  assert.equal(tool.mock.callCount(), open.length + closed.length);
 });
 
 test('Windows doctor detects named and configured sync roots when the ACL command fails', async t => {
