@@ -7,12 +7,18 @@ import { PACKAGE_ROOT } from '../lib/install.mjs';
 import { verifyArtifact } from './artifact-report.mjs';
 import { packageManager } from './package-manager.mjs';
 const parent=fs.realpathSync(os.tmpdir()),directory=fs.mkdtempSync(path.join(parent,'kairos-release-check-'));
-function run(command,args) {
-  const result=spawnSync(command,args,{cwd:PACKAGE_ROOT,encoding:'utf8',timeout:360000,env:{...process.env,npm_config_cache:path.join(directory,'cache'),npm_config_ignore_scripts:'true'}});
-  if(result.status!==0) throw Error('release_gate_failed:'+path.basename(command));return result.stdout;
+function run(command,args,timeout=360000) {
+  const result=spawnSync(command,args,{cwd:PACKAGE_ROOT,encoding:'utf8',timeout,env:{...process.env,npm_config_cache:path.join(directory,'cache'),npm_config_ignore_scripts:'true'}});
+  if (result.error || result.status !== 0) {
+    const reason = result.error?.code || result.signal || 'exit ' + result.status;
+    const failed = result.stdout?.split(/\r?\n/).filter(line => /^not ok |^✖ /.test(line)).slice(0, 5);
+    throw Error(['release_gate_failed', path.basename(command), args[0], reason, ...(failed || [])].join(': '));
+  }
+  return result.stdout;
 }
 try {
-  run(process.execPath,['tests/run.mjs']);
+  // The in-process suite is serial. Give it the same order of time as the CI job.
+  run(process.execPath,['tests/run.mjs'],900000);
   run(process.execPath,['tests/npx-smoke.mjs']);
   const npm=packageManager('npm',['pack','--ignore-scripts','--offline','--json','--pack-destination',directory]);
   const result=JSON.parse(run(npm.command,npm.args));
