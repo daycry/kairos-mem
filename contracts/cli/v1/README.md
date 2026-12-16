@@ -36,7 +36,7 @@ Cualquier fallo escribe en stdout un único objeto que cumple [error.schema.json
 | 4 | `resource_mismatch` | El `resource` o el `--project` no coinciden; no se ha enviado nada | Corregir la configuración |
 | 5 | `transient` | Fallo de red antes de enviar, un 5xx en una lectura, o un 429 o 503 (con `retry_after` si viene) | Reintentar |
 | 6 | `insufficient_scope` | El token no tiene el nivel necesario | `kairos-mem login --scope write` |
-| 7 | `rejected` | Rechazo definitivo del servidor (403, 409, 422…), con `server_code` y `http_status` | Dead-letter, sin reintento |
+| 7 | `rejected` | Rechazo definitivo del servidor (403, 404, 409, 422…), con `server_code` y `http_status`. Un 403 o un 404 en un proyecto quieren decir que el token ya no llega a él (§10 del contrato OAuth de Kairos) | Dead-letter, sin reintento |
 | 8 | `uncertain` | Una escritura se cortó después de enviar el cuerpo | Conciliar con `event_status`; nunca descartar |
 | 64 | `usage` | Argumentos o stdin inválidos | Corregir la llamada |
 

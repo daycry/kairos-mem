@@ -26,7 +26,7 @@
         },
         "server_code": {
           "type": "string",
-          "description": "Error code returned by the Kairos server (for example forbidden or conflict), passed through unchanged."
+          "description": "Error code returned by the Kairos server (for example forbidden, not_found or conflict), passed through unchanged."
         },
         "retry_after": {
           "type": "number",
