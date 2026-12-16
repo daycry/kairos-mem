@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { planInstall, applyInstall, loadInstallation, recover } from '../lib/install.mjs';
 import { hash, atomicWrite } from '../lib/files.mjs';
 import { lifecycleConfig } from '../lib/lifecycle-config.mjs';
-import { startDispatcher, ipc, boundedInput, runHook, ensureDispatcher } from '../lib/lifecycle.mjs';
+import { startDispatcher, ipc, boundedInput, runHook, ensureDispatcher, installationSettings } from '../lib/lifecycle.mjs';
 import { hookHandler } from '../lib/hooks.mjs';
 import { adapterV1, adapterV2 } from '../lib/opencode.mjs';
 import { doctor, REQUIRED_TOOLS } from '../lib/mcp.mjs';
@@ -317,28 +317,66 @@ test('close has a bounded admission wait even with an unresponsive connection', 
   assert.equal(f.queue.status().records, 0);
 });
 
-test('closing after a held event status discards the admission', { timeout: 30000 }, async t => {
-  const f = gatedAdmissions(t, { admissionCloseMs: 30 });
-  const held = Promise.withResolvers(), release = Promise.withResolvers();
-  const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
-  t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
-    if (name === 'event_status') {
-      held.resolve();
-      await release.promise;
-    }
-    return original(name, args);
+test('closing a dispatcher logs the number of rate-limited admissions dropped', async t => {
+  const messages = [];
+  const f = gatedAdmissions(t, { errors: { write: message => messages.push(message) } });
+  t.mock.method(f.dispatcher.connection, 'tool', async () => {
+    throw new KairosError('rate_limited', { retryAfter: 17 });
   });
   const handle = await f.start();
   try {
     await f.capture(0);
-    f.policy.resolve();
-    await held.promise;
-    await handle.close();
-  } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+    await f.capture(1);
+    await f.dispatcher.admissionTail;
+  } finally { await handle.close(); }
+  assert.deepEqual(messages, ['kairos: limit_shutdown discarded=2\n']);
+  assert.equal(f.dispatcher.status().capture_discarded, 2);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
   assert.equal(f.queue.status().records, 0);
-  assert.equal(f.dispatcher.status().capture_discarded, 1);
-  assert.equal(f.dispatcher.status().capture_discard_error_code, 'ipc_busy');
+  const file = path.join(f.config.directory, 'limit-shutdown.json');
+  assert.ok(fs.existsSync(file));
+  const { at, ...report } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(report, { code: 'limit_shutdown', discarded: 2 });
+  assert.ok(Number.isFinite(Date.parse(at)));
 });
+
+for (const limited of [false, true]) {
+  const title = limited ? 'closing with a rate limit and held event status reports one discard'
+    : 'closing with a held event status and no rate limit creates no discard report';
+  test(title, { timeout: 30000 }, async t => {
+    const messages = [];
+    const f = gatedAdmissions(t, { admissionCloseMs: 30, errors: { write: message => messages.push(message) } });
+    const held = Promise.withResolvers(), release = Promise.withResolvers();
+    const original = f.dispatcher.connection.tool.bind(f.dispatcher.connection);
+    t.mock.method(f.dispatcher.connection, 'tool', async (name, args) => {
+      if (name === 'context') throw new KairosError('rate_limited', { retryAfter: 17 });
+      if (name === 'event_status') {
+        held.resolve();
+        await release.promise;
+      }
+      return original(name, args);
+    });
+    const handle = await f.start();
+    try {
+      await f.capture(0);
+      f.policy.resolve();
+      await held.promise;
+      if (limited) await assert.rejects(f.dispatcher.tool('context', {}), { code: 'rate_limited' });
+      await handle.close();
+    } finally { f.policy.resolve(); release.resolve(); await handle.close(); await f.dispatcher.admissionTail; }
+    assert.equal(f.queue.status().records, 0);
+    assert.equal(f.dispatcher.status().capture_discarded, 1);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, limited ? 'limit_shutdown' : 'ipc_busy');
+    assert.deepEqual(messages, limited ? ['kairos: limit_shutdown discarded=1\n'] : []);
+    const file = path.join(f.config.directory, 'limit-shutdown.json');
+    assert.equal(fs.existsSync(file), limited);
+    if (limited) {
+      const { at, ...report } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.deepEqual(report, { code: 'limit_shutdown', discarded: 1 });
+      assert.ok(Number.isFinite(Date.parse(at)));
+    }
+  });
+}
 
 test('failed background admission exposes the Kairos error code without persisting the capture', async t => {
   const f = fixture(t); applyInstall(planInstall(f.options));
@@ -600,4 +638,126 @@ test('doctor omits invalid dispatcher discard codes', { timeout: 30000 }, async 
     assert.equal(diagnosis.capture_discarded, 1);
     assert.equal(diagnosis.capture_discard_error_code, undefined);
   } finally { f.policy.resolve(); await handle.close(); }
+});
+
+test('the dispatcher rereads its settings without verifying the whole installation on every tick', async t => {
+  // Each verification walks every runtime file up to the drive root. On Windows that is seconds of
+  // synchronous work, which froze the IPC listener past the hook and status deadlines (T-67).
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data, manifest } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const original = fs.lstatSync; let calls = 0;
+  fs.lstatSync = function (...args) { calls++; return original.apply(this, args); };
+  t.after(() => { fs.lstatSync = original; });
+  loadInstallation(f.root); const verification = calls;
+  // The daemon seeds the settings with the manifest it verified at start.
+  const handle = await startDispatcher(config, { tickMs: 60000, errors: { write() {} }, manifest });
+  try {
+    calls = 0;
+    for (let index = 0; index < 5; index++) handle.worker.current();
+    assert.ok(calls < verification / 2, `five refreshes made ${calls} lstat calls; one verification makes ${verification}`);
+    assert.equal(handle.worker.config.capture, 'summary');
+    applyInstall(planInstall({ ...f.options, automation: { ...f.options.automation, capture: 'off' }, replace: true }));
+    handle.worker.current();
+    assert.equal(handle.worker.config.capture, 'off');
+    // A changed manifest is verified in full again, so drift is still refused.
+    const runtime = path.join(f.root, '.kairos/runtime', VERSION, 'lib/errors.mjs'), manifestFile = path.join(f.root, '.kairos/installation.json');
+    fs.appendFileSync(runtime, '// changed\n');
+    handle.worker.current(); // the hook and status processes refuse this drift before they reach the dispatcher
+    fs.appendFileSync(manifestFile, ' ');
+    assert.throws(() => handle.worker.current(), /managed_runtime_conflict/);
+  } finally { await handle.close(); }
+});
+
+test('the dispatcher keeps the settings of the manifest it verified, not of the bytes it read before', t => {
+  // The manifest can change between the cache read and the verification, and later return to the bytes read
+  // first. The cache must then hold the settings of those bytes, not of the version in between (T-67).
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const install = capture => applyInstall(planInstall({ ...f.options, automation: { ...f.options.automation, capture }, replace: true }));
+  const { root, data, manifest } = loadInstallation(f.root), settings = installationSettings(root, { manifest, settings: lifecycleConfig(root, data) });
+  assert.equal(settings().capture, 'summary');
+  install('off');
+  const manifestFile = path.join(root, '.kairos/installation.json'), original = fs.openSync; let opens = 0;
+  fs.openSync = function (file, ...rest) {
+    // The second open is the verification's own read: the user turns capture back on just before it.
+    if (path.resolve(String(file)) === manifestFile && ++opens === 2) install('summary');
+    return original.call(this, file, ...rest);
+  };
+  try { assert.equal(settings().capture, 'summary'); } finally { fs.openSync = original; }
+  assert.ok(opens >= 2, `the refresh opened the manifest ${opens} times`);
+  install('off');
+  assert.equal(settings().capture, 'off', 'the dispatcher kept capturing after the user turned capture off');
+});
+
+test('a same-length manifest change is verified again and a new project refuses the binding', async t => {
+  const f = fixture(t); applyInstall(planInstall(f.options));
+  const { root, data, manifest } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const handle = await startDispatcher(config, { tickMs: 60000, errors: { write() {} }, manifest });
+  try {
+    handle.worker.current();
+    applyInstall(planInstall({ ...f.options, project: 'bravo', replace: true }));
+    assert.equal(fs.readFileSync(path.join(root, '.kairos/installation.json')).length, manifest.length);
+    assert.throws(() => handle.worker.current(), /capture_binding_changed/);
+  } finally { await handle.close(); }
+});
+
+test('the daemon command seeds the dispatcher with the installation it verified at start', { timeout: 30000 }, async t => {
+  // Without the seed, the first capture after the hook starts the daemon verifies the whole installation again.
+  const f = fixture(t, { capture: 'off', context: 'auto' }); applyInstall(planInstall(f.options));
+  const { root, data } = loadInstallation(f.root), config = lifecycleConfig(root, data);
+  const original = fs.lstatSync; let calls = 0;
+  fs.lstatSync = function (...args) { calls++; return original.apply(this, args); };
+  t.after(() => { fs.lstatSync = original; });
+  calls = 0; loadInstallation(f.root); const verification = calls;
+  const before = new Set([...process.listeners('SIGINT'), ...process.listeners('SIGTERM')]);
+  assert.equal(await main(['daemon', '--root', f.root], { errors: { write() {} } }), 0);
+  const added = signal => process.listeners(signal).filter(listener => !before.has(listener));
+  const [stop] = added('SIGTERM');
+  try {
+    calls = 0;
+    const result = await ipc(config, '/capture', { runtime: 'claude', event: 'PostToolUse', delivery_id: 'synthetic-delivery', input: {} });
+    assert.equal(result.reason, 'capture_off');
+    assert.ok(calls < verification / 2, `the first capture made ${calls} lstat calls; one verification makes ${verification}`);
+  } finally {
+    for (const signal of ['SIGINT', 'SIGTERM']) for (const listener of added(signal)) process.removeListener(signal, listener);
+    stop();
+    const endpoint = path.join(config.directory, 'endpoint.json');
+    for (let index = 0; index < 250 && fs.existsSync(endpoint); index++) await delay(20);
+  }
+});
+
+for (const variant of ['hash', 'inventory']) test('same-version runtime replacement checks the live dispatcher at plan and apply: ' + variant, t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { data } = loadInstallation(f.root);
+  const state = lifecycleConfig(f.root, data).directory;
+  fs.mkdirSync(state, { recursive: true });
+  const lock = path.join(state, 'queue.lock');
+  const start = () => fs.writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+  const file = path.join(f.root, '.kairos/installation.json');
+  const module = path.join(f.root, '.kairos', 'runtime', VERSION, 'lib/outbox.mjs');
+  const installed = fs.readFileSync(module);
+  const replace = { ...f.options, replace: true };
+  start();
+  assert.equal(applyInstall(planInstall(replace)).status, 'unchanged');
+  assert.doesNotThrow(() => planInstall({ ...replace, automation: { ...replace.automation, capture: 'off' } }));
+  fs.unlinkSync(lock);
+
+  if (variant === 'hash') {
+    fs.appendFileSync(module, '\n// earlier local build\n');
+    data.runtime.files['lib/outbox.mjs'] = hash(fs.readFileSync(module));
+  } else {
+    delete data.runtime.files['lib/mcp-write-tools.json'];
+  }
+  fs.writeFileSync(file, JSON.stringify(data));
+  const before = fs.readFileSync(file);
+  const preview = planInstall(replace);
+  start();
+  assert.throws(() => planInstall(replace), /dispatcher_upgrade_requires_stop/);
+  assert.throws(() => applyInstall(preview), /dispatcher_upgrade_requires_stop/);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(fs.existsSync(path.join(f.root, '.kairos/install.pending.json')), false);
+  fs.unlinkSync(lock);
+  applyInstall(preview);
+  assert.deepEqual(fs.readFileSync(module), installed);
+  assert.ok(loadInstallation(f.root).data.runtime.files['lib/mcp-write-tools.json']);
 });

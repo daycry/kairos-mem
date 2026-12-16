@@ -6,9 +6,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Dispatcher, MemoryConnection, SEMANTIC_BUDGET_MS } from '../lib/dispatcher.mjs';
 import { MCPTransport } from '../lib/mcp.mjs';
-import { Outbox } from '../lib/outbox.mjs';
+import { Outbox, queueAge } from '../lib/outbox.mjs';
 import { digest } from '../lib/capture.mjs';
-import { fail } from '../lib/errors.mjs';
+import { fail, KairosError } from '../lib/errors.mjs';
 import { redactionCaptures } from './redaction-capture-fixture.mjs';
 
 test('S-01 captures are redacted before reaching the outbox and the transport', async () => {
@@ -40,9 +40,402 @@ function fixture(t) {
   t.after(() => { queue.close(); assert.equal(path.dirname(directory), parent); assert.ok(path.basename(directory).startsWith('kairos-dispatch-test-')); fs.rmSync(directory, { recursive: true }); });
   return { config, calls, connection, persisted, input, jobs, state,
     get queue() { return queue; }, get dispatcher() { return dispatcher; },
-    advance(ms = 70000) { now += ms; }, policy(value) { policy = value; },
+    now: () => now, advance(ms = 70000) { now += ms; }, policy(value) { policy = value; },
     reopen() { queue.close(); queue = new Outbox(state, binding); dispatcher = new Dispatcher(config, queue, { connection, now: () => now }); } };
 }
+
+test('six 429s retain the persisted capture and preserve its previous counters', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const row = f.queue.pending()[0], original = f.connection.tool;
+  f.queue.update(row.key, { attempts: 4, failures: 2 });
+  let limited = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember' && limited++ < 6) throw new KairosError('quota_exceeded', { retryAfter: 1800 });
+    return original(name, args);
+  };
+  for (let count = 0; count < 6; count++) {
+    await f.dispatcher.tick();
+    const waiting = f.queue.pending()[0];
+    assert.equal(waiting.phase, 'unknown');
+    assert.equal(waiting.attempts, 4);
+    assert.equal(waiting.failures, 2);
+    assert.equal(waiting.next_attempt_at, f.now() + 1800_000);
+    assert.equal(f.dispatcher.status().error_code, 'quota_exceeded');
+    assert.equal(f.dispatcher.status().next_attempt_at, waiting.next_attempt_at);
+    f.advance(1800_000);
+  }
+  await f.dispatcher.tick();
+  assert.equal(f.queue.status().phases.accepted, 1);
+  assert.equal(f.persisted.size, 1);
+  assert.equal(limited, 7);
+});
+
+test('a 429 holds all queued sends immediately and after reopening the outbox', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  await f.dispatcher.capture('claude', { ...f.input, tool_use_id: 'second' });
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember') throw new KairosError('rate_limited', { retryAfter: 17 });
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  assert.deepEqual(f.queue.pending().map(row => row.phase).sort(), ['pending', 'unknown']);
+  const count = f.calls.length;
+  f.reopen();
+  assert.equal(f.dispatcher.status().error_code, 'rate_limited');
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(f.calls.length, count);
+  const oldest = Math.min(...f.queue.pending().map(row => Date.parse(row.admitted_at)));
+  assert.equal(queueAge(f.state, digest({ root: f.config.root }), oldest + 901000).oldest_seconds, 901);
+  f.connection.tool = original;
+  f.advance(1);
+  await f.dispatcher.tick();
+  f.advance(3000);
+  await f.dispatcher.tick();
+  assert.equal(f.persisted.size, 2);
+});
+
+test('an admission 429 parks new captures and pauses context until the same deadline', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  let checks = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy' && checks++ === 0) throw new KairosError('rate_limited', { retryAfter: 17 });
+    return original(name, args);
+  };
+  f.dispatcher.enqueueCapture('claude', f.input, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 1);
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.dispatcher.status().error_code, 'rate_limited');
+  await assert.rejects(f.dispatcher.context({ cwd: f.config.root }), { code: 'rate_limited' });
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(checks, 1);
+  assert.deepEqual(f.calls, []);
+  f.advance(1);
+  await f.dispatcher.tick();
+  await f.dispatcher.admissionTail;
+  assert.equal(f.queue.status().phases.pending, 1);
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+});
+
+test('during an admission wait tick returns before it reads or changes the queue', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const before = f.queue.pending()[0];
+  const original = f.connection.tool;
+  let checks = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy' && checks++ === 0) throw new KairosError('rate_limited', { retryAfter: 17 });
+    return original(name, args);
+  };
+  f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: 'call-2' }, 'PostToolUse');
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 1);
+  const pending = t.mock.method(f.queue, 'pending');
+  const update = t.mock.method(f.queue, 'update');
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(pending.mock.callCount(), 0);
+  assert.equal(update.mock.callCount(), 0);
+  pending.mock.restore();
+  update.mock.restore();
+  const after = f.queue.pending()[0];
+  assert.deepEqual([after.key, after.phase, after.attempts, after.error_code ?? null, after.next_attempt_at ?? 0],
+    [before.key, before.phase, before.attempts, before.error_code ?? null, before.next_attempt_at ?? 0]);
+  assert.equal(checks, 1);
+});
+
+const enqueue = (f, id) => f.dispatcher.enqueueCapture('claude', { ...f.input, tool_use_id: id }, 'PostToolUse');
+const limit = (code, seconds) => new KairosError(code, { retryAfter: seconds });
+
+async function parkAdmission(f) {
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status') throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  try {
+    assert.deepEqual(enqueue(f, 'parked'), { status: 'queued' });
+    await f.dispatcher.admissionTail;
+    assert.equal(f.dispatcher.status().admission_pending, 1);
+    assert.equal(f.queue.status().records, 0);
+  } finally { f.connection.tool = original; }
+}
+
+test('a twelve-hour write quota admits 70 new captures to disk and still serves reads', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  let sends = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember' && ++sends === 1) throw limit('quota_exceeded', 43200);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  for (let i = 0; i < 70; i++) {
+    assert.deepEqual(enqueue(f, 'quota-' + i), { status: 'queued' });
+    await f.dispatcher.admissionTail;
+  }
+  assert.match((await f.dispatcher.context({ cwd: f.config.root })).context, /Unverified memory/);
+  await assert.rejects(f.dispatcher.tool('publish_document', {}), { code: 'quota_exceeded' });
+  await assert.rejects(f.dispatcher.tool('corpus_answer', {}), { code: 'quota_exceeded' });
+  f.advance(43_199_999);
+  await f.dispatcher.tick();
+  assert.equal(sends, 1);
+  assert.equal(f.dispatcher.status().next_attempt_at, f.now() + 1);
+  f.dispatcher.cancelAdmissions();
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  f.reopen();
+  assert.equal(f.queue.status().records, 71);
+  assert.equal(fs.readdirSync(path.join(f.state, 'sources')).length, 71);
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(sends, 5);
+  assert.equal(f.persisted.size, 4);
+});
+
+test('a shorter concurrent rate limit preserves both the read and write deadlines', async t => {
+  const f = fixture(t);
+  const replies = new Map();
+  f.connection.tool = name => new Promise((_resolve, reject) => replies.set(name, reject));
+  const throttled = f.dispatcher.context({ cwd: f.config.root });
+  const later = f.dispatcher.tool('event_status', {});
+  const quota = f.dispatcher.tool('remember', {});
+  replies.get('context')(limit('rate_limited', 17));
+  await assert.rejects(throttled, { code: 'rate_limited' });
+  replies.get('remember')(limit('quota_exceeded', 43200));
+  await assert.rejects(quota, { code: 'quota_exceeded' });
+  replies.get('event_status')(limit('rate_limited', 2));
+  await assert.rejects(later, { code: 'rate_limited' });
+  f.connection.tool = async name => {
+    assert.equal(name, 'context');
+    return { context: '', items: [] };
+  };
+  f.advance(2000);
+  await assert.rejects(f.dispatcher.context({ cwd: f.config.root }), { code: 'rate_limited', retryAfter: 15 });
+  f.advance(15000);
+  assert.deepEqual(await f.dispatcher.context({ cwd: f.config.root }), { context: '' });
+  await assert.rejects(f.dispatcher.tool('remember', {}), { code: 'quota_exceeded', retryAfter: 43183 });
+});
+
+test('polling an accepted capture just before quota expiry lets a write send at the deadline', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  await f.dispatcher.capture('claude', { ...f.input, tool_use_id: 'waiting' });
+  const original = f.connection.tool;
+  let sends = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember' && ++sends === 2) throw limit('quota_exceeded', 43200);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  assert.equal(f.queue.status().phases.accepted, 1);
+  f.reopen();
+  f.advance(43_199_999);
+  await f.dispatcher.tick();
+  assert.equal(f.queue.status().phases.complete, 1);
+  assert.equal(sends, 2);
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(sends, 3);
+  assert.equal(f.persisted.size, 2);
+});
+
+test('a backwards clock on reopen caps the restored deadline and the queued send', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  f.advance(200_000_000);
+  f.connection.tool = async (name, args) => {
+    if (name === 'remember') throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  await f.dispatcher.tick();
+  f.advance(-200_000_000);
+  f.reopen();
+  assert.equal(f.dispatcher.status().next_attempt_at, f.now() + 86_401_000);
+  const before = f.calls.length;
+  f.advance(86_400_999);
+  await f.dispatcher.tick();
+  assert.equal(f.calls.length, before);
+  f.connection.tool = original;
+  f.advance(1);
+  await f.dispatcher.tick();
+  assert.equal(f.persisted.size, 1);
+});
+
+test('an event_status 429 resumes the full admission batch', async t => {
+  const f = fixture(t);
+  const original = f.connection.tool;
+  let checks = 0;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status' && ++checks === 2) throw limit('rate_limited', 17);
+    return original(name, args);
+  };
+  for (const id of ['first', 'second', 'third']) enqueue(f, id);
+  await f.dispatcher.admissionTail;
+  assert.equal(f.queue.status().records, 1);
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.dispatcher.status().admission_pending, 2);
+  f.advance(16999);
+  await f.dispatcher.tick();
+  assert.equal(checks, 2);
+  f.advance(1);
+  await f.dispatcher.tick();
+  await f.dispatcher.admissionTail;
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 0);
+  assert.equal(f.queue.status().records, 3);
+});
+
+test('shutdown counts captures awaiting policy without persisting raw input', async t => {
+  const f = fixture(t);
+  f.connection.tool = async () => { throw limit('rate_limited', 17); };
+  for (const id of ['first', 'second']) enqueue(f, id);
+  await f.dispatcher.admissionTail;
+  f.advance(17000);
+  assert.equal(f.dispatcher.cancelAdmissions(), 2);
+  assert.equal(f.dispatcher.cancelAdmissions(), 0);
+  assert.equal(f.dispatcher.status().admission_pending, 0);
+  assert.equal(f.dispatcher.status().capture_discarded, 2);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+  f.reopen();
+  assert.equal(f.queue.status().records, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+test('shutdown refreshes local capture settings before saving a parked full capture', { timeout: 5000 }, async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'capture_policy') {
+      entered.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  };
+  f.advance(17000);
+  try {
+    await f.dispatcher.tick();
+    await entered.promise;
+    f.dispatcher.refresh = () => ({ ...f.config, capture: 'summary' });
+    const discarded = f.dispatcher.cancelAdmissions();
+    assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+    assert.equal(f.queue.status().records, 0);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+    assert.equal(discarded, 1);
+  } finally { release.resolve(); await f.dispatcher.admissionTail; }
+});
+
+test('resuming under summary policy clears the parked full capture before checking event status', { timeout: 5000 }, async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  f.policy('summary');
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => {
+    if (name === 'event_status') {
+      entered.resolve();
+      await release.promise;
+    }
+    return original(name, args);
+  };
+  f.advance(17000);
+  const before = f.calls.length;
+  try {
+    await f.dispatcher.tick();
+    await entered.promise;
+    assert.deepEqual(f.calls.slice(before).map(call => call.name), ['capture_policy']);
+    f.dispatcher.cancelAdmissions();
+  } finally { release.resolve(); await f.dispatcher.admissionTail; }
+  f.reopen();
+  assert.equal(f.queue.status().records, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+test('a persisted admission with an unverifiable legacy receipt is retired without another poll', async t => {
+  const f = fixture(t);
+  await parkAdmission(f);
+  f.dispatcher.cancelAdmissions();
+  f.reopen();
+  const [row] = f.queue.pending();
+  assert.equal(row?.phase, 'admission_pending');
+  f.persisted.set(row.event_id, { receipt: {
+    event_id: row.event_id, item_id: row.item_id, version: 1, status: 'accepted', jobs: [],
+  } });
+  const before = f.calls.length;
+  f.advance(17000);
+  await f.dispatcher.tick();
+  f.advance(61000);
+  await f.dispatcher.tick();
+  assert.deepEqual(f.calls.slice(before).map(call => call.name), ['capture_policy', 'event_status']);
+  assert.equal(f.queue.status().phases.retired, 1);
+  assert.equal(f.dispatcher.status().capture_discarded, 1);
+  assert.equal(f.dispatcher.status().capture_discard_error_code, 'capture_legacy_receipt_unverifiable');
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'sources')), []);
+});
+
+for (const outcome of ['resume', 'downgrade', 'conflict']) {
+  test('shutdown persists only redacted admission work and rechecks ' + outcome, async t => {
+    const f = fixture(t);
+    const original = f.connection.tool;
+    f.connection.tool = async (name, args) => {
+      if (name === 'event_status') throw limit('rate_limited', 17);
+      return original(name, args);
+    };
+    const marker = 'private synthetic shutdown detail';
+    f.dispatcher.enqueueCapture('claude', { ...f.input, tool_response: { output: 'visible <private>' + marker + '</private>' } }, 'PostToolUse');
+    enqueue(f, 'still-raw');
+    await f.dispatcher.admissionTail;
+    f.dispatcher.cancelAdmissions();
+    assert.equal(f.dispatcher.status().admission_pending, 0);
+    assert.equal(f.dispatcher.status().capture_discarded, 1);
+    assert.equal(f.dispatcher.status().capture_discard_error_code, 'limit_shutdown');
+    f.reopen();
+    const [row] = f.queue.pending();
+    assert.equal(row?.phase, 'admission_pending');
+    assert.equal(row.attempts, 0);
+    assert.match(row.event.payload.content, /visible/);
+    assert.doesNotMatch(fs.readFileSync(path.join(f.state, 'sources', row.key + '.json'), 'utf8'), /private synthetic shutdown detail/);
+    if (outcome === 'downgrade') f.policy('summary');
+    if (outcome === 'conflict') {
+      f.persisted.set(row.event_id, { receipt: {
+        event_id: row.event_id, item_id: row.item_id, version: 1, status: 'accepted', jobs: [], capture_hash: '0'.repeat(64),
+      } });
+    }
+    f.connection.tool = original;
+    const before = f.calls.length;
+    f.advance(16999);
+    await f.dispatcher.tick();
+    assert.equal(f.calls.length, before);
+    f.advance(1);
+    await f.dispatcher.tick();
+    const names = f.calls.slice(before).map(call => call.name);
+    assert.deepEqual(names, outcome === 'resume' ? ['capture_policy', 'event_status', 'remember']
+      : outcome === 'downgrade' ? ['capture_policy'] : ['capture_policy', 'event_status']);
+    assert.equal(f.queue.status().phases[outcome === 'resume' ? 'accepted' : 'retired'], 1);
+  });
+}
+
+test('ordinary tool rejection still spends an attempt and adds a failure', async t => {
+  const f = fixture(t);
+  await f.dispatcher.capture('claude', f.input);
+  const original = f.connection.tool;
+  f.connection.tool = async (name, args) => name === 'remember' ? fail('mcp_tool_rejected') : original(name, args);
+  await f.dispatcher.tick();
+  const waiting = f.queue.pending()[0];
+  assert.equal(waiting.attempts, 1);
+  assert.equal(waiting.failures, 1);
+  assert.equal(waiting.error_code, 'mcp_tool_rejected');
+});
 
 test('no source reaches disk without fresh consent; full is reduced to technical metadata under summary ceiling', async t => {
   const f = fixture(t); f.policy('off');
