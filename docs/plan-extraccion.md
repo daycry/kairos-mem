@@ -1,0 +1,333 @@
+# Plan de extracción de `client/` a `kairos-mem`
+
+> **Bloque:** K8 de la iniciativa `identity-oauth` de Kairos (CA-72 a CA-74). Usa también los bloques K4 y K5 (CA-28 a CA-48) para los tokens OAuth.
+> **Spec:** `docs/roadmap/2026-12-16-identity-oauth/spec.md` del repo `daycry/kairos`, rama `feat/oauth-identity`. Su `design.md` se está escribiendo; este plan se ajustará a él.
+> **Origen:** `client/` del monorepo `daycry/kairos`, paquete `@daycry/kairos` 0.4.2, estudiado en la rama `feat/access-control-close` (`c1668fb`) el 2026-12-16.
+> **Estado:** borrador para revisión. Todavía no se copia código.
+
+## 0. Decisiones que este plan da por fijas
+
+| Decisión | Origen |
+|---|---|
+| `kairos-mem` es un repositorio propio, público, y un plugin instalable en Claude Code, Codex y OpenCode, con o sin custom-agents | Usuario, 2026-12-16 (spec, «Decisiones del usuario») |
+| **La primera publicación es la v1.0.0.** No es compatible con el cliente 0.4.x: no conserva alias, comandos ni rutas que un diseño limpio no necesite | Usuario, vía la sesión kairos, 2026-12-16 |
+| **No hay clave `mp_` ni modo de respaldo.** custom-agents v5.0.0 depende de `kairos-mem` | Usuario, vía la sesión kairos, 2026-12-16 |
+| **No hay convivencia.** El monorepo solo deja una nota de traslado | Usuario, vía la sesión kairos, 2026-12-16 |
+| **`kairos-mem` se instala y funciona sola**, con su propio marketplace y la misma experiencia con o sin custom-agents. El marketplace `daycry` también la lista, por comodidad | Usuario, vía la sesión kairos, 2026-12-16 (§6 y §6.1) |
+| **La CLI de contrato es `token`, `call` y `version`**, más `status` como añadido acordado con custom-agents (§5.2) | CA-73; acuerdo con custom-agents del 2026-12-16 |
+| Descubrimiento por `KAIROS_MEM_BIN`, después el `PATH` y después `~/.kairos/install.json`. El fichero de credenciales no es interfaz | CA-73 |
+| La captura de sesiones tiene **un solo dueño**: si `kairos-mem` está, custom-agents solo envía lo curado, los hitos y las relaciones de su ledger | CA-74 |
+| Los contratos se generan en Kairos con su commit. `kairos-mem` los vendoriza con commit y hash, y su CI ejecuta `kairos-it` contra la imagen del servidor fijada por digest en GHCR | CA-74 |
+| Login solo con Google mediante el servidor OAuth de Kairos. Tokens opacos `mpo_` de 90, 180 o 365 días, sin refresco. Al caducar se reconecta | P-02, P-05, P-09 de la spec |
+| Los clientes MCP interactivos se conectan **sin cabecera**, con su propio OAuth (`claude mcp add --transport http`, `codex mcp login`, `opencode mcp auth`) | P-06 de la spec |
+| La redacción, la cola y `doctor` se quedan en el cliente. En Kairos no hay `diagnose` | P-15 de la spec |
+
+## 1. Qué hay hoy en `client/`
+
+61 ficheros versionados y unas 8.600 líneas. Node ≥ 20.12, ESM y **ninguna dependencia npm**. Licencia MIT. 102 commits en `client/` y 3 más en su ruta anterior, `packages/kairos-cli/` (movida en `ba954b4`, T-61).
+
+| Módulo | Líneas | Qué hace |
+|---|---:|---|
+| `bin/kairos.mjs`, `lib/cli.mjs` | 154 | CLI `kairos`: `install`, `doctor`, `recover`, `mcp`, `hook`, `daemon`, `sync`, `status`, `queue-retry` y `queue-retire` |
+| `lib/install.mjs`, `lib/config.mjs`, `lib/files.mjs` | 690 | Instalador por proyecto. Copia el runtime a `.kairos/runtime/<versión>/`, fusiona `.mcp.json`, `.codex/config.toml` y `opencode.json` (V1/V2), y guarda copias de seguridad, un diario y `recover`. Hace escrituras atómicas, usa locks y comprueba los permisos de la clave |
+| `lib/hooks.mjs`, `lib/opencode.mjs` | 195 | Handlers de hooks de Claude y Codex, y adaptador de plugin de OpenCode |
+| `lib/capture.mjs`, `lib/lifecycle.mjs`, `lib/lifecycle-config.mjs` | 406 | Captura `summary`/`full`, contexto automático, dispatcher en segundo plano e IPC v2 con AES-256-GCM. Aquí vive `credential.json` |
+| `lib/outbox.mjs`, `lib/dispatcher.mjs` | 643 | Outbox v2 con journal, límites, reintentos y conciliación por `event_status` |
+| `lib/privacy.mjs` | 1.519 | Redacción local, verificada contra `docs/contracts/redaction-cases.json` |
+| `lib/mcp.mjs`, `lib/mcp-write-tools.json` | 342 | Puente stdio a `/mcp/` con `Bearer` leído de un fichero de clave, y `doctor --online`. El JSON lo **genera** `scripts/export-contracts.py` del monorepo |
+| `lib/code-analysis.mjs`, `lib/code-worker.mjs`, `lib/vendor/tree-sitter/` | 133 y binarios WASM | Herramientas locales `code_*`, apagadas por defecto. No son memoria |
+| `tests/` | ~4.900 | `node --test` sobre 9 ficheros, `release-check` sin red, smoke de `npx` y fixtures que también usa el servidor |
+| `Dockerfile.test`, `Dockerfile.parser` | — | Contenedor de pruebas aislado y descarga reproducible de `tree-sitter-wasm` |
+
+### 1.1 Hilos con el resto del monorepo
+
+Son lo que impide mover `client/` sin más.
+
+| Hilo | Sentido | Dónde |
+|---|---|---|
+| Contrato de redacción | cliente ← `docs/contracts/redaction-cases.json` | `tests/redaction-cases.test.mjs:6`, `tests/redaction-capture-fixture.mjs:10`, `Dockerfile.test:4` |
+| Mensajes de límite del MCP | cliente ← `mcp/tests/limit-messages.json` | `tests/mcp.test.mjs:30`, `Dockerfile.test:5` |
+| Herramientas de escritura | `scripts/export-contracts.py:159` → `client/lib/mcp-write-tools.json` → `server/.../test_limits.py:96` | Lo genera el servidor, lo usa el cliente y el servidor lo vuelve a leer |
+| Casos de presupuesto de privacidad | `client/tests/privacy-budget-cases.json` debe ser **idéntico** byte a byte a la copia del servidor | `scripts/tests/test_privacy_budget_cases.py` |
+| Código del cliente dentro de la imagen del servidor | `server/memory_platform/Dockerfile:82-87` copia `client/lib`, `package.json` y dos fixtures `.mjs` | `test_redaction_routes.py:608`, `lifecycle_probe.py:108` (ejecuta `client/tests/lifecycle-live.mjs`) |
+| Versión de los componentes | `deploy-memory.py:release_version` etiqueta las imágenes con la versión de `client/package.json`; `test_versions.py` lee `client/lib/config.mjs` y busca `@daycry/kairos` en los CHANGELOG | `scripts/deploy-memory.py:99`, `server/.../test_versions.py:148-169` |
+| Scripts que ejecutan la CLI | `accept-native-clients.py`, `measure-request-profile.py`, `rehearse-access-capture.mjs`, `deploy-memory.py` (`--roundtrip` con `kairos mcp`) | `scripts/` |
+| CI | Job `client` (`npm test` y `release:check`); `test_ci_workflow.py:249` lo comprueba | `.github/workflows/ci.yml:77-93` |
+| Documentación | `docs/install.md`, `docs/release-cli.md`, `docs/code-analysis.md`, `docs/operations.md` (`kairos doctor`), `docs/RAG-INDEX.md` y `docs/index.md` | `docs/` |
+| Otros | `.gitignore:14` (`client/artifacts/`), `scripts/frozen-source-gate.py:50` (lista de componentes) | — |
+
+## 2. Qué se mueve y qué se queda
+
+### 2.1 Se mueve a `kairos-mem`, con su historia
+
+- `client/bin`, `client/lib` (salvo lo que se decide en §2.4), `client/tests`, `README.md` y `LICENSE`.
+- `docs/release-cli.md` y la parte de `docs/install.md` que habla del cliente. Se reescriben para la v1.0.0.
+
+### 2.2 Se queda en el monorepo de Kairos
+
+Esto lo hace la sesión kairos; este repositorio no toca el monorepo.
+
+- **Las pruebas de contrato del servidor:** `test_contract_additive.py`, `export-contracts.py` y todo `docs/contracts/`. Es la fuente de verdad que `kairos-mem` vendoriza.
+- **Una nota de traslado**, `client/MOVED.md` o una sección en `docs/install.md`, que apunta a `daycry/kairos-mem` y al commit de la extracción. **No hay periodo de convivencia:** `client/` se borra en el mismo PR.
+- **Cambios en el monorepo, confirmados por la sesión kairos el 2026-12-16:**
+  - `export-contracts.py` escribe `mcp-write-tools.json` en `docs/contracts/`, y `test_limits.py` lo lee de ahí.
+  - La fuente de verdad de `privacy-budget-cases.json` y `redaction-cases.json` sigue siendo el servidor, en `docs/contracts/`. `kairos-mem` los vendoriza con hash.
+  - `lifecycle_probe.py` y las fixtures `.mjs` que hoy corren dentro de la imagen del servidor se sustituyen por **eventos de captura de referencia («golden») en JSON**. Los genera la CI de `kairos-mem` y el monorepo los vendoriza con commit y hash. El servidor deja de ejecutar Node del cliente.
+  - La prueba de extremo a extremo cliente↔servidor (`lifecycle-live.mjs`) pasa a la CI de `kairos-mem` (§7).
+  - `server/VERSION` es la única fuente de la versión del servidor, para `deploy-memory.py`, `test_versions.py` y las imágenes. Los CHANGELOG del monorepo dejan de nombrar `@daycry/kairos`. `kairos-mem` lleva su versión aparte.
+  - El job `client` sale de `ci.yml` y de `test_ci_workflow.py`, y `client/` sale de `frozen-source-gate.py`.
+  - Los scripts que ejecutan la CLI se retiran o pasan a llamar a un `kairos-mem` instalado, descubierto como en CA-73.
+
+### 2.3 Dependencias entre los dos repositorios
+
+| Sentido | Qué | Cómo se fija |
+|---|---|---|
+| Kairos → `kairos-mem` | Contratos de `docs/contracts/` (`kairos-mcp.json`, `memory-platform.openapi.json`, los esquemas `*.v1`, `redaction-cases.json`, `privacy-budget-cases.json`, `mcp-write-tools.json`, el contrato OAuth de CA-48), `mcp/tests/limit-messages.json` (o su sucesor en `docs/contracts/`), `scripts/kairos-it.py` e imagen del servidor | `vendor/kairos/SOURCE.json`: commit de Kairos, sha256 de cada fichero y digest de la imagen en GHCR |
+| `kairos-mem` → Kairos | **Solo los eventos de captura de referencia en JSON**, que son fixtures de prueba | El monorepo los vendoriza con el commit y el hash de `kairos-mem`. Es la única dependencia en sentido inverso, aceptada por la sesión kairos porque no es código que se ejecute |
+
+No hay ciclo en la CI: cada lado fija la versión del otro con un hash y la actualiza con un PR propio.
+
+### 2.4 Lo que no entra en la v1.0.0
+
+En un diseño limpio estas piezas sobran. Siguen en la historia del repositorio.
+
+| Pieza 0.4.x | Destino en 1.0.0 | Motivo |
+|---|---|---|
+| Puente stdio `kairos mcp --key-file` | **Se retira** | Los clientes interactivos hablan directamente con `<url>/mcp` usando su propio OAuth (P-06). Para procesos sin cabeza está `kairos-mem call` |
+| `--key-file` y `key_file_too_open`/`key_file_synced` | **Se retira** y se sustituye por el almacén de tokens (§5.3) | No hay claves `mp_` |
+| `credential.json` de `doctor --online` (prefijo, `key_id`, `expires_at`) | Se reutiliza su idea en el almacén de tokens | Ya no hay que adivinar la caducidad: el token la trae |
+| Instalador por proyecto con copia del runtime en `.kairos/runtime/<v>/` y la lista `COMPATIBLE_VERSIONS` | **Se retira.** El código vive en el plugin o en el paquete global | Lo instala el gestor de plugins de cada runtime o `npm i -g` |
+| Fusión de hooks en `.claude/settings.json` y `.codex/hooks.json` | Se sustituye por los hooks **del propio plugin** | Un plugin declara sus hooks. Sin plugin, `kairos-mem setup` hace la fusión como hoy |
+| Fusión segura de JSON y TOML con copias, diario y `recover` | **Se conserva** | La necesita `kairos-mem setup` para registrar el MCP sin plugin y para OpenCode |
+| Herramientas `code_*` con tree-sitter (unos 3 MB de WASM) | **Fuera de 1.0.0** (pregunta U-1) | No son memoria y dependían del puente stdio, que se retira |
+| Outbox, dispatcher, IPC, redacción, captura y contexto | **Se conservan** | Son el núcleo del plugin |
+
+## 3. Cómo se conserva la historia
+
+**Herramienta: `git filter-repo`, no `git subtree split`.** `subtree split` solo sigue un prefijo y perdería los commits de `packages/kairos-cli/` anteriores a T-61. `filter-repo` reescribe las dos rutas a la raíz en una sola pasada.
+
+Procedimiento. Se ejecuta en una copia desechable y nunca en el clon de trabajo del monorepo:
+
+```bash
+git clone --no-local --single-branch --branch main https://github.com/daycry/kairos.git kairos-extract
+cd kairos-extract
+git filter-repo \
+  --path client/ --path packages/kairos-cli/ \
+  --path docs/release-cli.md \
+  --path-rename client/: --path-rename packages/kairos-cli/: \
+  --path-rename docs/release-cli.md:docs/release.md
+git log --oneline | wc -l          # se espera unos 105 commits
+git tag extract/source-<sha-corto-de-main>
+```
+
+Después, en este repositorio:
+
+```bash
+git fetch ../kairos-extract main:import/client-history
+git merge --allow-unrelated-histories --no-ff import/client-history \
+  -m "Import the Kairos client history from daycry/kairos@<sha>"
+```
+
+Comprobaciones antes de hacer push. Ninguna se salta:
+
+1. **Secretos:** `gitleaks detect` sobre toda la historia importada. Las fixtures de prueba usan valores falsos; se revisa cada aviso.
+2. **Autores:** los 104 commits usan `7590335+daycry@users.noreply.github.com`; no se expone ningún correo nuevo. El monorepo ya es público.
+3. **Fines de línea:** el monorepo usa `* -text` en `.gitattributes`, es decir, los bytes tal cual. `kairos-mem` adopta el mismo fichero en el commit de importación. Hay que comprobar que `git ls-files --eol` da el mismo reparto que en el origen (49 `lf`, 6 `crlf` y 6 binarios).
+4. **Trazabilidad:** el commit de merge nombra el SHA de origen. Ese SHA queda en `docs/release.md` y en la nota de traslado del monorepo.
+
+El fichero `docs/install.md` del monorepo no entra con su historia: mezcla servidor y cliente. Su parte de cliente se reescribe aquí.
+
+## 4. Paquete, nombres y versiones
+
+| Elemento | Valor |
+|---|---|
+| Paquete npm | `@daycry/kairos-mem` |
+| Ejecutable | `kairos-mem` (sin alias `kairos`) |
+| Versión inicial | **1.0.0**. Antes de publicar habrá prereleases `1.0.0-alpha.N`, solo como tags de git, sin npm |
+| Versión del contrato CLI | `contract: "1"`. Independiente de la del paquete: solo sube con un cambio incompatible de `token`, `call` o `version` |
+| Node | ≥ 20.12, sin dependencias npm, como hoy |
+| Licencia | MIT |
+| Datos de usuario | `~/.kairos/`, con `install.json` y `tokens/` (§5.3) |
+| Estado privado (outbox y dispatcher) | `%LOCALAPPDATA%/kairos-mem/` en Windows y `${XDG_STATE_HOME:-~/.local/state}/kairos-mem/` en Linux y macOS. Una partición por `resource` y proyecto |
+| Enlace del proyecto | `.kairos/project.json` en la raíz del proyecto, **sin secretos y versionable**: `{schema: 1, url, project_id, capture, context}` |
+
+Las versiones de `kairos-mem` y del servidor son independientes. La compatibilidad se declara con la versión del contrato MCP y la imagen fijada por digest en la CI (§7), no con versiones gemelas.
+
+## 5. CLI de `kairos-mem`
+
+### 5.1 Comandos para personas
+
+| Comando | Qué hace |
+|---|---|
+| `kairos-mem login [--url URL] [--device] [--scope read\|write] [--days 90\|180\|365]` | OAuth con PKCE S256 y redirección a `127.0.0.1:<puerto efímero>`. Con `--device`, o sin navegador, usa RFC 8628. Guarda el token en el almacén (§5.3). El `resource` es `<url>/mcp` (CA-36). El consentimiento lo decide el usuario en el portal (CA-34) |
+| `kairos-mem logout [--url URL]` | `/oauth/revoke` (RFC 7009) y borra el token local |
+| `kairos-mem setup [--client claude\|codex\|opencode\|all] [--project ID] [--capture off\|summary\|full] [--context off\|auto] [--dry-run\|--yes]` | Escribe `.kairos/project.json` y, **sin plugin**, registra el MCP HTTP y los hooks en cada cliente con la fusión segura que ya existe. Con plugin solo escribe el enlace del proyecto. Por defecto muestra una vista previa |
+| `kairos-mem doctor [--online] [--json]` | Instalación, plugin o global, enlace, token (avisa 14 días antes de que caduque y, con un 401, dice «token caducado: ejecuta `kairos-mem login`», CA-47), cola y, con `--online`, `/v1/auth/me` y `tools/list` |
+| `kairos-mem status`, `sync`, `queue retry\|retire --event-id` | Lo de hoy, agrupado bajo `queue` |
+| `kairos-mem hook --runtime R --event E` | Punto de entrada de los hooks; no es para personas |
+
+### 5.2 CLI de contrato v1 (para custom-agents y otros plugins)
+
+Es estable y versionada. Sus esquemas JSON se publican en `contracts/cli/v1/`, y custom-agents los vendoriza con commit y hash como fuente de su doble (su tarea T-35). **Acordada con la sesión custom-agents el 2026-12-16.** stdout lleva solo el resultado o el error en JSON; los diagnósticos van por stderr.
+
+| Comando | Entrada | Salida correcta (stdout, exit 0) |
+|---|---|---|
+| `kairos-mem version --json` | — | `{"version": "1.0.0", "contract": "1"}`. `contract` es una cadena con el número mayor. Un consumidor que espere otro mayor da un error claro y no llama |
+| `kairos-mem status --json [--root DIR]` | — | `{"logged_in", "resource", "project_id", "scopes", "expires_at", "capture"}`. `capture` dice si **este proyecto** tiene la captura de sesiones activa en `kairos-mem` (CA-74). Nunca incluye el token. **Añadido al contrato de CA-73** a petición de custom-agents |
+| `kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]` | Argumentos de la herramienta como objeto JSON por stdin | El resultado de `tools/call` tal cual, `{"content": […], "structuredContent": {…}, "isError": false}`. Un `isError: true` de la herramienta también sale con exit 0: es un resultado, no un fallo del transporte. `--root` elige el enlace del proyecto (por defecto, el cwd). `--project`, si no coincide con el enlace, falla con `resource_mismatch` sin enviar nada. `--timeout-ms` impone el plazo del consumidor (custom-agents usa 5 s en lectura y 40 s en escritura) |
+| `kairos-mem token --resource <url>` | — | `{"token": "mpo_…", "expires_at": "2027-03-16T10:00:00Z"}`. **Comando avanzado:** custom-agents no lo usa (§8). Se mantiene porque es parte de CA-73 |
+
+**Errores tipados.** Van por stdout, `{"error": {"code", "message", "http_status"?, "server_code"?, "retry_after"?}}`, y el código de salida es fijo:
+
+| Exit | `code` | Cuándo | Qué hace el consumidor |
+|---:|---|---|---|
+| 2 | `not_logged_in` | No hay token para ese `resource` | `kairos-mem login` |
+| 3 | `expired` | El token ha caducado, localmente o por un 401 `invalid_token` | `kairos-mem login` |
+| 4 | `resource_mismatch` | El `resource` o el `--project` no coinciden con el token o con el enlace; no se envía nada | Corregir la configuración |
+| 5 | `transient` | Red antes de enviar, 5xx de una lectura, 429 o 503 con `retry_after` si viene | Reintentar más tarde |
+| 6 | `insufficient_scope` | El token no tiene el nivel que necesita la operación | `kairos-mem login --scope write` |
+| 7 | `rejected` | Rechazo permanente del servidor: 403, 409, 422 o similar. `server_code` y `http_status` vienen del servidor | Dead-letter, sin reintento |
+| 8 | `uncertain` | Una **escritura** (herramientas de `mcp-write-tools.json`) se cortó después de enviar el cuerpo: timeout, conexión cortada, 502 o 504 | Conciliar con `event_status` antes de reintentar. Nunca descartar |
+| 64 | `usage` | Argumentos o JSON de entrada inválidos | Corregir la llamada |
+
+Reglas: **ningún mensaje, log ni error contiene el token**. `token` es el único comando que lo escribe, y solo en stdout. La forma del almacén de tokens no es interfaz. Es CA-73 con dos ampliaciones acordadas, `status` y los códigos 5, 7 y 8: hay que reflejarlas en la spec de `identity-oauth` (lo hace la sesión kairos).
+
+### 5.3 Almacén de tokens
+
+- Un token por `resource` canónico, en `~/.kairos/tokens/<sha256(resource)[:16]>.json`, con `{resource, token, expires_at, scope, client_id, issued_at}`.
+- Permisos: `0600` en Linux y macOS, y en Windows una ACL solo para el usuario. Se rechaza un fichero demasiado abierto (lo que hoy hace `key_file_too_open`) y se avisa si está en una carpeta sincronizada (lo que hoy hace `key_file_synced`, con la misma lista de proveedores).
+- `~/.kairos/install.json` guarda `{bin, version, contract, installed_via: plugin|npm}`. Lo escribe la instalación para el descubrimiento de CA-73 y no contiene secretos.
+- **CI y procesos sin usuario:** la variable `KAIROS_MEM_TOKEN`, con su `resource` en `KAIROS_MEM_RESOURCE`, acepta una credencial que no sale de `login`. Puede ser el token de CI emitido en el portal (`mpo_`, `kind=ci`, CA-42) o la credencial de servicio que emite `memory-admin` en la pila aislada de la CI. `kairos-mem` no la guarda ni mira su formato; la valida el servidor. No es un modo de respaldo con `mp_`: no hay ningún comando para guardar una clave, y fuera de la CI el único camino es `login`.
+
+## 6. Estructura del plugin multirruntime
+
+```text
+kairos-mem/
+├── .claude-plugin/
+│   ├── plugin.json            # Claude Code: name y version (obligatoria para los tags, §6.1)
+│   └── marketplace.json       # marketplace propio, con un solo plugin y source "./"
+├── .mcp.json                  # solo si se adopta la URL parametrizada (§6, «El MCP de Kairos»)
+├── .codex-plugin/plugin.json  # Codex: skills, hooks, interface
+├── .agents/plugins/marketplace.json   # marketplace propio para Codex
+├── opencode/
+│   └── kairos-mem.js          # plugin de OpenCode (hoy lib/opencode.mjs, V1 y V2)
+├── hooks/
+│   ├── hooks.json             # Claude Code: SessionStart, UserPromptSubmit, Stop, SessionEnd → `kairos-mem hook`
+│   └── codex-hooks.json       # Codex: los mismos eventos con sus tiempos (3 s en SessionEnd)
+├── skills/
+│   ├── kairos-memory/SKILL.md # buscar, pedir context, recordar y publicar: cuándo y con qué herramienta, project_id, privacidad
+│   └── kairos-setup/SKILL.md  # login, setup y doctor guiados
+├── bin/kairos-mem.mjs
+├── lib/                       # cli, auth (oauth, device, tokens), capture, outbox, dispatcher, privacy, setup, doctor
+├── contracts/cli/v1/          # esquemas JSON de token, call, version y error (los publica kairos-mem)
+├── vendor/kairos/             # contratos de Kairos vendorizados + SOURCE.json {repo, commit, sha256 por fichero}
+├── tests/
+└── docs/
+```
+
+Comportamiento:
+
+- **Con plugin**, en cualquiera de los tres runtimes, los hooks vienen del plugin y apuntan a `node <raíz del plugin>/bin/kairos-mem.mjs hook …`. Si el proyecto no tiene `.kairos/project.json` o tiene `capture: off`, el hook no hace nada y sale enseguida. La política de captura del servidor sigue mandando: gana la más restrictiva.
+- **Sin plugin** (`npm i -g @daycry/kairos-mem`), `kairos-mem setup` escribe hooks y MCP en los ficheros de cada cliente con la fusión segura de 0.4.x.
+- **El MCP de Kairos** se registra como servidor **HTTP remoto**, `<url>/mcp`, y cada cliente hace su propio OAuth (P-06). El plugin no sabe la URL de cada instalación, así que el registro lo hace `kairos-mem setup` con el mecanismo de cada cliente (`claude mcp add --transport http --scope user`, `[mcp_servers.kairos]` con `url` en `~/.codex/config.toml` y `mcp` remoto en `opencode.json`). Después indica el comando de login nativo. En Claude Code, un `.mcp.json` de plugin expande variables de entorno en `url` (documentado: `"url": "${API_BASE_URL:-https://api.example.com}/mcp"`). Se descarta como vía principal porque obliga a exportar la URL antes de abrir el cliente; se decide en F2. En Codex, según la sesión kairos, `${CLAUDE_PLUGIN_ROOT}` no se expande en su `.mcp.json` (issue openai/codex#19582, por verificar).
+- **Solo, sin custom-agents** (requisito del usuario, 2026-12-16): `kairos-mem` se basta para todo lo de la memoria. Login, registro del MCP, captura de sesiones, cola, redacción, `doctor` y las skills (buscar, pedir `context`, recordar y publicar) funcionan sin custom-agents. Nada de esto lo exige.
+- **Con custom-agents** la experiencia es la misma. custom-agents solo añade lo suyo (curación, hitos y relaciones del ledger) a través de la CLI de contrato y no sustituye ninguna pieza de `kairos-mem` (§8).
+- Los manifiestos copian el patrón que ya funciona en custom-agents para los tres runtimes (`.claude-plugin`, `.codex-plugin` y `.agents/plugins`). Los formatos de Codex y OpenCode se comprueban contra su documentación vigente en F2.
+
+### 6.1 Distribución y releases
+
+**Verificado** en la documentación oficial de Claude Code (marketplace-reference, dependencies, cli-reference y manifest-reference, consultada el 2026-12-16). Lo de Codex y OpenCode está **por verificar**.
+
+| Canal | Cómo se instala | Notas |
+|---|---|---|
+| Marketplace propio (Claude Code) | `claude plugin marketplace add daycry/kairos-mem`, después `claude plugin install kairos-mem@kairos-mem` | `.claude-plugin/marketplace.json` en este repo, con un solo plugin y `source: "./"`. **No depende del marketplace de custom-agents** |
+| Marketplace `daycry` (Claude Code) | Desde el marketplace de custom-agents | Por comodidad, custom-agents añade en su 5.0.0 una entrada con `{"source": "github", "repo": "daycry/kairos-mem", "ref": "kairos-mem--v1.0.0", "sha": "<40 hex>"}`; la documentación admite `ref` y `sha` |
+| Codex | Marketplace propio en `.agents/plugins/marketplace.json`, y también en el de `daycry` | Por verificar en F2. Sin dependencias oficiales conocidas |
+| OpenCode | Paquete npm `@daycry/kairos-mem` en `plugin` de `opencode.json` | Por verificar en F2. Las dependencias van por npm |
+| Sin plugin | `npm i -g @daycry/kairos-mem` y `kairos-mem setup` | También sirve para el descubrimiento por `PATH` |
+
+**Dependencia de custom-agents.** custom-agents declara `"dependencies": [{"name": "kairos-mem", "version": "^1.0"}]` en su `plugin.json`. La documentación lo matiza en dos puntos:
+
+- Un nombre sin marketplace se resuelve en el **mismo marketplace** que el plugin que lo declara. Por eso hace falta la entrada en `daycry`.
+- **Por defecto, Claude Code no instala una dependencia de otro marketplace**, salvo que el usuario ya la tenga instalada o que el marketplace raíz lo permita con `allowCrossMarketplaceDependenciesOn`. Quien instale `kairos-mem` desde su marketplace propio y después custom-agents desde `daycry` ya la tiene, así que la dependencia queda satisfecha. Hay que confirmarlo con una prueba de instalación en F3.
+
+**Releases.**
+
+1. `version` en `.claude-plugin/plugin.json`, en `.codex-plugin/plugin.json` y en `package.json` es la misma, `1.0.0`. La documentación solo exige `name`, pero los tags se construyen con `version`. El job `plugin-manifests` comprueba que coincidan.
+2. El tag de la release es **`kairos-mem--v1.0.0`** (formato `<plugin>--v<versión>`), creado con `claude plugin tag --push`, con `--dry-run` primero. Contra este tag se resuelve el rango `^1.0` de custom-agents.
+3. El mismo commit se publica en npm como `@daycry/kairos-mem@1.0.0`, con provenance.
+4. Después, custom-agents fija ese `sha` y ese `ref` en el marketplace `daycry`.
+5. Las prereleases `1.0.0-alpha.N` solo tienen tag git (`kairos-mem--v1.0.0-alpha.N`). No se publican en npm ni se listan en `daycry`.
+
+**Prueba de aceptación de la distribución.** En F3, sobre máquinas o perfiles limpios: se instala `kairos-mem` **sola** en Claude Code, Codex y OpenCode, se hace login, se captura una sesión y se busca en la memoria, todo correcto. Después se repite en Claude Code con custom-agents instalado desde `daycry` y se comprueba que la dependencia se resuelve y que solo hay un dueño de la captura.
+
+## 7. CI
+
+GitHub Actions, con las acciones fijadas por SHA como en el monorepo y `persist-credentials: false`.
+
+| Job | Qué comprueba |
+|---|---|
+| `test` | `npm test` en una matriz de Ubuntu, Windows y macOS × Node 20.12 y 22. Incluye las pruebas de OAuth y del flujo de dispositivo contra un **servidor de autorización simulado**, local y sin Google |
+| `contract-cli` | Las salidas de `token`, `call`, `version` y `status` y los errores validan contra `contracts/cli/v1/`, y los códigos de salida son los de §5.2 |
+| `vendor` | Cada fichero de `vendor/kairos/` coincide con el sha256 de `SOURCE.json`; los tests de redacción usan el `redaction-cases.json` vendorizado |
+| `release-check` | `npm pack` sin red, comparación de la lista de ficheros, instalación desde el tarball con la caché vacía y smoke de `npx` (los scripts de hoy) |
+| `plugin-manifests` | Los manifiestos de los tres runtimes son válidos, sus versiones coinciden con `package.json` y las rutas que declaran existen |
+| `kairos-it` | Levanta el compose de la release con las imágenes de GHCR **fijadas por digest** (los digests están en `vendor/kairos/SOURCE.json`), `--embed-stub` y un proyecto Compose con nombre propio. Emite una credencial de servicio con `memory-admin`, de alcance mínimo y caducidad corta, solo para CI. Ejecuta el `scripts/kairos-it.py` vendorizado (`--base-url`, `--credential-file`, `--project`; salida JSON y «OK N comprobaciones» con exit 0) y después el recorrido real de `kairos-mem` (captura, conciliación y contexto; hoy `lifecycle-live.mjs`) con `KAIROS_MEM_TOKEN`. Nunca usa Google real ni recursos `knowledge-graphs-*`. Al final genera los eventos de captura de referencia que vendoriza Kairos (§2.3). El detalle de la pila lo fija `design.md` de `identity-oauth` |
+| `release` | Manual y con aprobación del entorno: crea el tag `kairos-mem--v<versión>` con `claude plugin tag --push` y publica en npm con provenance (§6.1) |
+
+Actualizar Kairos: `scripts/vendor-kairos.mjs --commit <sha> --image-digest <sha256:…>` descarga los contratos de ese commit, recalcula los hashes y abre un PR. Un PR de vendorizado nunca mezcla cambios de código.
+
+## 8. Impacto en custom-agents (v5.0.0)
+
+Lo implementa custom-agents; aquí solo se fija la interfaz.
+
+Acordado con la sesión custom-agents el 2026-12-16:
+
+- **Depende de `kairos-mem` sin respaldo.** Si no lo descubre (`KAIROS_MEM_BIN`, después el `PATH` y después `~/.kairos/install.json`), el backend `kairos` queda desactivado y su `/doctor` dice cómo instalar `kairos-mem`. Desaparecen la configuración de la clave `mp_` y el `Bearer` propio de `mcp-client.py`.
+- **Comprobación de versión:** `version --json` al arrancar. Si el `contract` mayor no es `"1"`, da error y no llama.
+- **Estado y token:** usa `status --json --root <dir>` para saber `logged_in`, `scopes`, `expires_at` y `capture`. Si falta la sesión o ha caducado, su `/setup` lanza `kairos-mem login` (con `--device` si no hay navegador). Pide `read`, y `write` solo si el proyecto publica lo curado o los hitos. **El token no entra nunca en el proceso de custom-agents:** no llama a `token` (su T-36). Queda un solo token por máquina y Kairos, no los dos que preveía la spec.
+- **Transporte:** todo pasa por `kairos-mem call` con `--root`, `--project` y `--timeout-ms` (5 s en lectura, 40 s en escritura). Su cola decide con el código de salida: 5 reintenta, 7 va a dead-letter y 8 concilia con `event_status`.
+- **Captura:** si `status` da `capture: true` para el proyecto, su cola de sesiones (los episodios del journal) no envía nada a Kairos. Solo envía lo curado, los hitos y las relaciones del ledger (CA-74). Si da `capture: false`, **nadie** envía sesiones, y su `/doctor` lo explica.
+- **Pruebas:** su doble de la CLI (T-35) se construye y valida contra los esquemas de `contracts/cli/v1/`, que vendoriza con commit y hash.
+
+## 9. Fases y puertas
+
+| Fase | Puerta para empezar | Entrega |
+|---|---|---|
+| **F0** (este commit) | — | README y este plan |
+| **F1** Importación | Hito **H1** de `identity-oauth` cerrado; la sesión kairos confirma §2.2 | Historia importada (§3), `.gitattributes`, renombrado a `kairos-mem`, tests en verde con los contratos vendorizados y la CI básica (`test`, `vendor` y `release-check`). Tag `1.0.0-alpha.1`, sin npm |
+| **F2** Rediseño 1.0 | `design.md` de `identity-oauth` con los endpoints OAuth, el cliente propio y el contrato de CA-48 | Se retiran el puerto stdio y `--key-file` (§2.4). Entran `login`/`logout` contra el servidor simulado, el almacén de tokens, la CLI de contrato y sus esquemas, `setup` con el registro HTTP del MCP, los manifiestos, los hooks del plugin y las skills |
+| **F3** Integración | Hito **H3** (K4 y K5) en una imagen de GHCR con digest | Job `kairos-it`, eventos de referencia para Kairos, ensayo manual con los tres clientes (como CA-55) y prueba de aceptación de la distribución (§6.1): `kairos-mem` sola, y después con custom-agents |
+| **F4** Publicación | Revisión adversarial y de seguridad del diff; OK del usuario | **v1.0.0**: tag `kairos-mem--v1.0.0`, npm y marketplaces (§6.1). Kairos borra `client/` y deja la nota de traslado en el mismo ciclo. custom-agents publica v5.0.0 con la entrada en `daycry` y la dependencia |
+
+## 10. Preguntas
+
+**Resueltas con la sesión kairos (2026-12-16):**
+
+| ID | Pregunta | Respuesta |
+|---|---|---|
+| K-1 | Tests del servidor que ejecutan código del cliente (§1.1) | Aceptada la propuesta, con matices: `docs/contracts/` es la fuente de `redaction-cases` y de `privacy-budget-cases`; los eventos de referencia son la única dependencia inversa (§2.2 y §2.3) |
+| K-2 | Fuente de versión del servidor | `server/VERSION`, única fuente |
+| K-3 | `kairos-it` | `scripts/kairos-it.py` en el monorepo (se traslada desde custom-agents). Su credencial es de servicio, emitida por `memory-admin` en la pila aislada. Usa el compose de la release por digest con `--embed-stub`. El detalle irá en `design.md` |
+| K-4 | Cliente OAuth propio preregistrado | **`kairos-mem`**, con loopback y dispositivo. Sustituye a `kairos-cli` de D-06. El contrato de CA-48 sale en borrador con el diseño, antes de H1, y se fija en H3 |
+| K-5 | Calendario | F1 después de H1, prereleases `1.0.0-alpha` sin npm, y `1.0.0` cuando H3 esté en una imagen de GHCR con digest |
+
+**Resueltas con la sesión custom-agents (2026-12-16):** la forma de los errores y los códigos 5, 7 y 8; `--root`, `--project` y `--timeout-ms` en `call`; `contract` como la cadena `"1"`; el comando `status --json` con `capture` por proyecto; un token por `resource` con `insufficient_scope`; y que custom-agents no use `token` (§5.2 y §8).
+
+**Para el usuario:**
+
+| ID | Pregunta | Propuesta |
+|---|---|---|
+| U-1 | ¿Entran las herramientas locales `code_*` (tree-sitter) en la v1.0.0? | **No.** Se quedan en la historia y, si se necesitan, vuelven como un plugin aparte |
+| U-2 | ¿Se publica en npm además de en los marketplaces? | **Sí**, `@daycry/kairos-mem`. OpenCode lo necesita (§6.1), y además sirve para el uso sin plugin y para el descubrimiento por `PATH` |
+
+## 11. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| La v1.0.0 sin `mp_` no sirve contra un servidor anterior a H3 | La puerta de F4 exige H3 por digest; `doctor` avisa si el servidor no publica `/.well-known/oauth-protected-resource` |
+| Los manifiestos de Codex u OpenCode no admiten hooks o MCP parametrizados | `kairos-mem setup` cubre el caso, igual que sin plugin |
+| La CI acaba en un ciclo entre los dos repos | Kairos nunca ejecuta código de `kairos-mem`; solo vendoriza eventos JSON con hash. `kairos-mem` fija la imagen por digest |
+| Se cuela un secreto al importar la historia | `gitleaks` sobre la historia importada antes de cualquier push (§3) |
+| Fines de línea alterados en Windows (`core.autocrlf=true` en esta máquina) | `.gitattributes` con `* -text` en el commit de importación y comprobación con `git ls-files --eol` |
+| Un token aparece en logs o en errores | Una prueba recorre todos los mensajes de error y de `doctor` con un token marcado y falla si aparece (como CA-47) |
