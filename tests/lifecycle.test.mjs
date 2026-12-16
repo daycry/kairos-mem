@@ -761,3 +761,37 @@ for (const variant of ['hash', 'inventory']) test('same-version runtime replacem
   assert.deepEqual(fs.readFileSync(module), installed);
   assert.ok(loadInstallation(f.root).data.runtime.files['lib/mcp-write-tools.json']);
 });
+
+// Fix1 of the closing review (R1, lens B, B9): each clause of the same-version check alone stops the replacement while the dispatcher is alive.
+// repair: the manifest still matches the package but a runtime file on disk was altered; digest: the manifest records another digest for an intact
+// file; extra: the manifest lists one file more than the package.
+for (const variant of ['repair', 'digest', 'extra']) test('a same-version ' + variant + ' alone requires a stopped dispatcher', t => {
+  const f = fixture(t);
+  applyInstall(planInstall(f.options));
+  const { data } = loadInstallation(f.root);
+  const state = lifecycleConfig(f.root, data).directory;
+  fs.mkdirSync(state, { recursive: true });
+  const lock = path.join(state, 'queue.lock');
+  const file = path.join(f.root, '.kairos/installation.json');
+  const module = path.join(f.root, '.kairos', 'runtime', VERSION, 'lib/outbox.mjs');
+  const installed = fs.readFileSync(module);
+  const replace = { ...f.options, replace: true };
+  if (variant === 'repair') fs.appendFileSync(module, '\n// altered after the installation\n');
+  else {
+    if (variant === 'digest') data.runtime.files['lib/outbox.mjs'] = hash(Buffer.from('another local build'));
+    else data.runtime.files['lib/retired.mjs'] = hash(Buffer.from('a file this package no longer ships'));
+    fs.writeFileSync(file, JSON.stringify(data));
+  }
+  const before = fs.readFileSync(file), altered = fs.readFileSync(module);
+  const preview = planInstall(replace);
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+  assert.throws(() => planInstall(replace), /dispatcher_upgrade_requires_stop/);
+  assert.throws(() => applyInstall(preview), /dispatcher_upgrade_requires_stop/);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.deepEqual(fs.readFileSync(module), altered);
+  fs.unlinkSync(lock);
+  applyInstall(preview);
+  assert.deepEqual(fs.readFileSync(module), installed);
+  assert.deepEqual(loadInstallation(f.root).data.runtime.files['lib/outbox.mjs'], hash(installed));
+  assert.equal(loadInstallation(f.root).data.runtime.files['lib/retired.mjs'], undefined);
+});
