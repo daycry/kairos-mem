@@ -15,7 +15,7 @@ npm pack --ignore-scripts --offline --pack-destination ./artifacts
 npx --offline --yes --package ./artifacts/daycry-kairos-0.4.2.tgz kairos --version
 ```
 
-Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. La comprobación no publica el paquete.
+Ejecuta `npm run release:check` en `client/` para probar la instalación sin red con una caché vacía y comparar los archivos del paquete con los del repositorio. El control ejecuta los mismos archivos que `npm test`, uno por proceso y con el mismo paralelismo. La comprobación no publica el paquete.
 
 La forma `npx @daycry/kairos install` sólo estará disponible cuando el paquete se publique y se compruebe esa distribución.
 
@@ -127,7 +127,7 @@ Se fusionan handlers en `.claude/settings.json` y `.codex/hooks.json`, o un adap
 
 La outbox privada se sitúa fuera del proyecto, por defecto en `%LOCALAPPDATA%/Kairos/memory/` o `~/.local/state/Kairos/memory/`; `--state-dir` permite elegir otra base privada. No sincronizarla ni compartirla. Conserva UUID y fecha originales, confirma permisos antes de persistir y concilia entregas inciertas antes de repetir el evento exacto. El cuerpo local se elimina tras aceptación. Los datos nuevos sin autorización comprobable se omiten con diagnóstico. El contexto usa hasta cinco fuentes del proyecto, sin respaldo de caché ante errores.
 
-`kairos sync --root PROYECTO` arranca el dispatcher y solicita envío en segundo plano. `kairos status --root PROYECTO` consulta un dispatcher activo: `pending` espera envío, `unknown` conciliación, `accepted` trabajos centrales, `complete` comprobación terminada, `retired` sustitución y `failed` intervención tras error o agotamiento de intentos. Muestra recibos recientes sin cuerpos. Si se interrumpe la conexión local o vence su plazo, el cliente muestra `dispatcher_unavailable`. `queue-retry --event-id UUID --yes` vuelve a conciliar el mismo evento; `queue-retire --event-id UUID --yes` lo abandona localmente sin borrar memoria remota. Ninguna operación vuelve a publicar una fuente ya aceptada ni relanza por sí sola trabajos centrales fallidos.
+`kairos sync --root PROYECTO` arranca el dispatcher y solicita envío en segundo plano. `kairos status --root PROYECTO` consulta un dispatcher activo: `pending` espera envío, `unknown` conciliación, `accepted` trabajos centrales, `complete` comprobación terminada, `retired` sustitución y `failed` intervención tras error o agotamiento de intentos. `recent` muestra los últimos 20 registros modificados. `attention` muestra hasta 20 registros en estado `failed`, empezando por los que llevan más tiempo sin cambios. Ambas listas omiten el contenido capturado y los recibos. El total de fallos está en `phases.failed`. Si se interrumpe la conexión local o vence su plazo, el cliente muestra `dispatcher_unavailable`. `queue-retry --event-id UUID --yes` vuelve a conciliar el mismo evento; `queue-retire --event-id UUID --yes` lo abandona localmente sin borrar memoria remota. Ninguna operación vuelve a publicar una fuente ya aceptada ni relanza por sí sola trabajos centrales fallidos.
 
 Límites: 200 cuerpos, 10.000 registros y 8 MiB; cinco envíos por evento, espera por registro y hasta sesenta segundos ante fallos de transporte; inactividad del dispatcher de quince minutos. La outbox v2 separa cuerpos de su journal de metadatos y compacta sólo recibos terminales sin cuerpo. Las identidades compactadas se comprueban contra `capture_hash` remoto antes de reutilizarse. Una cola sin espacio recuperable rechaza nuevas admisiones sin descartar trabajo pendiente. Cambiar la conexión crea otra partición; no migra envíos inciertos.
 
@@ -152,6 +152,6 @@ npm test
 npm pack --ignore-scripts --offline --pack-destination ./artifacts
 ```
 
-En un entorno que bloquee el spawn del runner de Node, ejecutar `node tests/run.mjs` recorre las mismas regresiones en proceso. El paquete distribuido contiene sólo `bin/`, `lib/`, README, licencia y `package.json`; no incluye fixtures, claves, configuración local ni `node_modules`.
+Si el entorno bloquea los subprocesos de Node, `node tests/run.mjs` recorre los mismos archivos en un solo proceso desde el repositorio. El contenedor aislado que solo monta `client/` informa de la única excepción, el contrato de redacción de `docs/contracts/` que se verifica en la CI del repositorio. El paquete distribuido contiene sólo `bin/`, `lib/`, README, licencia y `package.json`; no incluye fixtures, claves, configuración local ni `node_modules`.
 
 El código es propio de Kairos. Instalar el proxy básico no activa la automatización ni certifica todos los recorridos de cada versión de cliente.

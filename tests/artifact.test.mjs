@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { gzipSync } from 'node:zlib';
+import { suite } from './suite.mjs';
 import { verifyArtifact } from './artifact-report.mjs';
 import { PACKAGE_ROOT } from '../lib/install.mjs';
 import { RUNTIME_FILES,VERSION } from '../lib/config.mjs';
@@ -16,4 +17,11 @@ test('artifact verifier derives current version and exact source/grammar/license
 });
 test('artifact verifier rejects traversal, duplicates, unexpected members and mismatched source bytes',t=>{
   const f=fixture(t);for(const files of [[['package/../outside','x']],[['package/.env','x']],[['package/LICENSE','tampered']],[['package/LICENSE',fs.readFileSync(path.join(PACKAGE_ROOT,'LICENSE'))],['package/LICENSE','x']]]){f.write(files);assert.throws(()=>verifyArtifact(f.archive));}
+});
+
+test('npm test and release checks cover the same client suites', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+  const [node, flag, ...listed] = manifest.scripts.test.split(/\s+/);
+  assert.deepEqual([node, flag], ['node', '--test']);
+  assert.deepEqual(listed.sort(), suite);
 });
