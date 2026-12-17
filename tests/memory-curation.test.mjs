@@ -1,0 +1,159 @@
+// L7 (CA-80): curation of the local memory and lesson candidates (port-journal-spec.md §12).
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openStore } from '../lib/store.mjs';
+import { ackCandidate, allCandidates, candidates, categoryOf, correct, dedupe, forget, promote, supersede, validate } from '../lib/memory/curation.mjs';
+import { sessionSource } from '../lib/journal/entry.mjs';
+import { ContractError } from '../lib/errors.mjs';
+
+const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
+let home, env, repo, store;
+const put = (id, extra = {}) => store.put({ kind: 'decision', title: `Entrada ${id}`, body: 'cuerpo', source: { plugin: 'test', id }, ...extra }).entry;
+const session = (sid, fecha, journal) => store.put({ kind: 'session', title: 'Sesión', body: 'b', session_id: sid, source: sessionSource(sid),
+  data: { journal: { fecha, decisiones: [], pendientes: [], ...journal } } }).entry;
+const usage = fn => assert.throws(fn, error => error instanceof ContractError && error.code === 'usage');
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-cur-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  repo = join(home, 'repo');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  store = openStore(repo, { env });
+});
+
+describe('curation (CA-80)', () => {
+  test('validate, correct, promote and supersede change the entry, never the canon', () => {
+    const a = put('a'), b = put('b');
+    assert.equal(validate(store, a.id).validation_status, 'validated');
+    const corrected = correct(store, a.id, { body: 'cuerpo corregido' });
+    assert.deepEqual([corrected.id, corrected.validation_status, store.get(a.id).body], [a.id, 'corrected', 'cuerpo corregido']);
+    assert.equal(promote(store, b.id, 'workflow').promoted, 'workflow');
+    assert.equal(supersede(store, a.id, b.id).superseded_by, b.id);
+    assert.equal(existsSync(join(repo, 'docs')), false);
+    usage(() => validate(store, a.id, 'true'));
+    usage(() => promote(store, a.id, 'law'));
+    usage(() => validate(store, 'km_missing'));
+    usage(() => correct(store, a.id, {}));
+  });
+
+  test('forget removes the text for good; a synced entry leaves a tombstone without text for the sync', () => {
+    const local = put('local', { body: 'secreto local' });
+    assert.equal(forget(store, local.id), true);
+    assert.equal(readFileSync(store.file, 'utf8').includes('secreto local'), false);
+    const synced = put('synced', { body: 'secreto subido' });
+    store.patch(synced.id, { sync: { state: 'synced', event_id: 'e1' } });
+    forget(store, synced.id);
+    const tombstones = readFileSync(join(store.dir, 'forgotten.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(tombstones.map(item => item.id), [synced.id]);
+    assert.equal(JSON.stringify(tombstones).includes('secreto'), false);
+  });
+
+  test('dedupe finds near-duplicates of the same kind and, with apply, supersedes the older ones', () => {
+    const old = put('old', { title: 'Usar JSONL con índice para el almacén local', body: 'porque Node 20.12 no trae sqlite' });
+    const fresh = put('new', { title: 'Usar JSONL con índice para el almacén local', body: 'porque Node 20.12 no trae sqlite estable' });
+    put('other', { title: 'Tokens por resource canónico', body: 'uno por instancia' });
+    put('lesson', { kind: 'lesson', title: 'Usar JSONL con índice para el almacén local', body: 'porque Node 20.12 no trae sqlite' });
+    const listed = dedupe(store);
+    assert.deepEqual(listed.groups, [{ keep: fresh.id, superseded: [old.id] }]);
+    assert.equal(store.get(old.id).superseded_by, null);
+    dedupe(store, { apply: true });
+    assert.equal(store.get(old.id).superseded_by, fresh.id);
+  });
+});
+
+describe('lesson candidates', () => {
+  test('a pattern repeated in two distinct sessions is a candidate with its evidence; one session is not', () => {
+    session('s1', '2026-12-10', { decisiones: ['Decidimos usar JSONL con índice para el almacén.'] });
+    session('s2', '2026-12-12', { decisiones: ['Usamos JSONL con índice en el almacén, decidido.'], pendientes: ['Queda por revisar la CI.'] });
+    session('s3', '2026-12-13', { pendientes: ['Queda por revisar la CI.', 'Queda por revisar la CI.'] });
+    const { items } = candidates(store);
+    const jsonl = items.find(item => /JSONL/.test(item.title));
+    assert.ok(jsonl);
+    assert.deepEqual(jsonl.evidence.map(item => item.session_id), ['s1', 's2']);
+    assert.match(jsonl.fingerprint, /^c_[0-9a-f]{12}$/);
+    assert.match(jsonl.body, /knowledge-curator decide/);
+    const ci = items.find(item => /CI/.test(item.title));
+    assert.equal(ci.occurrences, 2);  // s3 repeats it, but counts once
+    assert.equal('field' in jsonl, false);
+  });
+
+  test('a pattern of a single root is not a pattern', () => {
+    session('s1', '2026-12-10', { decisiones: ['ok'] });
+    session('s2', '2026-12-11', { decisiones: ['ok'] });
+    assert.deepEqual(allCandidates(store), []);
+  });
+
+  test('categories by lexical markers, first rule wins', () => {
+    assert.equal(categoryOf('Eso no: en realidad va antes'), 'correccion_usuario');
+    assert.equal(categoryOf('El error de CI se arregló subiendo el timeout'), 'resolucion_error');
+    assert.equal(categoryOf('De momento dejamos el parche'), 'workaround');
+    assert.equal(categoryOf('Bisect para aislar el fallo'), 'tecnica_depuracion');
+    assert.equal(categoryOf('Siempre en inglés los commits'), 'convencion');
+    assert.equal(categoryOf('Algo distinto'), 'otra');
+  });
+
+  test('ack: accepted links canon_id on the evidence and is not offered again; deferred comes back with new evidence', () => {
+    session('s1', '2026-12-10', { decisiones: ['Decidimos firmar los commits con noreply.'], pendientes: ['Queda por mover el mapa de permisos.'] });
+    session('s2', '2026-12-11', { decisiones: ['Decidimos firmar los commits con noreply.'], pendientes: ['Queda por mover el mapa de permisos.'] });
+    const [first, second] = candidates(store).items;
+    const accepted = ackCandidate(store, { fingerprint: first.fingerprint, decision: 'accepted', canon_id: 'LES-031' });
+    assert.equal(accepted.linked, 2);
+    for (const item of first.evidence) assert.equal(store.get(item.id).canon_id, 'LES-031');
+    ackCandidate(store, { fingerprint: second.fingerprint, decision: 'deferred' });
+    assert.deepEqual(candidates(store).items, []);
+    const pending = second.title.includes('mapa') ? 'pendientes' : 'decisiones';
+    session('s3', '2026-12-12', { [pending]: [second.title] });
+    assert.deepEqual(candidates(store).items.map(item => item.fingerprint), [second.fingerprint]);
+    assert.equal(existsSync(join(repo, 'docs', 'knowledge', 'approved')), false);
+  });
+
+  test('ack and paging refuse what does not fit', () => {
+    session('s1', '2026-12-10', { decisiones: ['Decidimos firmar los commits.'] });
+    session('s2', '2026-12-11', { decisiones: ['Decidimos firmar los commits.'] });
+    const [item] = candidates(store).items;
+    usage(() => ackCandidate(store, { fingerprint: 'nope', decision: 'accepted' }));
+    usage(() => ackCandidate(store, { fingerprint: item.fingerprint, decision: 'maybe' }));
+    usage(() => ackCandidate(store, { fingerprint: item.fingerprint, decision: 'rejected', canon_id: 'X' }));
+    usage(() => ackCandidate(store, { fingerprint: 'c_000000000000', decision: 'rejected' }));
+    usage(() => candidates(store, { cursor: 'garbage' }));
+    usage(() => candidates(store, { limit: 0 }));
+  });
+
+  test('paging with a cursor walks every open candidate once', () => {
+    for (let i = 0; i < 3; i++) for (const sid of ['a', 'b']) {
+      const existing = store.findBySource('kairos-mem', `session/${sid}`);
+      const before = existing?.data?.journal?.decisiones ?? [];
+      session(sid, '2026-12-10', { decisiones: [...before, ['Firmar commits con noreply siempre.', 'Vendorizar contratos con hash y commit.', 'Probar timeouts por resultado, nunca por reloj.'][i]] });
+    }
+    const page1 = candidates(store, { limit: 2 });
+    assert.equal(page1.items.length, 2);
+    const page2 = candidates(store, { limit: 2, cursor: page1.cursor });
+    assert.equal(page2.items.length, 1);
+    assert.equal(page2.cursor, null);
+  });
+});
+
+describe('as commands', () => {
+  test('memory validate, promote, forget --confirm and candidates', async () => {
+    const a = put('a');
+    const cli = async (...args) => {
+      const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });
+      let out = '';
+      child.stdout.on('data', chunk => { out += chunk; });
+      const [code] = await once(child, 'close');
+      return { code, out };
+    };
+    assert.match((await cli('memory', 'validate', a.id)).out, /validated/);
+    assert.match((await cli('memory', 'promote', a.id, '--as', 'rule')).out, /rule/);
+    assert.equal((await cli('memory', 'forget', a.id)).code, 64);
+    assert.match((await cli('memory', 'forget', a.id, '--confirm')).out, /olvidada/);
+    assert.match((await cli('memory', 'candidates')).out, /sin candidatas/);
+    assert.deepEqual(readdirSync(repo), ['.git']);
+  });
+});

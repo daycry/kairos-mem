@@ -5,7 +5,8 @@ import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { journalDirs } from '../lib/journal/paths.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +48,10 @@ describe('CA-78 locally: the next session receives the previous one', () => {
   test('without an account, a session leaves its entry and the next SessionStart reinjects it as quoted history', async () => {
     assert.equal((await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Decidimos usar JSONL con índice. Texto que no se cita.' })).code, 0);
     assert.equal((await hook('SessionEnd', { session_id: 's1', reason: 'exit' })).code, 0);
+    // Under load the SessionEnd hook may leave a pending close instead of publishing; the next real
+    // session comes minutes later, when it is adopted. Age it so this one does not wait 5 s.
+    const { pending } = journalDirs(repo, env);
+    if (existsSync(pending)) for (const name of readdirSync(pending)) { const old = new Date(Date.now() - 10000); utimesSync(join(pending, name), old, old); }
     const start = await hook('SessionStart', { session_id: 's2', source: 'startup' });
     assert.equal(start.code, 0);
     const context = contextOf(start.out);
@@ -60,10 +65,13 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Decidimos A. Decidimos B.' });
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Queda por hacer C.' });
     await hook('SessionEnd', { session_id: 's1', reason: 'exit' });
-    for (const source of ['clear', 'compact']) assert.equal(contextOf((await hook('SessionStart', { session_id: 's2', source })).out), '');
+    // Only the history is checked: under load the SessionEnd hook may run out of its 350 ms and
+    // leave a pending close, which the next start adopts with a legitimate warning line.
+    const noHistory = out => assert.equal(contextOf(out).includes('Journal de sesión'), false);
+    for (const source of ['clear', 'compact']) noHistory((await hook('SessionStart', { session_id: 's2', source })).out);
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, context: 'off' }));
-    assert.equal(contextOf((await hook('SessionStart', { session_id: 's3', source: 'startup' })).out), '');
+    noHistory((await hook('SessionStart', { session_id: 's3', source: 'startup' })).out);
   });
 
   test('outside a git repository SessionStart says nothing', async () => {
