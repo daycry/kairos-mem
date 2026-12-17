@@ -241,4 +241,16 @@ describe('as a hook process', () => {
       for (const forbidden of ['node:child_process', 'node:net', 'node:http', 'node:https', 'fetch(']) assert.equal(source.includes(forbidden), false, `${file}: ${forbidden}`);
     }
   });
+
+  test('no journal module opens the network, not even at SessionStart', () => {
+    for (const file of ['context', 'materialize', 'entry', 'enrich', 'select', 'status', 'ai']) {
+      const source = readFileSync(new URL(`../lib/journal/${file}.mjs`, import.meta.url), 'utf8');
+      for (const forbidden of ['node:net', 'node:http', 'node:https', 'node:dgram', 'fetch(']) assert.equal(source.includes(forbidden), false, `${file}: ${forbidden}`);
+    }
+  });
+
+  test('B13: UserPromptSubmit runs async in Claude Code', () => {
+    const hooks = JSON.parse(readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8')).hooks;
+    assert.equal(hooks.UserPromptSubmit[0].hooks[0].async, true);
+  });
 });

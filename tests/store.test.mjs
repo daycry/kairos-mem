@@ -4,7 +4,7 @@ import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -215,11 +215,25 @@ describe('the writer lock', () => {
     assert.equal(existsSync(store.lockFile), false);
   });
 
-  test('a stale lock is taken over', () => {
+  test('an old lock of another host is taken over; an old lock of a live process here is not', () => {
     const store = openStore(repo, { env, lockTimeoutMs: 100 });
     store.ensure();
-    writeFileSync(store.lockFile, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() - 60000 }));
+    writeFileSync(store.lockFile, JSON.stringify({ pid: 1, host: 'elsewhere', at: Date.now() - 60000 }));
     assert.equal(store.put(note('a')).created, true);
+    writeFileSync(store.lockFile, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() - 60000 }));
+    assert.throws(() => store.put(note('b')), error => error.code === 'transient');
+    rmSync(store.lockFile);
+  });
+
+  test('an empty lock left by a writer that died is taken over after a few seconds; a directory is damaged', () => {
+    const store = openStore(repo, { env, lockTimeoutMs: 100 });
+    store.ensure();
+    writeFileSync(store.lockFile, '');
+    const old = new Date(Date.now() - 10000);
+    utimesSync(store.lockFile, old, old);
+    assert.equal(store.put(note('a')).created, true);
+    mkdirSync(store.lockFile);
+    assert.throws(() => store.put(note('b')), error => error.code === 'transient' && /cannot be locked/.test(error.message));
   });
 
   test('four processes writing at once lose nothing', async () => {

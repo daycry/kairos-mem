@@ -107,6 +107,12 @@ describe('selectEntries', () => {
     assert.equal(selectEntries(store, { sessionId: 's1' }).status, 'ok');
   });
 
+  test('B6: output_truncated is set when a list is cut', () => {
+    const store = openStore(repo, { env });
+    store.put(sessionEntry('s1', { decisiones: ['a', 'b', 'c', 'd'] }));
+    assert.equal(selectEntries(store).entries[0].output_truncated, true);
+  });
+
   test('the public projection redacts and marks identity that cannot be resolved', () => {
     const store = openStore(repo, { env });
     store.put(sessionEntry('s1', { decisiones: ['usar token=Sup3rS3cr3t0!!x'], iniciativa: 'n/a' }, 'resumen con ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123'));

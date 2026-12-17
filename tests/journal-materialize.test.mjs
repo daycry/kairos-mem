@@ -158,6 +158,43 @@ describe('replay', () => {
   });
 });
 
+describe('fixes of the parity review', () => {
+  test('B2: a .replay.lock that is a directory is reported as damaged, not as busy', async () => {
+    outbox.init(dirs.queue);
+    mkdirSync(join(dirs.queue, '.replay.lock'));
+    const result = await run({ budgetMs: 100 });
+    assert.equal(result.bloqueado, false);
+    assert.equal(result.errores[0].causa, 'cerrojo de replay dañado: .replay.lock');
+  });
+
+  test('B3: a project with its own .kairos/project.json outside git is materialized too', async () => {
+    const plain = join(home, 'plain');
+    mkdirSync(join(plain, '.kairos'), { recursive: true });
+    writeFileSync(join(plain, '.kairos', 'project.json'), JSON.stringify({ schema: 1 }));
+    capturePrompt({ session_id: 'p1', prompt: 'Decidimos A.' }, { root: plain, env });
+    captureEnd({ session_id: 'p1', reason: 'exit' }, { root: plain, env, elapsed: () => 0 });
+    assert.equal((await replay(plain, { env, home: join(home, '.kairos') })).materializados, 1);
+  });
+
+  test('B1: a pending file whose envelope is already queued is removed without a stall warning', async () => {
+    turn('Decidimos X.');
+    const result = close();
+    mkdirSync(dirs.pending, { recursive: true });
+    const pending = join(dirs.pending, `${result.event_id}.json`);
+    writeFileSync(pending, readFileSync(join(dirs.queue, 'outbox', `${result.event_id}.json`)));
+    age(pending, 10000);
+    const replayed = await run();
+    assert.equal(existsSync(pending), false);
+    assert.equal(replayed.avisos.some(text => text.includes('atasco')), false);
+  });
+
+  test('B9: status of a project never seen creates nothing', async () => {
+    const { journalStatus } = await import('../lib/journal/status.mjs');
+    await journalStatus(repo, { env });
+    assert.equal(existsSync(dirs.queue), false);
+  });
+});
+
 describe('recover', () => {
   test('an idle orphan log becomes a recuperado_sin_cierre entry; the current session is never touched', async () => {
     turn('Decidimos X.'); turn('Decidimos Y.');

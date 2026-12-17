@@ -116,3 +116,16 @@ La tabla de paridad (§16 de la especificación) recibe una columna «kairos-mem
 | L2c | `replay`, `recover`, borrador, datos de git, resumen determinista, filtros y escritura en el almacén | §6 a §10.2 |
 | L2d | `latest`, `select`, la reinyección y la línea de aviso en `SessionStart` | §11 |
 | L2e | `status`, `purge` y el resumen IA opcional | §9.2 y §13 |
+
+## 9. Tras la revisión de paridad (2026-12-17)
+
+La revisión independiente está en [`port-journal-parity.md`](port-journal-parity.md): 351 filas que aplican, 148 cubiertas por pruebas, 13 fallos verificados. Están corregidos con su prueba B1, B2, B3, B6, B9, B11 y B13. B4, B5, B7, B8 y B12 se corrigieron con cambios pequeños, y B10 no tiene efecto. Decisiones sobre los huecos:
+
+| Hueco | Decisión |
+|---|---|
+| Esperas del §4.6 (mínimo de 0,10 s, plazo compartido, recorrido de 255 entradas) | **n/a.** El port nunca espera un estado transitorio: publica por enlace exclusivo, y el pendiente write-ahead cubre el kill. Solo queda el presupuesto del proceso (350 ms desde el arranque) |
+| Capa de E/S segura del §14 (ancestros, plazo de 5 s por escritura, estado de dos enlaces) | **Adaptada y reducida.** Nada se escribe en el repositorio. Dentro del estado privado se comprueba que logs, cola, pendientes y cerrojos no sean enlaces y tengan `nlink == 1`. No se recorren los ancestros |
+| Selección: `ambiguous`, `max_total_bytes` y la línea «omitida(s)» del arranque | **n/a.** El almacén es único por `session_id` y no hay `require_rule` en el arranque (§7). `latest --initiative` queda para L2f |
+| Escritura manual, `--enrich` y continuidad D-085 | **Abierto con custom-agents.** Probablemente `memory save` de un `summary` con continuidad, en L8 |
+| `depurar` y candidatas | L4 y L7, como estaba previsto |
+| 116 filas implementadas sin prueba, sobre todo de `recover` y `replay`, y muestras de payloads de los runtimes | **L2f:** completar las pruebas antes de cerrar la fase 9 |
