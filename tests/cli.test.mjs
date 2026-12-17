@@ -1,0 +1,370 @@
+// The real binary against a simulated Kairos: every contract command, every typed error and its
+// exit code (contracts/cli/v1), checked against the published schemas. Each test gets its own
+// home directory, so no test sees the user's ~/.kairos.
+import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { EXIT, SCHEMAS, validate } from './helpers/json-schema.mjs';
+import { AUTH_ME, SESSION_ID, startFakeKairos } from './helpers/fake-kairos.mjs';
+
+const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
+const PACKAGE = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const TOKEN = 'mpo_TEST_' + randomBytes(12).toString('hex');  // a fake token, never a real one
+const LATER = '2027-03-16T10:00:00Z';
+const EARLIER = '2020-01-01T00:00:00Z';
+
+let kairos, home, project;
+
+function environment(extra = {}) {
+  const env = { HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData', 'Local'), XDG_STATE_HOME: join(home, 'state'),
+    PATH: process.env.PATH ?? process.env.Path ?? '' };
+  for (const name of ['SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'PATHEXT']) if (process.env[name]) env[name] = process.env[name];
+  return { ...env, ...extra };
+}
+
+// Runs the binary; checks that stdout is one JSON object (or empty) and that no output carries
+// the token, except the stdout of `token`.
+async function cli(args, { stdin, env, cwd = project } = {}) {
+  const child = spawn(process.execPath, [BIN, ...args], { cwd, env: environment(env), stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  child.stdin.end(stdin === undefined ? '' : typeof stdin === 'string' ? stdin : JSON.stringify(stdin));
+  const [exit] = await once(child, 'close');
+  assert.ok(!stderr.includes(TOKEN), 'stderr carries the token');
+  if (args[0] !== 'token') assert.ok(!stdout.includes(TOKEN), 'stdout carries the token');
+  const lines = stdout.split('\n').filter(Boolean);
+  assert.ok(lines.length <= 1, `stdout has ${lines.length} lines: ${stdout}`);
+  return { exit, json: lines.length ? JSON.parse(lines[0]) : undefined, stderr };
+}
+
+function expectOK({ exit, json, stderr }, schema) {
+  assert.equal(exit, 0, `exit ${exit}: ${JSON.stringify(json)} ${stderr}`);
+  assert.deepEqual(validate(SCHEMAS[schema], json), []);
+  return json;
+}
+
+function expectError({ exit, json }, code, extra = {}) {
+  assert.deepEqual(validate(SCHEMAS.error, json), [], JSON.stringify(json));
+  assert.equal(json.error.code, code, json.error.message);
+  assert.equal(exit, EXIT.errors[code]);
+  for (const [name, value] of Object.entries(extra)) assert.equal(json.error[name], value, name);
+  return json.error;
+}
+
+function bind(dir, { url = kairos.url, project_id = 'my-project', capture = 'summary' } = {}) {
+  mkdirSync(join(dir, '.kairos'), { recursive: true });
+  writeFileSync(join(dir, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url, project_id, capture, context: 'auto' }));
+}
+
+async function login({ expires_at = LATER, scope = 'read write', resource = kairos.url } = {}) {
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  process.env.HOME = home; process.env.USERPROFILE = home;  // os.homedir() follows these
+  try { return writeToken({ resource, token: TOKEN, expires_at, scope }); }
+  finally { for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } }
+}
+
+before(async () => { kairos = await startFakeKairos(); });
+after(async () => { await kairos.close(); });
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-home-'));
+  project = join(home, 'work', 'my-project');
+  mkdirSync(project, { recursive: true });
+  kairos.reset();
+  kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
+  kairos.state.initialize = () => null;
+  kairos.state.tool = () => ({ result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } });
+});
+
+describe('version', () => {
+  test('prints the package version and contract 1', async () => {
+    const json = expectOK(await cli(['version', '--json']), 'version');
+    assert.deepEqual(json, { version: PACKAGE.version, contract: '1' });
+  });
+  test('without --json is a usage error', async () => { expectError(await cli(['version']), 'usage'); });
+});
+
+describe('status', () => {
+  test('without a binding: nulls and no capture', async () => {
+    const json = expectOK(await cli(['status', '--json']), 'status');
+    assert.deepEqual(json, { logged_in: false, resource: null, project_id: null, scopes: [], expires_at: null, capture: false,
+      kind: null, permissions: null, features: null, checked_at: null });
+  });
+
+  test('with a binding and no login: the binding, logged out', async () => {
+    bind(project, { url: kairos.url + '/' });
+    const json = expectOK(await cli(['status', '--json', '--root', project], { cwd: home }), 'status');
+    assert.equal(json.logged_in, false);
+    assert.equal(json.resource, kairos.url);
+    assert.equal(json.project_id, 'my-project');
+    assert.equal(json.capture, true);
+    assert.equal(json.permissions, null);
+  });
+
+  test('capture off in the binding means kairos-mem does not capture', async () => {
+    bind(project, { capture: 'off' });
+    assert.equal(expectOK(await cli(['status', '--json']), 'status').capture, false);
+  });
+
+  test('logged in, offline: no network and no server fields yet', async () => {
+    bind(project); await login({ scope: 'read' });
+    const json = expectOK(await cli(['status', '--json']), 'status');
+    assert.equal(json.logged_in, true);
+    assert.deepEqual(json.scopes, ['read']);
+    assert.equal(json.expires_at, LATER);
+    assert.equal(json.kind, null);
+    assert.equal(json.checked_at, null);
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('--online reads /v1/auth/me and later calls reuse the answer offline', async () => {
+    bind(project); await login();
+    const json = expectOK(await cli(['status', '--json', '--online']), 'status');
+    assert.equal(json.kind, 'oauth');
+    assert.deepEqual(json.permissions, ['read', 'write', 'publish', 'validate']);
+    assert.deepEqual(json.features, { server_extraction: false, fact_predicates: 1, temporal_projection: true });
+    assert.match(json.checked_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    assert.equal(kairos.requests[0].headers.authorization, `Bearer ${TOKEN}`);
+    kairos.reset();
+    const again = expectOK(await cli(['status', '--json']), 'status');
+    assert.equal(again.checked_at, json.checked_at);
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('a project the token does not reach has empty permissions', async () => {
+    bind(project, { project_id: 'other-project' }); await login();
+    const json = expectOK(await cli(['status', '--json', '--online']), 'status');
+    assert.deepEqual(json.permissions, []);
+    assert.equal(json.features.temporal_projection, null);
+  });
+
+  test('--online with a refused token is expired (3)', async () => {
+    bind(project); await login();
+    kairos.state.authMe = () => ({ status: 401, body: { error: { code: 'unauthorized', message: 'Authentication required' } },
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } });
+    expectError(await cli(['status', '--json', '--online']), 'expired', { http_status: 401 });
+  });
+
+  test('--online without a server is transient (5)', async () => {
+    bind(project, { url: 'http://127.0.0.1:9' }); await login({ resource: 'http://127.0.0.1:9' });
+    expectError(await cli(['status', '--json', '--online']), 'transient');
+  });
+
+  test('a locally expired token reads as logged out', async () => {
+    bind(project); await login({ expires_at: EARLIER });
+    assert.equal(expectOK(await cli(['status', '--json']), 'status').logged_in, false);
+  });
+
+  test('a broken binding is a usage error', async () => {
+    mkdirSync(join(project, '.kairos'));
+    writeFileSync(join(project, '.kairos', 'project.json'), '{"schema": 1, "url": "ftp://x"}');
+    expectError(await cli(['status', '--json']), 'usage');
+  });
+});
+
+describe('token', () => {
+  test('hands out the stored token for exactly that resource', async () => {
+    await login();
+    const json = expectOK(await cli(['token', '--resource', kairos.url + '/']), 'token');
+    assert.deepEqual(json, { token: TOKEN, expires_at: LATER });
+  });
+  test('no token for the resource is not_logged_in (2)', async () => {
+    await login();
+    expectError(await cli(['token', '--resource', 'https://other.example.com']), 'not_logged_in');
+  });
+  test('an expired token is expired (3)', async () => {
+    await login({ expires_at: EARLIER });
+    expectError(await cli(['token', '--resource', kairos.url]), 'expired');
+  });
+  test('a CI credential is never handed out', async () => {
+    await login();
+    expectError(await cli(['token', '--resource', kairos.url], { env: { KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url } }), 'not_logged_in');
+  });
+  test('without --resource is a usage error', async () => { expectError(await cli(['token']), 'usage'); });
+  test('a token file others can read is refused', { skip: process.platform === 'win32' && 'POSIX modes only' }, async () => {
+    chmodSync(await login(), 0o644);
+    expectError(await cli(['token', '--resource', kairos.url]), 'not_logged_in');
+  });
+});
+
+describe('call', () => {
+  const search = { project_ids: ['my-project'], q: 'release checklist', limit: 5 };
+
+  test('returns the tools/call result unchanged, over one MCP session', async () => {
+    bind(project); await login();
+    const json = expectOK(await cli(['call', 'search', '--json', '--timeout-ms', '5000'], { stdin: search }), 'call-result');
+    assert.deepEqual(json, { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false });
+    const [call] = kairos.toolCalls();
+    assert.deepEqual(call.body.params, { name: 'search', arguments: search });
+    assert.equal(call.headers.authorization, `Bearer ${TOKEN}`);
+    assert.equal(call.headers['mcp-session-id'], SESSION_ID);
+    assert.equal(call.headers['mcp-protocol-version'], '2025-06-18');
+    assert.deepEqual(kairos.requests.map(item => item.body?.method), ['initialize', 'notifications/initialized', 'tools/call']);
+  });
+
+  test('reads a result sent as server-sent events', async () => {
+    bind(project); await login();
+    kairos.state.tool = () => ({ sse: { content: [{ type: 'text', text: 'ok' }], isError: false } });
+    assert.deepEqual(expectOK(await cli(['call', 'search', '--json'], { stdin: search }), 'call-result').content, [{ type: 'text', text: 'ok' }]);
+  });
+
+  test('a tool error is a result: exit 0 with isError true', async () => {
+    bind(project); await login();
+    kairos.state.tool = () => ({ result: { content: [{ type: 'text', text: 'Error executing tool search: bad query' }], isError: true } });
+    assert.equal(expectOK(await cli(['call', 'search', '--json'], { stdin: search }), 'call-result').isError, true);
+  });
+
+  test('--root picks the binding', async () => {
+    bind(project); await login();
+    expectOK(await cli(['call', 'search', '--json', '--root', project], { stdin: search, cwd: home }), 'call-result');
+  });
+
+  test('--project that does not match the binding sends nothing (4)', async () => {
+    bind(project); await login();
+    expectError(await cli(['call', 'remember', '--json', '--project', 'other-project'], { stdin: { event: {} } }), 'resource_mismatch');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('no binding sends nothing (4)', async () => {
+    await login();
+    expectError(await cli(['call', 'search', '--json'], { stdin: search }), 'resource_mismatch');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('no login is not_logged_in (2)', async () => {
+    bind(project);
+    expectError(await cli(['call', 'search', '--json'], { stdin: search }), 'not_logged_in');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('a locally expired token sends nothing (3)', async () => {
+    bind(project); await login({ expires_at: EARLIER });
+    expectError(await cli(['call', 'search', '--json'], { stdin: search }), 'expired');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('a write with a read-only token sends nothing (6)', async () => {
+    bind(project); await login({ scope: 'read' });
+    expectError(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'insufficient_scope');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  for (const [label, answer, code, extra, tool = 'search'] of [
+    ['401 is expired (3)', { status: 401, body: { error: { code: 'unauthorized', message: 'Authentication required' } }, headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } }, 'expired', { http_status: 401 }],
+    ['403 with insufficient_scope is 6', { status: 403, body: { error: { code: 'forbidden' } }, headers: { 'WWW-Authenticate': 'Bearer error="insufficient_scope"' } }, 'insufficient_scope', { http_status: 403 }],
+    ['403 is rejected (7)', { status: 403, body: { error: { code: 'forbidden', message: 'Forbidden' } } }, 'rejected', { http_status: 403, server_code: 'forbidden' }, 'remember'],
+    ['404 is rejected (7)', { status: 404, body: { error: { code: 'not_found', message: 'Not found' } } }, 'rejected', { http_status: 404, server_code: 'not_found' }],
+    ['409 is rejected (7)', { status: 409, body: { error: { code: 'conflict' } } }, 'rejected', { http_status: 409, server_code: 'conflict' }, 'remember'],
+    ['422 is rejected (7)', { status: 422, body: { error: { code: 'invalid_capture_text' } } }, 'rejected', { http_status: 422, server_code: 'invalid_capture_text' }, 'remember'],
+    ['429 is transient (5) with retry_after', { status: 429, body: { error: { code: 'rate_limited' } }, headers: { 'Retry-After': '30' } }, 'transient', { http_status: 429, retry_after: 30 }, 'remember'],
+    ['503 is transient (5)', { status: 503, body: {} }, 'transient', { http_status: 503 }, 'remember'],
+    ['500 on a read is transient (5)', { status: 500, body: {} }, 'transient', { http_status: 500 }],
+    ['502 on a write is uncertain (8)', { status: 502, body: {} }, 'uncertain', { http_status: 502 }, 'remember'],
+    ['504 on a write is uncertain (8)', { status: 504, body: {} }, 'uncertain', { http_status: 504 }, 'remember'],
+    ['a JSON-RPC error is rejected (7)', { rpcError: { code: -32602, message: 'Invalid params', data: { code: 'invalid_arguments' } } }, 'rejected', { server_code: 'invalid_arguments' }],
+    ['an in-band rate limit is transient (5)', { result: { content: [{ type: 'text', text: 'Error executing tool search: Rate limit exceeded [code=rate_limited retry_after=12]' }], isError: true } }, 'transient', { retry_after: 12 }],
+    ['a cut after sending a write is uncertain (8)', 'destroy', 'uncertain', {}, 'remember'],
+    ['a cut during a read is transient (5)', 'destroy', 'transient', {}],
+  ]) {
+    test(label, async () => {
+      bind(project); await login();
+      kairos.state.tool = () => answer;
+      expectError(await cli(['call', tool, '--json'], { stdin: tool === 'search' ? search : { event: {} } }), code, extra);
+    });
+  }
+
+  test('a write that outlives --timeout-ms is uncertain (8)', async () => {
+    bind(project); await login();
+    kairos.state.tool = () => 'hang';
+    expectError(await cli(['call', 'remember', '--json', '--timeout-ms', '400'], { stdin: { event: {} } }), 'uncertain');
+  });
+
+  test('a read that outlives --timeout-ms is transient (5)', async () => {
+    bind(project); await login();
+    kairos.state.tool = () => 'hang';
+    expectError(await cli(['call', 'search', '--json', '--timeout-ms', '400'], { stdin: search }), 'transient');
+  });
+
+  test('a refused initialize is never uncertain, even for a write', async () => {
+    bind(project); await login();
+    kairos.state.initialize = () => ({ status: 503, body: {} });
+    expectError(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'transient');
+    assert.equal(kairos.toolCalls().length, 0);
+  });
+
+  test('an unreachable server is transient (5), even for a write', async () => {
+    bind(project, { url: 'http://127.0.0.1:9' }); await login({ resource: 'http://127.0.0.1:9' });
+    expectError(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'transient');
+  });
+
+  test('CI: KAIROS_MEM_TOKEN serves the call for its resource', async () => {
+    bind(project);
+    expectOK(await cli(['call', 'search', '--json'], { stdin: search, env: { KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url } }), 'call-result');
+    assert.equal(kairos.toolCalls()[0].headers.authorization, `Bearer ${TOKEN}`);
+  });
+
+  test('CI: a KAIROS_MEM_RESOURCE for another instance sends nothing (4)', async () => {
+    bind(project);
+    expectError(await cli(['call', 'search', '--json'], { stdin: search, env: { KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: 'https://other.example.com' } }), 'resource_mismatch');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  for (const [label, args, stdin] of [
+    ['stdin that is not JSON', ['call', 'search', '--json'], 'not json'],
+    ['stdin that is an array', ['call', 'search', '--json'], '[]'],
+    ['a missing tool name', ['call', '--json'], '{}'],
+    ['a malformed tool name', ['call', 'Search!', '--json'], '{}'],
+    ['a bad --timeout-ms', ['call', 'search', '--json', '--timeout-ms', 'soon'], '{}'],
+    ['a missing --json', ['call', 'search'], '{}'],
+    ['an unknown option', ['call', 'search', '--json', '--verbose'], '{}'],
+  ]) {
+    test(`${label} is a usage error (64)`, async () => {
+      bind(project); await login();
+      expectError(await cli(args, { stdin }), 'usage');
+      assert.equal(kairos.requests.length, 0);
+    });
+  }
+});
+
+describe('other commands', () => {
+  test('an unknown command is a usage error', async () => { expectError(await cli(['frobnicate']), 'usage'); });
+  test('a command for people not built yet is a usage error', async () => { expectError(await cli(['login']), 'usage'); });
+
+  test('the SessionStart hook records the installation, prints nothing and exits 0', async () => {
+    const result = await cli(['hook', '--runtime', 'claude', '--event', 'SessionStart'], { stdin: { session_id: 's1' }, env: { CLAUDE_PLUGIN_ROOT: '/x' } });
+    assert.equal(result.exit, 0);
+    assert.equal(result.json, undefined);
+    const record = JSON.parse(readFileSync(join(home, '.kairos', 'install.json'), 'utf8'));
+    assert.deepEqual(record, { bin: BIN, version: PACKAGE.version, contract: '1', installed_via: 'plugin' });
+  });
+
+  test('any other hook event is a no-op until capture lands', async () => {
+    const result = await cli(['hook', '--runtime', 'codex', '--event', 'Stop'], { stdin: {} });
+    assert.equal(result.exit, 0);
+    assert.equal(existsSync(join(home, '.kairos')), false);
+  });
+});
+
+describe('discovery', () => {
+  test('KAIROS_MEM_BIN, then the PATH, then install.json', async () => {
+    const { findKairosMem, recordInstallation } = await import('../lib/discover.mjs');
+    const kairosHome = join(home, '.kairos'), empty = join(home, 'empty-bin'), pathDir = join(home, 'path-bin');
+    mkdirSync(empty); mkdirSync(pathDir);
+    assert.equal(findKairosMem({ env: { PATH: empty }, home: kairosHome }), null);
+    recordInstallation({ bin: BIN, version: PACKAGE.version, contract: '1', installedVia: 'plugin' }, { home: kairosHome });
+    assert.deepEqual(findKairosMem({ env: { PATH: empty }, home: kairosHome }), { source: 'install', command: [process.execPath, BIN] });
+    const onPath = join(pathDir, process.platform === 'win32' ? 'kairos-mem.cmd' : 'kairos-mem');
+    writeFileSync(onPath, '');
+    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD' }, home: kairosHome }), { source: 'path', command: [onPath] });
+    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD', KAIROS_MEM_BIN: BIN }, home: kairosHome }), { source: 'env', command: [process.execPath, BIN] });
+    assert.equal(findKairosMem({ env: { KAIROS_MEM_BIN: join(home, 'missing') }, home: kairosHome }), null);
+    rmSync(onPath);
+  });
+});

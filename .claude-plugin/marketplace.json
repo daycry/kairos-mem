@@ -1,0 +1,15 @@
+{
+  "name": "kairos-mem",
+  "owner": { "name": "daycry", "email": "7590335+daycry@users.noreply.github.com", "url": "https://github.com/daycry" },
+  "metadata": { "description": "Marketplace propio de kairos-mem.", "version": "1.0.0-alpha.0" },
+  "plugins": [
+    {
+      "name": "kairos-mem",
+      "source": "./",
+      "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
+      "version": "1.0.0-alpha.0",
+      "strict": true,
+      "tags": ["memory", "kairos", "mcp"]
+    }
+  ]
+}

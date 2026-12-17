@@ -1,0 +1,61 @@
+# Basic CI of kairos-mem (plan-extraccion.md, section 7). The jobs vendor-refresh, kairos-it and
+# release arrive in F1 to F3; until then `test` runs every test, which already covers the CLI
+# contract, the plugin manifests and the vendored files.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['20.12', '22']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  release-check:
+    name: release-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Pack and install from the tarball with an empty cache
+        run: |
+          set -euo pipefail
+          npm pack --silent
+          tarball="$(ls daycry-kairos-mem-*.tgz)"
+          tar -tzf "$tarball" | sort > packed.txt
+          grep -qx 'package/bin/kairos-mem.mjs' packed.txt
+          grep -qx 'package/contracts/cli/v1/exit-codes.json' packed.txt
+          grep -qx 'package/vendor/kairos/mcp-write-tools.json' packed.txt
+          if grep -E '^package/(tests|docs|\.github)/' packed.txt; then echo 'tests, docs or CI leaked into the package'; exit 1; fi
+          prefix="$(mktemp -d)"
+          npm install --global --prefix "$prefix" --cache "$(mktemp -d)" --offline --no-audit --no-fund "./$tarball"
+          "$prefix/bin/kairos-mem" version --json | tee version.json
+          node -e 'const v=require("./version.json"); if (v.contract !== "1" || v.version !== require("./package.json").version) process.exit(1)'

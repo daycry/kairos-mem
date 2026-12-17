@@ -1,0 +1,23 @@
+---
+name: kairos-setup
+description: Conecta un proyecto con Kairos usando kairos-mem: login, enlace del proyecto y diagnóstico. Úsala cuando el usuario diga "conecta Kairos", "configura la memoria", "kairos-mem login", "¿por qué no se guarda la memoria?", o cuando una herramienta de Kairos falle por sesión caducada o proyecto sin enlazar.
+---
+
+# Conectar un proyecto con Kairos
+
+1. **Estado.** Ejecuta `kairos-mem status --json`. Te dice si hay sesión (`logged_in`), qué proyecto está enlazado (`project_id`) y si `kairos-mem` captura sus sesiones (`capture`). No muestra el token.
+2. **Login.** Si `logged_in` es `false`, pide al usuario que ejecute `kairos-mem login --url <url de Kairos>` en su terminal. Se abre el navegador y el usuario elige qué proyectos comparte. Tú no haces el login, no ves el código ni el token, y no copias tokens a ningún fichero.
+3. **Enlace.** Si `project_id` es `null`, `kairos-mem setup --project <id>` escribe `.kairos/project.json`. Ese fichero no tiene secretos y se puede versionar. Muéstrale al usuario la vista previa antes de confirmar.
+4. **Diagnóstico.** `kairos-mem doctor --online` comprueba el token, el acceso al proyecto y la cola de captura.
+
+Errores habituales de `kairos-mem` (exit code):
+
+| Exit | Qué pasa | Qué hacer |
+|---:|---|---|
+| 2 | No hay sesión | `kairos-mem login` |
+| 3 | La sesión caducó | `kairos-mem login` |
+| 4 | El proyecto o la instancia no coinciden con el enlace | Revisa `.kairos/project.json` |
+| 6 | El token es de solo lectura | `kairos-mem login --scope write` |
+| 7 | El servidor rechaza la operación; con 403 o 404, el token ya no llega al proyecto | El usuario tiene que volver a compartir el proyecto en el consentimiento |
+
+> En esta versión preliminar, `login`, `setup` y `doctor` todavía no están disponibles; llegan con la importación del cliente.

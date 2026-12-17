@@ -196,7 +196,8 @@ Reglas: **ningún mensaje, log ni error contiene el token**. `token` es el únic
 
 - Un token por `resource` canónico, en `~/.kairos/tokens/<sha256(resource)[:16]>.json`, con `{resource, token, expires_at, scope, client_id, issued_at}`.
 - Permisos: `0600` en Linux y macOS, y en Windows una ACL solo para el usuario. Se rechaza un fichero demasiado abierto (lo que hoy hace `key_file_too_open`) y se avisa si está en una carpeta sincronizada (lo que hoy hace `key_file_synced`, con la misma lista de proveedores).
-- `~/.kairos/install.json` guarda `{bin, version, contract, installed_via: plugin|npm}`. Lo escribe la instalación para el descubrimiento de CA-73 y no contiene secretos.
+- `~/.kairos/install.json` guarda `{bin, version, contract, installed_via: plugin|npm}`. Lo escribe el hook `SessionStart` del plugin, solo si cambia, porque una instalación de plugin no pone nada en el `PATH`. Sirve para el descubrimiento de CA-73 y no contiene secretos. Si `bin` acaba en `.mjs`, `.cjs` o `.js`, el consumidor lo ejecuta con Node (`lib/discover.mjs`, exportado como `@daycry/kairos-mem/discover`).
+- `kairos-mem token` solo entrega el token de `kairos-mem login`. Con `KAIROS_MEM_TOKEN` definido responde `not_logged_in`: esa credencial ya es del llamante y repetirla solo copiaría un secreto.
 - **CI y procesos sin usuario:** la variable `KAIROS_MEM_TOKEN`, con su `resource` en `KAIROS_MEM_RESOURCE`, acepta una credencial que no sale de `login`. Puede ser el token de CI emitido en el portal (`mpo_`, `kind=ci`, CA-42) o la credencial de servicio que emite `memory-admin` en la pila aislada de la CI. `kairos-mem` no la guarda ni mira su formato; la valida el servidor. No es un modo de respaldo con `mp_`: no hay ningún comando para guardar una clave, y fuera de la CI el único camino es `login`.
 
 ## 6. Estructura del plugin multirruntime
@@ -212,10 +213,10 @@ kairos-mem/
 ├── opencode/
 │   └── kairos-mem.js          # plugin de OpenCode (hoy lib/opencode.mjs, V1 y V2)
 ├── hooks/
-│   ├── hooks.json             # Claude Code: SessionStart, UserPromptSubmit, Stop, SessionEnd → `kairos-mem hook`
+│   ├── hooks.json             # Claude Code: SessionStart, UserPromptSubmit, PostToolUse, PreCompact, Stop, SessionEnd → `kairos-mem hook`
 │   └── codex-hooks.json       # Codex: los mismos eventos con sus tiempos (3 s en SessionEnd)
 ├── skills/
-│   ├── kairos-memory/SKILL.md # buscar, pedir context, recordar y publicar: cuándo y con qué herramienta, project_id, privacidad
+│   ├── kairos-memory/SKILL.md # búsqueda en tres capas (search → timeline → details), context, remember, privacidad y <private>
 │   └── kairos-setup/SKILL.md  # login, setup y doctor guiados
 ├── bin/kairos-mem.mjs
 ├── lib/                       # cli, auth (oauth, device, tokens), capture, outbox, dispatcher, privacy, setup, doctor
@@ -295,6 +296,7 @@ Acordado con la sesión custom-agents el 2026-12-16:
 | Fase | Puerta para empezar | Entrega |
 |---|---|---|
 | **F0** Preparación | — | README y este plan. Esquemas, ejemplos y test de conformidad de la CLI de contrato en `contracts/cli/v1/`, para el doble de custom-agents (T-35) |
+| **F0.5** Esqueleto | Sin puerta: no depende de H1 | Hecho el 2026-12-17, sin código de `client/`: `package.json`, marketplace propio, manifiestos de Claude Code y Codex, hooks de los seis eventos (sin captura todavía; `SessionStart` escribe `install.json`), skills `kairos-memory` y `kairos-setup`, la CLI de contrato completa (`version`, `status [--online]`, `call`, `token`, todos los errores tipados) contra un Kairos simulado, `lib/discover.mjs`, `vendor/kairos/` provisional con `mcp-write-tools.json` y la CI básica (`test` en tres sistemas y dos Node, `release-check`). En F1, la historia importada se une con un merge sin perder este esqueleto |
 | **F1** Importación | Hito **H1** de `identity-oauth` cerrado; la sesión kairos confirma §2.2 | Historia importada (§3), `.gitattributes`, renombrado a `kairos-mem`, tests en verde con los contratos vendorizados y la CI básica (`test`, `vendor` y `release-check`). Tag `1.0.0-alpha.1`, sin npm |
 | **F2** Rediseño 1.0 | `design.md` de `identity-oauth` con los endpoints OAuth, el cliente propio y el contrato de CA-48 | Se retiran el puerto stdio y `--key-file` (§2.4). Entran `login`/`logout` contra el servidor simulado, el almacén de tokens, la CLI de contrato y sus esquemas, `setup` con el registro HTTP del MCP, los manifiestos, los hooks del plugin y las skills |
 | **F3** Integración | Hito **H3** (K4 y K5) en una imagen de GHCR con digest | Job `kairos-it`, eventos de referencia para Kairos, ensayo manual con los tres clientes (como CA-55) y prueba de aceptación de la distribución (§6.1): `kairos-mem` sola, y después con custom-agents |

@@ -2,7 +2,7 @@
 
 Plugin de memoria de [Kairos](https://github.com/daycry/kairos) para **Claude Code, Codex y OpenCode**, con o sin [custom-agents](https://github.com/daycry/custom-agents).
 
-> **Estado: en preparación.** Este repositorio aún no contiene código. El cliente actual se extraerá del monorepo de Kairos (`client/`, paquete `@daycry/kairos` 0.4.2) cuando termine el hito H1 de la iniciativa `identity-oauth`. Hasta entonces, el cliente vigente sigue en el monorepo.
+> **Estado: esqueleto 1.0 (`1.0.0-alpha.0`).** Ya funcionan los manifiestos del plugin, las skills y la CLI de contrato (`version`, `status`, `call` y `token`), probada contra un Kairos simulado. Todavía no hay `login` ni captura de sesiones: llegan cuando se extraiga el cliente del monorepo de Kairos (`client/`, paquete `@daycry/kairos` 0.4.2), al terminar el hito H1 de la iniciativa `identity-oauth`. Hasta entonces, el cliente vigente sigue en el monorepo.
 
 ## Contenido previsto (v1.0.0)
 
@@ -19,6 +19,10 @@ Se instala sola, desde su propio marketplace (`claude plugin marketplace add day
 
 - [Contrato de la CLI v1](contracts/cli/v1/README.md): `version`, `status`, `call` y `token`, con sus esquemas JSON, códigos de salida y ejemplos.
 - [Plan de extracción](docs/plan-extraccion.md): qué se trae del monorepo, cómo se conserva la historia, la estructura del plugin, la CLI de contrato, la CI y el impacto en custom-agents.
+
+## Desarrollo
+
+Node ≥ 20.12, sin dependencias npm. `npm test` ejecuta todas las pruebas: el contrato de la CLI contra un Kairos simulado, los manifiestos y los ficheros vendorizados.
 
 ## Licencia
 

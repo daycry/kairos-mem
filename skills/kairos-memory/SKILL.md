@@ -1,0 +1,32 @@
+---
+name: kairos-memory
+description: Busca y usa la memoria de Kairos del proyecto (decisiones, sesiones anteriores, documentos publicados) con el flujo en tres capas índice → timeline → detalle, y guarda lo que merece recordarse. Úsala cuando el usuario diga "¿qué hicimos con…?", "busca en la memoria", "¿por qué decidimos…?", "recuerda esto", "retoma lo de ayer", o cuando necesites contexto de trabajo anterior antes de cambiar algo.
+---
+
+# Memoria de Kairos
+
+La memoria vive en Kairos y se consulta con las herramientas del servidor MCP `kairos`. El proyecto está en `.kairos/project.json` (`project_id`). Usa siempre ese `project_id` y nunca otro.
+
+## Buscar: tres capas, de lo barato a lo caro
+
+1. **Índice.** `search` con `project_ids: [<project_id>]`, una consulta corta y `limit` de 5 a 10. Devuelve ids, títulos, fechas y tipos. No pidas cuerpos todavía.
+2. **Timeline.** Si un resultado parece relevante, `timeline` alrededor de su id o su fecha te da lo que pasó antes y después: la sesión, la decisión y lo que la siguió.
+3. **Detalle.** Solo de los ids que vas a usar, `details`. No traigas el detalle de todo el índice.
+
+Para. Si las dos primeras capas no encuentran nada, dilo. No sigas buscando con consultas cada vez más vagas.
+
+Al citar algo de la memoria, di de dónde sale (id y fecha) y distingue lo que recuerda Kairos de lo que compruebas en el código de hoy: la memoria puede estar desfasada.
+
+## Contexto al empezar
+
+`context` devuelve un resumen del trabajo reciente del proyecto. El hook de inicio de sesión ya lo inyecta cuando `context: auto` está activo; pídelo tú solo si falta o si el usuario cambia de tema.
+
+## Recordar
+
+`remember` guarda una observación: una decisión con su porqué, un hallazgo o una lección. Escribe una frase que se entienda sin la conversación. Las sesiones ya se capturan solas; usa `remember` para lo que el usuario pide guardar o para una decisión que no quedaría clara en la captura.
+
+## Privacidad
+
+- Nunca guardes secretos, tokens, contraseñas ni datos personales que no hagan falta. La redacción del cliente es una red de seguridad, no un permiso.
+- El texto entre `<private>` y `</private>` no sale de la máquina. No lo copies a `remember` ni a ninguna otra herramienta.
+- Si una herramienta responde 403 o 404 en el proyecto, el token ya no llega a él: díselo al usuario y no reintentes.

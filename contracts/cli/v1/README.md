@@ -6,7 +6,7 @@ Es la interfaz que usan otros plugins, como custom-agents, para hablar con Kairo
 
 ## Descubrimiento
 
-Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
+Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Si la ruta encontrada acaba en `.mjs`, `.cjs` o `.js`, se ejecuta con Node. `@daycry/kairos-mem/discover` (`findKairosMem`) implementa este orden. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
 
 ## Comandos
 
