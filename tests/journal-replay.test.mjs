@@ -156,7 +156,8 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
   for (const count of [0, 10, 100]) {
     test(`with ${count} envelopes queued replay ends within its budget plus one item, and loses none`, async () => {
       for (let index = 0; index < count; index++) enqueue(`b${index}`);
-      const budgetMs = 500;
+      // A discard takes a few ms on a fast Linux disk: 50 ms cannot drain 100 envelopes anywhere.
+      const budgetMs = count === 100 ? 50 : 500;
       const started = Date.now();
       const result = await run({ budgetMs });
       const elapsed = Date.now() - started;
