@@ -1,0 +1,56 @@
+# Release of kairos-mem (plan-extraccion.md §6.1, T-79). Manual, and gated by the `release`
+# environment, whose approval is the user's. It checks that every manifest carries the version,
+# runs the tests, publishes @daycry/kairos-mem to npm with provenance and creates the tag
+# kairos-mem--v<version> (the format `claude plugin tag` uses) on the same commit.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (the one in package.json and the plugin manifests)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: write     # the tag
+      id-token: write     # npm provenance
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Check the version everywhere
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node -e '
+            const v = process.env.VERSION, read = f => JSON.parse(require("fs").readFileSync(f, "utf8"));
+            const found = { package: read("package.json").version, claude: read(".claude-plugin/plugin.json").version,
+              codex: read(".codex-plugin/plugin.json").version, marketplace: read(".claude-plugin/marketplace.json").plugins[0].version,
+              codexMarketplace: read(".agents/plugins/marketplace.json").plugins[0].version };
+            const wrong = Object.entries(found).filter(([, value]) => value !== v);
+            if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) || wrong.length) { console.error("version mismatch", v, found); process.exit(1); }'
+          if git rev-parse -q --verify "refs/tags/kairos-mem--v${VERSION}" >/dev/null; then echo "tag already exists"; exit 1; fi
+      - run: npm test
+      - name: Publish to npm with provenance (prereleases are never published)
+        if: ${{ !contains(inputs.version, '-') }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+      - name: Tag the release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git tag "kairos-mem--v${VERSION}"
+          git push origin "refs/tags/kairos-mem--v${VERSION}"

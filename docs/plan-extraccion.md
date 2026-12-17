@@ -437,6 +437,12 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - **`logout`:** revoca con RFC 7009 y borra el token local.
 - **Pruebas:** usan un servidor de autorización simulado que aplica las reglas del contrato. Ningún mensaje contiene el token.
 
+**F3: T-78 y T-79** (2026-12-17):
+- **Eventos de referencia:** `scripts/golden-events.mjs` genera los eventos que Kairos vendoriza en `contracts/events/v1/` (sesión, cambio, hito y olvido), y `npm test` comprueba que están al día.
+- **Job `kairos-it`:** queda definido en la CI y se salta, avisándolo, hasta que se vendoricen `kairos-it.py` (Kairos T-24) y los digests de las imágenes, y se escriba `scripts/kairos-it-stack.mjs` contra su interfaz real.
+- **Release:** `.github/workflows/release.yml` es manual, con aprobación del entorno `release`. Comprueba la versión en los cinco manifiestos, pasa las pruebas, publica en npm con provenance (nunca una prerelease) y crea el tag `kairos-mem--v<versión>`.
+- **Documentos:** guía de actualización en [`upgrade-from-0.4.md`](upgrade-from-0.4.md) y prueba de aceptación (T-80, manual y con el OK del usuario) en [`acceptance.md`](acceptance.md).
+
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
 ## 10. Preguntas
