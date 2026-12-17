@@ -373,7 +373,7 @@ test('Windows doctor reads the owner from the SDDL of Get-Acl and only when the 
   windowsDoctor(t, f.keyFile);
   const tool = aclTool(t, f.keyFile, 'D:AI(A;ID;0x1301bf;;;S-1-5-21-1-2-3-1001)(A;ID;FA;;;SY)(A;ID;FA;;;BA)', 'WD');
   assert.deepEqual((await doctor(f.root)).warnings, ['key_file_acl_open'], 'a broad owner that icacls never reports');
-  const calls = tool.mock.calls.map(call => path.basename(call.arguments[0]).toLowerCase());
+  const calls = tool.mock.calls.map(call => path.win32.basename(call.arguments[0]).toLowerCase());
   assert.deepEqual(calls, ['icacls.exe', 'powershell.exe']);
   const query = tool.mock.calls[1].arguments;
   assert.equal(query[2].encoding, 'utf8');
@@ -382,7 +382,7 @@ test('Windows doctor reads the owner from the SDDL of Get-Acl and only when the 
   tool.mock.restore();
   const open = aclTool(t, f.keyFile, 'D:PAI(A;;FR;;;WD)(A;;FA;;;SY)', 'BA');
   assert.deepEqual((await doctor(f.root)).warnings, ['key_file_acl_open']);
-  assert.deepEqual(open.mock.calls.map(call => path.basename(call.arguments[0]).toLowerCase()), ['icacls.exe'], 'no PowerShell for an open DACL');
+  assert.deepEqual(open.mock.calls.map(call => path.win32.basename(call.arguments[0]).toLowerCase()), ['icacls.exe'], 'no PowerShell for an open DACL');
 });
 
 test('Windows doctor warns that the ACL is unknown when it cannot read the owner', async t => {
