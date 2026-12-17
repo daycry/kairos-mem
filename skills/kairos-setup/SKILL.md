@@ -20,4 +20,6 @@ Errores habituales de `kairos-mem` (exit code):
 | 6 | El token es de solo lectura | `kairos-mem login --scope write` |
 | 7 | El servidor rechaza la operación; con 403 o 404, el token ya no llega al proyecto | El usuario tiene que volver a compartir el proyecto en el consentimiento |
 
-> En esta versión preliminar, `login`, `setup` y `doctor` todavía no están disponibles; llegan con la importación del cliente.
+Sin navegador en esta máquina (SSH, contenedor), `kairos-mem login --device` muestra un código para aprobarlo desde otro dispositivo. `kairos-mem logout` revoca el token en Kairos y lo borra del equipo.
+
+Sin el plugin instalado, `kairos-mem setup --client claude|codex|opencode|all --yes` registra el MCP de Kairos y los hooks en cada cliente; en Claude Code indica el comando `claude mcp add` que el usuario debe ejecutar.

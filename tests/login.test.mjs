@@ -1,0 +1,130 @@
+// F3: kairos-mem login (loopback with PKCE, device flow) and logout, against the simulated
+// authorization server of the Kairos OAuth clients contract.
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startFakeKairos } from './helpers/fake-kairos.mjs';
+import { login, logout } from '../lib/auth/login.mjs';
+import { readStored, tokenFile } from '../lib/tokens.mjs';
+import { ContractError } from '../lib/errors.mjs';
+
+const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
+const saved = { ...process.env };
+let kairos, home, env, repo, said, seenAuthorize;
+
+// A browser that follows the authorization redirect back to the loopback callback.
+const browser = async url => {
+  seenAuthorize = new URL(url);
+  const answer = await fetch(url, { redirect: 'manual' });
+  const location = answer.headers.get('location');
+  if (location) await fetch(location);
+};
+
+before(async () => { kairos = await startFakeKairos(); });
+after(async () => { await kairos.close(); Object.assign(process.env, { HOME: saved.HOME, USERPROFILE: saved.USERPROFILE }); });
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-login-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  repo = join(home, 'repo');
+  mkdirSync(repo);
+  said = [];
+  kairos.reset();
+  kairos.state.consent = () => ({ approve: true, scope: null });
+  kairos.state.devicePolls = 1;
+});
+
+test('loopback with PKCE: exact /callback, S256, the resource, iss checked; the token goes to the store, never to the messages', async () => {
+  const result = await login({ url: kairos.url + '/', projectId: 'my-project', env, browser, say: text => said.push(text) });
+  assert.deepEqual([result.status, result.resource, result.scope], ['logged_in', kairos.url, 'read write']);
+  assert.match(result.expires_at, /Z$/);
+  const q = seenAuthorize.searchParams;
+  assert.deepEqual([q.get('client_id'), q.get('code_challenge_method'), q.get('resource'), q.get('scope'), q.get('response_type')],
+    ['kairos-mem', 'S256', kairos.url, 'read write', 'code']);
+  assert.match(q.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
+  const stored = readStored(kairos.url);
+  assert.deepEqual([stored.scopes, stored.token.startsWith('mpo_FAKE_')], [['read', 'write'], true]);
+  assert.equal(said.join('\n').includes(stored.token), false);
+  assert.ok(said.some(text => text.includes('marca el proyecto «my-project»')));
+  assert.deepEqual(result.project.permissions, ['read', 'write', 'publish', 'validate']);
+});
+
+test('a reduced consent is what is stored: the answer decides, not the request', async () => {
+  kairos.state.consent = () => ({ approve: true, scope: 'read' });
+  const result = await login({ url: kairos.url, env, browser });
+  assert.equal(result.scope, 'read');
+  assert.deepEqual(readStored(kairos.url).scopes, ['read']);
+});
+
+test('a declined consent is a refusal and stores nothing', async () => {
+  kairos.state.consent = () => ({ approve: false });
+  await assert.rejects(login({ url: kairos.url, env, browser }), error => error instanceof ContractError && error.code === 'rejected' && error.serverCode === 'access_denied');
+  assert.equal(readStored(kairos.url), null);
+});
+
+test('a callback with a foreign state is discarded; the login waits for its own', async () => {
+  const forged = async url => {
+    const answer = await fetch(url, { redirect: 'manual' });
+    const location = new URL(answer.headers.get('location'));
+    const bad = new URL(location); bad.searchParams.set('state', 'forged');
+    assert.equal((await fetch(bad)).status, 400);
+    const otherIss = new URL(location); otherIss.searchParams.set('iss', 'https://evil.example.com');
+    assert.equal((await fetch(otherIss)).status, 400);
+    await fetch(location);
+  };
+  assert.equal((await login({ url: kairos.url, env, browser: forged })).status, 'logged_in');
+});
+
+test('device flow: shows the code, polls past authorization_pending, and stores the token', async () => {
+  kairos.state.devicePolls = 2;
+  const sleeps = [];
+  const result = await login({ url: kairos.url, env, useDevice: true, say: text => said.push(text), sleep: async ms => { sleeps.push(ms); } });
+  assert.equal(result.status, 'logged_in');
+  assert.equal(sleeps.length, 3);
+  assert.ok(said.some(text => text.includes('BCDF-GHJK') && text.includes('/app/device')));
+  assert.ok(readStored(kairos.url));
+});
+
+test('device flow: a declined code stops with access_denied', async () => {
+  kairos.state.consent = () => ({ approve: false });
+  await assert.rejects(login({ url: kairos.url, env, useDevice: true, sleep: async () => {} }), error => error.serverCode === 'access_denied');
+});
+
+test('logout revokes at the server (RFC 7009) and removes the local token', async () => {
+  await login({ url: kairos.url, env, browser });
+  const token = readStored(kairos.url).token;
+  const result = await logout({ url: kairos.url });
+  assert.deepEqual([result.revoked, result.had_session], [true, true]);
+  assert.deepEqual(kairos.oauth.revoked, [token]);
+  assert.equal(existsSync(tokenFile(kairos.url)), false);
+  assert.equal((await logout({ url: kairos.url })).had_session, false);
+});
+
+test('as commands: login --device from the project binding, then status, then logout; the token never reaches stdout', async () => {
+  spawnSync('git', ['-C', repo, 'init', '-q']);
+  mkdirSync(join(repo, '.kairos'));
+  writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id: 'my-project' }));
+  const cli = async (...args) => {
+    const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });
+    let out = '', err = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stderr.on('data', chunk => { err += chunk; });
+    const [code] = await once(child, 'close');
+    return { code, json: out ? JSON.parse(out) : undefined, out, err };
+  };
+  const logged = await cli('login', '--device', '--json');
+  assert.equal(logged.code, 0, logged.err);
+  assert.equal(logged.json.status, 'logged_in');
+  assert.match(logged.err, /BCDF-GHJK/);
+  const token = kairos.oauth.tokens.at(-1);
+  assert.equal(logged.out.includes(token) || logged.err.includes(token), false);
+  assert.equal((await cli('status', '--json')).json.logged_in, true);
+  assert.equal((await cli('logout', '--json')).json.revoked, true);
+  assert.equal((await cli('status', '--json')).json.logged_in, false);
+  assert.equal((await cli('login', '--scope', 'admin')).code, 64);
+});

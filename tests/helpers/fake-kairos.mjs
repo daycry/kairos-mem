@@ -2,6 +2,7 @@
 // notifications/initialized, tools/call). Each test sets how it answers; every request is recorded.
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const SESSION_ID = 'session-test-1';
 
@@ -22,7 +23,12 @@ export async function startFakeKairos() {
     // (name, args) → {result} | {status, headers, body} | {rpcError} | 'hang' | 'destroy' | {sse: result}
     tool: () => ({ result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } }),
     initialize: () => null,
+    // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
+    consent: () => ({ approve: true, scope: null }),
+    devicePolls: 1,  // pending answers before the device code is approved
+    expiresIn: 7776000,
   };
+  const oauth = { codes: new Map(), devices: new Map(), revoked: [], tokens: [] };
   const sockets = new Set();
   const server = createServer(async (request, response) => {
     const chunks = [];
@@ -36,6 +42,54 @@ export async function startFakeKairos() {
       response.writeHead(status, { 'Content-Type': 'application/json', ...headers });
       response.end(payload === undefined ? '' : JSON.stringify(payload));
     };
+    const url = new URL(request.url, 'http://localhost');
+    const form = typeof body === 'string' ? Object.fromEntries(new URLSearchParams(raw)) : {};
+    const issue = scope => { const token = 'mpo_FAKE_' + randomBytes(12).toString('hex'); oauth.tokens.push(token);
+      return send(200, { access_token: token, token_type: 'Bearer', expires_in: state.expiresIn, scope }); };
+    if (request.method === 'GET' && url.pathname === '/oauth/authorize') {
+      const q = url.searchParams, redirect = q.get('redirect_uri') ?? '';
+      const target = (() => { try { return new URL(redirect); } catch { return null; } })();
+      const own = `http://127.0.0.1:${server.address().port}`;
+      if (q.get('client_id') !== 'kairos-mem' || !target || target.protocol !== 'http:' || !['127.0.0.1', '[::1]'].includes(target.hostname) || target.pathname !== '/callback') {
+        return send(400, { error: { code: 'invalid_request' } });
+      }
+      if (q.get('code_challenge_method') !== 'S256' || !q.get('code_challenge') || q.get('resource') !== own) {
+        response.writeHead(302, { Location: `${redirect}?error=invalid_request&state=${q.get('state')}&iss=${own}` }); return response.end();
+      }
+      const decision = state.consent(q);
+      if (!decision.approve) { response.writeHead(302, { Location: `${redirect}?error=access_denied&state=${q.get('state')}&iss=${own}` }); return response.end(); }
+      const code = randomBytes(8).toString('hex');
+      oauth.codes.set(code, { challenge: q.get('code_challenge'), redirect, resource: q.get('resource'), scope: decision.scope ?? q.get('scope') });
+      response.writeHead(302, { Location: `${redirect}?code=${code}&state=${encodeURIComponent(q.get('state'))}&iss=${own}` });
+      return response.end();
+    }
+    if (request.method === 'POST' && url.pathname === '/oauth/token') {
+      if (form.client_id !== 'kairos-mem') return send(401, { error: 'invalid_client' });
+      if (form.grant_type === 'authorization_code') {
+        const grant = oauth.codes.get(form.code);
+        oauth.codes.delete(form.code);
+        const challenge = createHash('sha256').update(form.code_verifier ?? '').digest('base64url');
+        if (!grant || grant.challenge !== challenge || grant.redirect !== form.redirect_uri || grant.resource !== form.resource) return send(400, { error: 'invalid_grant' });
+        return issue(grant.scope);
+      }
+      if (form.grant_type === 'urn:ietf:params:oauth:grant-type:device_code') {
+        const device = oauth.devices.get(form.device_code);
+        if (!device) return send(400, { error: 'invalid_grant' });
+        if (device.denied) return send(400, { error: 'access_denied' });
+        if (device.polls++ < state.devicePolls) return send(400, { error: 'authorization_pending' });
+        oauth.devices.delete(form.device_code);
+        return issue(device.scope);
+      }
+      return send(400, { error: 'unsupported_grant_type' });
+    }
+    if (request.method === 'POST' && url.pathname === '/oauth/device_authorization') {
+      if (form.client_id !== 'kairos-mem') return send(401, { error: 'invalid_client' });
+      const deviceCode = randomBytes(8).toString('hex');
+      oauth.devices.set(deviceCode, { polls: 0, scope: form.scope, denied: !state.consent(new URLSearchParams(form)).approve });
+      return send(200, { device_code: deviceCode, user_code: 'BCDF-GHJK', verification_uri: `http://127.0.0.1:${server.address().port}/app/device`,
+        verification_uri_complete: `http://127.0.0.1:${server.address().port}/app/device?user_code=BCDF-GHJK`, expires_in: 600, interval: 1 });
+    }
+    if (request.method === 'POST' && url.pathname === '/oauth/revoke') { oauth.revoked.push(form.token); return send(200, {}); }
     if (request.method === 'GET' && request.url === '/v1/auth/me') {
       const answer = state.authMe(record);
       return send(answer.status, answer.body, answer.headers);
@@ -67,7 +121,7 @@ export async function startFakeKairos() {
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
-    url, requests, state,
+    url, requests, state, oauth,
     toolCalls: () => requests.filter(item => item.body?.method === 'tools/call'),
     reset() { requests.length = 0; },
     async close() { for (const socket of sockets) socket.destroy(); server.close(); await once(server, 'close').catch(() => {}); },
