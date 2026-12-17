@@ -178,7 +178,7 @@ Las versiones de `kairos-mem` y del servidor son independientes. La compatibilid
 | `kairos-mem setup [--client claude\|codex\|opencode\|all] [--project ID] [--capture off\|summary\|full] [--context off\|auto] [--dry-run\|--yes]` | Escribe `.kairos/project.json` y, **sin plugin**, registra el MCP HTTP y los hooks en cada cliente con la fusión segura que ya existe. Con plugin solo escribe el enlace del proyecto. Por defecto muestra una vista previa |
 | `kairos-mem doctor [--online] [--json]` | Instalación, plugin o global, enlace, token (avisa 14 días antes de que caduque y, con un 401, dice «token caducado: ejecuta `kairos-mem login`», CA-47), cola y, con `--online`, `/v1/auth/me` y `tools/list` |
 | `kairos-mem status`, `sync`, `queue retry\|retire --event-id` | Lo de hoy, agrupado bajo `queue` |
-| `kairos-mem memory search\|show\|latest\|depurar\|import-journal\|forget\|validate\|promote` | La memoria local (§5.4) para personas: buscar, ver, depurar con vista previa, importar una vez el journal de custom-agents y curar. Las operaciones del contrato de memoria (§5.5) son los mismos subcomandos con `--json` |
+| `kairos-mem memory journal status\|replay\|recover\|latest\|select\|import\|depurar\|purge` (hecho en L2 y L4) y `kairos-mem memory search\|show\|forget\|validate\|promote` (L6 y L7) | La memoria local (§5.4) para personas: buscar, ver, depurar con vista previa, importar una vez el journal de custom-agents y curar. Las operaciones del contrato de memoria (§5.5) son los mismos subcomandos con `--json` |
 | `kairos-mem hook --runtime R --event E` | Punto de entrada de los hooks; no es para personas. **Privacidad:** antes de la redacción y de la cola, quita todo lo que haya entre `<private>` y `</private>` en cualquier campo de texto del evento (prompt, entrada y salida de herramientas, resumen). Una etiqueta sin cerrar descarta el texto hasta el final. Lo privado nunca llega a disco |
 
 ### 5.2 CLI de contrato v1 (para custom-agents y otros plugins)
@@ -384,6 +384,11 @@ Acordado con la sesión custom-agents el 2026-12-16:
 - el resumen determinista, que cuenta y nunca cita.
 
 Las «peticiones internas de la app» no tienen marca documentada en ningún runtime, así que caen por el filtro de un turno (decisión del usuario en custom-agents T-08). L3 añade la única petición interna con marca propia: la sesión que `kairos-mem` arranca para su resumen IA, que los hooks no capturan.
+
+**L4** hecho el 2026-12-17:
+- `memory journal import` importa una vez `docs/knowledge/journal/`. No repite lo ya importado y no pisa lo capturado por `kairos-mem`; conserva «conservada: …», redacta, no pone la marca del filtro e ignora enlaces y ficheros ilegibles. Lo comprueban las cinco entradas reales del monorepo.
+- `memory journal depurar` usa la lista blanca con la marca `ca79-v1`.
+- `depurar --legacy` lista la basura importada y solo la borra con el código de confirmación de ese mismo listado.
 
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
