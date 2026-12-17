@@ -1,0 +1,89 @@
+// T-32: kairos-mem doctor, read-only, with a remedy for every warning and never the token.
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { AUTH_ME, startFakeKairos } from './helpers/fake-kairos.mjs';
+
+const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
+const TOKEN = 'mpo_TEST_' + randomBytes(12).toString('hex');
+let kairos, home, env, repo;
+
+const bind = (project_id = 'my-project') => { mkdirSync(join(repo, '.kairos'), { recursive: true });
+  writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id })); };
+async function login(expiresAt) {
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  try { writeToken({ resource: kairos.url, token: TOKEN, expires_at: expiresAt, scope: 'read write' }); }
+  finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
+}
+const doctor = async (...args) => {
+  const child = spawn(process.execPath, [BIN, 'doctor', ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home, PATH: '' } });
+  let out = '', err = '';
+  child.stdout.on('data', chunk => { out += chunk; });
+  child.stderr.on('data', chunk => { err += chunk; });
+  const [code] = await once(child, 'close');
+  assert.equal(out.includes(TOKEN) || err.includes(TOKEN), false, 'doctor printed the token');
+  return { code, out };
+};
+const iso = days => new Date(Date.now() + days * 86400000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+before(async () => { kairos = await startFakeKairos(); });
+after(async () => { await kairos.close(); });
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-doctor-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  repo = join(home, 'repo');
+  mkdirSync(repo);
+  spawnSync('git', ['-C', repo, 'init', '-q']);
+  kairos.reset();
+  kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
+});
+
+test('a local-only project is healthy apart from discovery, and says so in text and JSON', async () => {
+  const text = await doctor();
+  assert.equal(text.code, 0);
+  assert.match(text.out, /solo local/);
+  const { json } = { json: JSON.parse((await doctor('--json')).out) };
+  assert.equal(json.project.capture, 'summary');
+  assert.ok(json.warnings.some(item => item.includes('no se encuentra para otros plugins')));
+});
+
+test('a bound project without a session works locally and says how to sync', async () => {
+  bind();
+  const json = JSON.parse((await doctor('--json')).out);
+  assert.equal(json.session.logged_in, false);
+  assert.ok(json.warnings.some(item => item.startsWith(`sin sesión con ${kairos.url}`)));
+});
+
+test('it warns 14 days before the token expires, and says «token caducado» after', async () => {
+  bind();
+  await login(iso(5));
+  assert.ok(JSON.parse((await doctor('--json')).out).warnings.some(item => item.startsWith('el token caduca el')));
+  await login(iso(-1));
+  assert.ok(JSON.parse((await doctor('--json')).out).warnings.includes('token caducado: ejecuta `kairos-mem login`'));
+  await login(iso(90));
+  assert.equal(JSON.parse((await doctor('--json')).out).warnings.some(item => item.includes('caduca')), false);
+});
+
+test('--online checks /v1/auth/me and the MCP, and tells when the token no longer reaches the project', async () => {
+  bind('other-project');
+  await login(iso(90));
+  const json = JSON.parse((await doctor('--online', '--json')).out);
+  assert.deepEqual([json.online.auth_me.kind, json.online.mcp], ['oauth', 'ok']);
+  assert.ok(json.warnings.some(item => item.startsWith('el token no llega al proyecto other-project')));
+});
+
+test('--online with a refused token says to log in again', async () => {
+  bind();
+  await login(iso(90));
+  kairos.state.authMe = () => ({ status: 401, body: { error: { code: 'unauthorized' } }, headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } });
+  const json = JSON.parse((await doctor('--online', '--json')).out);
+  assert.ok(json.warnings.includes('Kairos rechaza el token (caducado o revocado): ejecuta `kairos-mem login`'));
+});
