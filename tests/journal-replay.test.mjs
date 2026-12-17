@@ -170,7 +170,10 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
   // Section 6.2 step 4 (the clock starts before the lock; no row of its own)
   test('the budget is measured from before the lock: waiting for it leaves less time to drain', async () => {
     for (let index = 0; index < 40; index++) enqueue(`w${index}`);
-    const HOLD = 1500, BUDGET = 1800;
+    // The budget ends 100 ms after the lock is released: counted from before the lock there is
+    // time for one or two items; counted from the lock there would be 1600 ms. Decided by the
+    // number of items, not by a tight wall clock, so a parallel test run does not flake.
+    const HOLD = 1500, BUDGET = 1600;
     // Another live process of this host holds the replay lock, then lets it go.
     const holder = child(['--input-type=module', '-e', `import { writeFileSync, unlinkSync } from 'node:fs'; import { hostname } from 'node:os';
       const [path, hold] = process.argv.slice(1);
@@ -184,9 +187,8 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
     await holder.done;
     assert.equal(result.bloqueado, false);
     assert.ok(elapsed >= HOLD - 100, `took ${elapsed} ms`);
-    // From the start: about BUDGET plus one item. From the lock it would be HOLD + BUDGET.
-    assert.ok(elapsed < HOLD + BUDGET - 300, `took ${elapsed} ms`);
-    assert.ok(result.restantes > 0);
+    assert.ok(result.materializados <= 2, `materialized ${result.materializados}`);
+    assert.ok(result.restantes >= 38);
   });
 
   // test_replay_siembra_gitignore_de_la_cola_aunque_no_haya_capturado_antes (adapted: no .gitignore, the queue is private)
