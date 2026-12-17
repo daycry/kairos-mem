@@ -376,7 +376,7 @@ Acordado con la sesión custom-agents el 2026-12-16:
 - `lib/redact.mjs` es provisional hasta que F1 traiga `privacy.mjs`.
 - `status.capture` refleja ya esa regla.
 
-**L2b a L2e** hechos el 2026-12-17: cierre de sesión y cola, materialización (`replay`, `recover`, enriquecedores), reinyección en `SessionStart` (pasa la aceptación local de CA-78), resumen IA opcional y `memory journal`. Una revisión de paridad independiente encontró 13 fallos, ya corregidos. **L2f** queda pendiente: completar las pruebas de las filas implementadas sin prueba ([`port-journal-design.md`](port-journal-design.md) §9).
+**L2b a L2e** hechos el 2026-12-17: cierre de sesión y cola, materialización (`replay`, `recover`, enriquecedores), reinyección en `SessionStart` (pasa la aceptación local de CA-78), resumen IA opcional y `memory journal`. Una revisión de paridad independiente encontró 13 fallos, ya corregidos. **L2f** hecho el mismo día: las 116 filas implementadas sin prueba la tienen ya, en 135 pruebas nuevas ([`port-journal-parity.md`](port-journal-parity.md) §0), con tres fallos más corregidos. **L2 queda cerrado**: 357 pruebas, 353 en verde y 4 omitidas por plataforma.
 
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 

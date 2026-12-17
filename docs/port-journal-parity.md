@@ -11,6 +11,30 @@ Cómo se ha clasificado cada fila:
 - Para cada fila `port`/`adapt` sin prueba se ha leído el código para saber si el comportamiento ya está implementado (§3).
 - Los bugs del §4 se han verificado leyendo el código. Donde se indica, además se han reproducido con un script sobre un proyecto temporal, sin tocar `lib/` ni `tests/`.
 
+## 0. Estado tras L2f (2026-12-17)
+
+Las 116 filas que estaban «implementado, sin prueba» (§3.1) ya tienen prueba. Las escribieron tres revisores independientes, cada uno con la fila original citada encima de cada prueba:
+
+| Fichero | Pruebas | Alcance |
+|---|---:|---|
+| `tests/journal-recover.test.mjs` | 44 | §7 `recover`, incluida la mitad «una materializada nunca» que M15 no comprobaba |
+| `tests/journal-replay.test.mjs` | 42 | §5 cola y §6 `replay`, incluido el presupuesto que M9 no comprobaba |
+| `tests/journal-parity-misc.test.mjs` | 49 | §3, §4, §8, §10, §11, §13 y §14 |
+
+Encontraron tres fallos más, ya corregidos:
+- `adoptPending` seguía una carpeta `pending/` que fuera un enlace o una junction.
+- La purga de logs seguía una carpeta `prompts/` que fuera un enlace o una junction. Ahora todas las carpetas del journal tienen que ser directorios reales (`isRealDir`).
+- `recover` abortaba toda la pasada si fallaba la lectura de la entrada previa de una sesión.
+
+Además, `atomicWrite` del almacén ya no deja el temporal cuando falla la escritura.
+
+No se pueden comprobar aquí, y quedan omitidas con su motivo:
+- el log en `0600` (solo POSIX);
+- el pendiente como enlace simbólico (en esta máquina no hay privilegio para crearlos; la variante con enlace duro sí se prueba);
+- el `fsync` fallido dentro de la cola (no hay punto de inyección).
+
+Las 81 filas de §3.2 siguen como decidió [`port-journal-design.md`](port-journal-design.md) §9. La tabla de §5 conserva la clasificación original: las filas que cubre L2f aparecen como `—` en «Cubierta por».
+
 ## 1. Resumen
 
 | Clase | Filas | Cubiertas | Sin cubrir |
