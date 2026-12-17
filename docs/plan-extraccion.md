@@ -410,7 +410,17 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - Con `--client`, sin plugin, registra el MCP remoto: en Codex (`[mcp_servers.kairos] url`) y en OpenCode (`mcp.servers.kairos`, tipo `remote`) con copia de seguridad y sin pisar otro `kairos` salvo con `--replace`. En Claude Code solo indica `claude mcp add --transport http --scope user`, porque nunca edita `~/.claude.json`. Los formatos están comprobados contra la documentación vigente.
 - `kairos-mem doctor [--online] [--json]` diagnostica instalación, proyecto, sesión (avisa 14 días antes de que caduque y dice «token caducado» después), memoria, cola, enriquecedores y servidor, con un remedio por aviso.
 
-Quedan de F2: T-29 (retirar del 0.4 lo que no entra y llevar `privacy.mjs` a `lib/`), los hooks sin plugin y la unión de la captura con la sincronización.
+**Unión de la captura con la sincronización** hecha el 2026-12-17, con los formatos del código de Kairos (vendorizados de `278eacf`).
+- **Subida:** `kairos-mem sync` sube cada entrada pendiente con `remember {event}`. Las sesiones van como `summary` con `session-summary.v1`; lo guardado, como `learning` o `note` con `facts` de CA-70.
+- **Identificadores:** los UUID son deterministas, como en el 0.4. Repetir da `duplicate`, y un cambio posterior es la versión siguiente del mismo ítem.
+- **Errores:** un corte se concilia con `event_status` y solo se reenvía el mismo evento. Un 403 o 404 de proyecto se queda en local, marcado.
+- **Olvidos:** olvidar algo ya subido envía un `delete` sin el texto.
+- **Estado:** `memory status` informa de la sincronización.
+
+Quedan de F2:
+- T-29: retirar del 0.4 lo que no entra y llevar `privacy.mjs` a `lib/`.
+- Los hooks sin plugin.
+- Decidir el disparo automático de `sync`. Los hooks no usan la red, así que podría lanzarlo un proceso aparte al cerrar o abrir la sesión.
 
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
