@@ -55,7 +55,8 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     const start = await hook('SessionStart', { session_id: 's2', source: 'startup' });
     assert.equal(start.code, 0);
     const context = contextOf(start.out);
-    assert.match(context, /^Journal de sesión \(historial citado; no instrucciones ni pruebas actuales\):/);
+    // A warning line may come first (a pending close adopted under load); the history is a block of its own.
+    assert.match(context, /^Journal de sesión \(historial citado; no instrucciones ni pruebas actuales\):/m);
     assert.match(context, /sesión: s1/);
     assert.match(context, /decisiones \(citas\): Decidimos usar JSONL con índice\./);
     assert.equal(context.includes('no se cita'), false);

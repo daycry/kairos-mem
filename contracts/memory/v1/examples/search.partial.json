@@ -1,0 +1,18 @@
+{
+  "command": [
+    "memory",
+    "search",
+    "--json"
+  ],
+  "stdin": {
+    "query": "tokens",
+    "scope": "all"
+  },
+  "schema": "search",
+  "exit": 0,
+  "stdout": {
+    "items": [],
+    "partial": true,
+    "server": "not_logged_in"
+  }
+}

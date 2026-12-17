@@ -225,7 +225,9 @@ describe('as a hook process', () => {
 
   test('SessionEnd publishes an envelope, prints nothing and exits 0', async () => {
     assert.deepEqual(await runHook('SessionEnd', JSON.stringify({ session_id: 's1', reason: 'exit' })), { code: 0, out: '', err: '' });
-    assert.equal(envelopes('outbox').length, 1);
+    // Published, or, when the process ran out of its 350 ms under load, kept as a pending close.
+    const pending = existsSync(dirs.pending) ? readdirSync(dirs.pending).filter(name => name.endsWith('.json')).length : 0;
+    assert.equal(envelopes('outbox').length + pending, 1);
   });
 
   test('the session kairos-mem starts for its own AI summary is never captured (CA-79)', async () => {

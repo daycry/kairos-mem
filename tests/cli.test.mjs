@@ -86,7 +86,7 @@ beforeEach(() => {
 describe('version', () => {
   test('prints the package version and contract 1', async () => {
     const json = expectOK(await cli(['version', '--json']), 'version');
-    assert.deepEqual(json, { version: PACKAGE.version, contract: '1' });
+    assert.deepEqual(json, { version: PACKAGE.version, contract: '1', contracts: { cli: '1', memory: '1', enricher: '1' } });
   });
   test('without --json is a usage error', async () => { expectError(await cli(['version']), 'usage'); });
 });

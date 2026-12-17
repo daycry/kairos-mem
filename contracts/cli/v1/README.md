@@ -12,7 +12,7 @@ Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH`
 
 | Comando | stdin | stdout con exit 0 | Esquema |
 |---|---|---|---|
-| `kairos-mem version --json` | — | `{version, contract}` | [version.schema.json](version.schema.json) |
+| `kairos-mem version --json` | — | `{version, contract}` y, de forma aditiva, `contracts: {cli, memory, enricher}` | [version.schema.json](version.schema.json) |
 | `kairos-mem status --json [--root DIR] [--online]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture, kind, permissions, features, checked_at}` | [status.schema.json](status.schema.json) |
 | `kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]` | Un objeto JSON con los argumentos de la herramienta | El resultado de `tools/call`, sin cambios | [call-result.schema.json](call-result.schema.json) |
 | `kairos-mem token --resource <url>` | — | `{token, expires_at}` | [token.schema.json](token.schema.json) |

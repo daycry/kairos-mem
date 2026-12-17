@@ -1,0 +1,19 @@
+{
+  "command": [
+    "memory",
+    "save",
+    "--json"
+  ],
+  "stdin": {
+    "kind": "note",
+    "title": "sin origen"
+  },
+  "schema": "error",
+  "exit": 64,
+  "stdout": {
+    "error": {
+      "code": "usage",
+      "message": "source {plugin, id} is required"
+    }
+  }
+}

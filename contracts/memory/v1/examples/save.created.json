@@ -1,0 +1,39 @@
+{
+  "command": [
+    "memory",
+    "save",
+    "--json"
+  ],
+  "stdin": {
+    "kind": "milestone",
+    "title": "Cierre de la fase 9",
+    "body": "T-30 toca lib/cli.mjs",
+    "category": "hito",
+    "relations": [
+      {
+        "predicate": "toca",
+        "subject": "T-30",
+        "object": "lib/cli.mjs",
+        "evidence_quote": "T-30 toca lib/cli.mjs"
+      }
+    ],
+    "refs": [
+      {
+        "type": "initiative",
+        "id": "2026-12-16-identity-oauth"
+      }
+    ],
+    "source": {
+      "plugin": "custom-agents",
+      "id": "ledger/identity-oauth/T-30"
+    }
+  },
+  "schema": "save",
+  "exit": 0,
+  "stdout": {
+    "id": "km_01KP0000000000000000000000",
+    "created": true,
+    "replaced": false,
+    "synced": false
+  }
+}

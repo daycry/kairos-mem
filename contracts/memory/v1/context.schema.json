@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/context.schema.json",
+  "title": "kairos-mem memory context --json",
+  "description": "Successful stdout (exit 0): Markdown ready to inject, quoted history and curated memory, never instructions.",
+  "type": "object",
+  "required": [
+    "text",
+    "items",
+    "truncated"
+  ],
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true
+}

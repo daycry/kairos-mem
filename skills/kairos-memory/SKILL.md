@@ -17,6 +17,16 @@ Para. Si las dos primeras capas no encuentran nada, dilo. No sigas buscando con 
 
 Al citar algo de la memoria, di de dónde sale (id y fecha) y distingue lo que recuerda Kairos de lo que compruebas en el código de hoy: la memoria puede estar desfasada.
 
+## Sin servidor: la memoria local
+
+Sin sesión con Kairos, o para lo que solo está en este equipo, las mismas tres capas están en la CLI:
+
+- `kairos-mem memory search "<consulta>" [--area A] [--file F] [--kind decision,lesson]`: el índice;
+- `kairos-mem memory timeline <id>`: las entradas vecinas;
+- `kairos-mem memory show <id>`: el detalle.
+
+Con `--scope all`, la búsqueda añade los resultados de Kairos si hay sesión.
+
 ## Contexto al empezar
 
 `context` devuelve un resumen del trabajo reciente del proyecto. El hook de inicio de sesión ya lo inyecta cuando `context: auto` está activo; pídelo tú solo si falta o si el usuario cambia de tema.

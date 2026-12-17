@@ -1,6 +1,6 @@
 # Contrato del proveedor de memoria, versión 1
 
-> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
+> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. **Implementado** en kairos-mem (L8): esquemas JSON, ejemplos en [`examples/`](examples/) y prueba de conformidad `tests/contract-memory.test.mjs`, que también ejecuta los comandos reales. Se congela con la 1.0.0. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
 
 ## Para qué sirve
 
@@ -49,7 +49,8 @@ Sin stdin. No usa la red.
 
 - `capabilities` dice qué operaciones están disponibles. Un adaptador de claude-mem que no pueda dar candidatas no incluye `candidates`. Las operaciones que no aparecen devuelven `usage`.
 - `capture`: el proveedor captura las sesiones de este proyecto. Es lo mismo que `status.capture` de la CLI v1.
-- `sync` es `null` cuando el proveedor no sincroniza con ningún servidor.
+- `sync` es `null` cuando el proveedor no sincroniza con ningún servidor. En kairos-mem lo será hasta que llegue la sincronización (F3).
+- `warnings` (aditivo) avisa de lo que el usuario debe corregir; por ejemplo, que custom-agents 4.x siga capturando sesiones en el proyecto.
 
 ### `memory save --json [--root DIR]`
 

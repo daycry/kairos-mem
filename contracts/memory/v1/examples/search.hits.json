@@ -1,0 +1,35 @@
+{
+  "command": [
+    "memory",
+    "search",
+    "--json"
+  ],
+  "stdin": {
+    "query": "migración de tokens",
+    "limit": 5
+  },
+  "schema": "search",
+  "exit": 0,
+  "stdout": {
+    "items": [
+      {
+        "id": "km_01KP0000000000000000000001",
+        "kind": "decision",
+        "title": "Un token por resource canónico",
+        "excerpt": "Guardamos un token por resource…",
+        "area": "auth",
+        "files": [
+          "lib/tokens.mjs"
+        ],
+        "created_at": "2026-12-16T18:00:00Z",
+        "origin": "local",
+        "source": {
+          "plugin": "custom-agents",
+          "id": "retro/1"
+        },
+        "validation_status": "validated"
+      }
+    ],
+    "partial": false
+  }
+}

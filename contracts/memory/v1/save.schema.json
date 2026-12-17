@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/save.schema.json",
+  "title": "kairos-mem memory save --json",
+  "description": "Successful stdout (exit 0). `synced` is true only once the entry reached the server; a pending upload is not an error.",
+  "type": "object",
+  "required": [
+    "id",
+    "created",
+    "replaced",
+    "synced"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^km_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "created": {
+      "type": "boolean"
+    },
+    "replaced": {
+      "type": "boolean"
+    },
+    "synced": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/status.schema.json",
+  "title": "kairos-mem memory status --json [--root DIR]",
+  "description": "Successful stdout (exit 0). No network. `sync` is null while the provider does not sync with a server. `warnings` lists conditions the user should fix, such as another plugin still capturing sessions.",
+  "type": "object",
+  "required": [
+    "provider",
+    "provider_version",
+    "contract",
+    "capabilities",
+    "capture",
+    "store",
+    "sync"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+    },
+    "contract": {
+      "const": "1"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "save",
+          "search",
+          "context",
+          "candidates"
+        ]
+      }
+    },
+    "capture": {
+      "type": "boolean"
+    },
+    "store": {
+      "type": "object",
+      "required": [
+        "entries",
+        "last_entry_at"
+      ],
+      "properties": {
+        "entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_entry_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true
+    },
+    "sync": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "enabled",
+        "logged_in",
+        "pending",
+        "last_sync_at"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "logged_in": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_sync_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,19 @@
+{
+  "command": [
+    "memory",
+    "search",
+    "--json"
+  ],
+  "stdin": {
+    "query": "x",
+    "scope": "server"
+  },
+  "schema": "error",
+  "exit": 2,
+  "stdout": {
+    "error": {
+      "code": "not_logged_in",
+      "message": "scope \"server\" needs a session with Kairos: run kairos-mem login"
+    }
+  }
+}
