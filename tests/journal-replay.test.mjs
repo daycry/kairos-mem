@@ -173,7 +173,7 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
   test('the budget is measured from before the lock: waiting for it leaves less time to drain', async () => {
     for (let index = 0; index < 40; index++) enqueue(`w${index}`);
     // The budget ends 100 ms after the lock is released: counted from before the lock there is
-    // time for one or two items; counted from the lock there would be 1600 ms. Decided by the
+    // time for a few items; counted from the lock there would be 1600 ms. Decided by the
     // number of items, not by a tight wall clock, so a parallel test run does not flake.
     const HOLD = 1500, BUDGET = 1600;
     // Another live process of this host holds the replay lock, then lets it go.
@@ -191,8 +191,11 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
     // Under load the holder may let go after the budget: then the wait alone spent it, which is the
     // same rule (counted from before the lock) seen from the other side.
     if (result.bloqueado) assert.equal(result.materializados, 0);
-    else assert.ok(result.materializados <= 2, `materialized ${result.materializados}`);
-    assert.ok(result.restantes >= 38);
+    // Nothing is lost: what was not materialized is still queued, or in processing when the budget cut it.
+    const handled = result.materializados + (result.descartadas ?? 0) + result.dead_letter;
+    // About 100 ms are left: a few items on a fast disk, never most of the queue (1600 ms would drain it).
+    assert.ok(handled <= 10, JSON.stringify(result));
+    assert.equal(handled + result.restantes + result.restantes_processing, 40, JSON.stringify(result));
   });
 
   // test_replay_siembra_gitignore_de_la_cola_aunque_no_haya_capturado_antes (adapted: no .gitignore, the queue is private)

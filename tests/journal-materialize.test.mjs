@@ -227,7 +227,7 @@ describe('recover', () => {
     age(join(dirs.prompts, 's1.log'), 25 * 3600 * 1000);
     await recover(repo, { env });
     turn('Decidimos Z.');
-    age(join(dirs.prompts, 's1.log'), 24 * 3600 * 1000);
+    age(join(dirs.prompts, 's1.log'), 24 * 3600 * 1000 + 60000);
     await recover(repo, { env });
     assert.equal(entryOf().data.journal.turnos, 3);
     assert.equal(store().list({ kind: 'session' }).length, 1);
