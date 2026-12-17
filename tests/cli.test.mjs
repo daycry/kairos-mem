@@ -209,6 +209,14 @@ describe('call', () => {
     assert.deepEqual(kairos.requests.map(item => item.body?.method), ['initialize', 'notifications/initialized', 'tools/call']);
   });
 
+  test('uses the protocol version the server negotiates, not the one it asked for', async () => {
+    bind(project); await login();
+    kairos.state.initialize = record => ({ status: 200, headers: { 'Mcp-Session-Id': SESSION_ID },
+      body: { jsonrpc: '2.0', id: record.body.id, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'kairos-mcp', version: 'test' } } } });
+    expectOK(await cli(['call', 'search', '--json'], { stdin: search }), 'call-result');
+    assert.equal(kairos.toolCalls()[0].headers['mcp-protocol-version'], '2025-03-26');
+  });
+
   test('reads a result sent as server-sent events', async () => {
     bind(project); await login();
     kairos.state.tool = () => ({ sse: { content: [{ type: 'text', text: 'ok' }], isError: false } });
