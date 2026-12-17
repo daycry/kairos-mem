@@ -228,6 +228,14 @@ describe('as a hook process', () => {
     assert.equal(envelopes('outbox').length, 1);
   });
 
+  test('the session kairos-mem starts for its own AI summary is never captured (CA-79)', async () => {
+    const child = spawn(process.execPath, [BIN, 'hook', '--runtime', 'claude', '--event', 'SessionEnd'],
+      { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home, CLAUDE_PROJECT_DIR: repo, KAIROS_MEM_JOURNAL_IA: '0' } });
+    child.stdin.end(JSON.stringify({ session_id: 'internal', reason: 'exit' }));
+    assert.equal((await once(child, 'close'))[0], 0);
+    assert.equal(envelopes('outbox').length, 0);
+  });
+
   test('a payload over the limit is refused with a hint, without an envelope', async () => {
     const result = await runHook('SessionEnd', JSON.stringify({ session_id: 's1', pad: 'x'.repeat(70000) }));
     assert.equal(result.code, 0);
