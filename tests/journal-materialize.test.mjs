@@ -334,6 +334,8 @@ describe('enrichers', () => {
     mkdirSync(join(home, '.kairos', 'enrichers'), { recursive: true });
     writeFileSync(join(home, 'shim.cmd'), '@echo off');
     writeFileSync(join(home, '.kairos', 'enrichers', 'shim.json'), JSON.stringify({ command: [join(home, 'shim.cmd')], contract: '1' }));
+    // «shim.cmd\.» resolves to the .cmd on Windows: refused too (on POSIX it is simply not a file).
+    writeFileSync(join(home, '.kairos', 'enrichers', 'trick.json'), JSON.stringify({ command: [join(home, 'shim.cmd') + (process.platform === 'win32' ? '\\.' : '/.')], contract: '1' }));
     turn('Decidimos X.'); close();
     await run();
     const journal = entryOf().data.journal;
