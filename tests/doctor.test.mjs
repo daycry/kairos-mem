@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,4 +86,14 @@ test('--online with a refused token says to log in again', async () => {
   kairos.state.authMe = () => ({ status: 401, body: { error: { code: 'unauthorized' } }, headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } });
   const json = JSON.parse((await doctor('--online', '--json')).out);
   assert.ok(json.warnings.includes('Kairos rechaza el token (caducado o revocado): ejecuta `kairos-mem login`'));
+});
+
+test('a broken binding is a finding, not a crash, and doctor writes nothing', async () => {
+  mkdirSync(join(repo, '.kairos'), { recursive: true });
+  writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema": 1, "url": 42}');
+  const result = await doctor('--json');
+  assert.equal(result.code, 0);
+  const json = JSON.parse(result.out);
+  assert.ok(Array.isArray(json.warnings) && json.warnings.length > 0);
+  assert.equal(existsSync(join(home, 'local', 'kairos-mem')) || existsSync(join(home, 'state', 'kairos-mem')), false);
 });

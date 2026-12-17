@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { startFakeKairos } from './helpers/fake-kairos.mjs';
 import { openStore } from '../lib/store.mjs';
 import { eventOf, keyOf, syncPass, uuid } from '../lib/memory/sync.mjs';
-import { forget, validate } from '../lib/memory/curation.mjs';
+import { correct, forget, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 import { serverFor } from '../lib/memory/server.mjs';
 
@@ -87,6 +87,27 @@ describe('events', () => {
     assert.equal(events.length, 2);
     assert.deepEqual([events[1].item_id, events[1].version], [events[0].item_id, 2]);
     assert.notEqual(events[1].event_id, events[0].event_id);
+  });
+
+  test('a correction or a new save of the same source goes up as the next version, not as a duplicate', async () => {
+    const entry = save('h1', { body: 'T-1 toca a.js', relations: [] });
+    await pass();
+    correct(store, entry.id, { body: 'T-1 toca b.js' });
+    await pass();
+    save('h1', { body: 'T-1 toca c.js', relations: [] });
+    await pass();
+    const events = remembered();
+    assert.deepEqual(events.map(event => event.version), [1, 2, 3]);
+    assert.equal(new Set(events.map(event => event.item_id)).size, 1);
+    assert.equal(new Set(events.map(event => event.event_id)).size, 3);
+    assert.match(events[2].payload.content, /c\.js/);
+  });
+
+  test('a tool-level refusal (isError) is a rejection, never a success', async () => {
+    const entry = save('h1');
+    kairos.state.tool = () => ({ result: { content: [{ type: 'text', text: 'invalid event' }], isError: true } });
+    const report = await pass();
+    assert.deepEqual([report.sent, report.rejected, store.get(entry.id).sync.state], [0, 1, 'rejected']);
   });
 
   test('a duplicate answer is counted, not resent', async () => {
@@ -167,6 +188,28 @@ describe('forgetting what was uploaded', () => {
     kairos.reset();
     await pass();
     assert.equal(remembered().length, 0);  // sent once
+  });
+});
+
+describe('forgetting what changed after the upload', () => {
+  test('a forget after a local change, or of an uncertain entry, still sends the delete', async () => {
+    const changed = save('h1', { body: 'primera', relations: [] });
+    const cut = save('h2', { body: 'segunda', relations: [] });
+    await pass();
+    kairos.reset();
+    kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();
+    correct(store, cut.id, { body: 'segunda corregida' });
+    await pass();
+    assert.equal(store.get(cut.id).sync.state, 'uncertain');
+    correct(store, changed.id, { body: 'primera corregida' });
+    forget(store, changed.id);
+    forget(store, cut.id);
+    kairos.reset();
+    kairos.state.tool = accepted;
+    await pass();
+    const deletes = remembered().filter(event => event.event_type === 'delete');
+    assert.equal(deletes.length, 2);
+    assert.ok(deletes.every(event => event.payload.content === ''));
   });
 });
 

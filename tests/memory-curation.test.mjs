@@ -47,7 +47,7 @@ describe('curation (CA-80)', () => {
     assert.equal(forget(store, local.id), true);
     assert.equal(readFileSync(store.file, 'utf8').includes('secreto local'), false);
     const synced = put('synced', { body: 'secreto subido' });
-    store.patch(synced.id, { sync: { state: 'synced', event_id: 'e1' } });
+    store.patch(synced.id, { sync: { state: 'synced', event_id: 'e1', item_id: 'i1', version: 1 } });
     forget(store, synced.id);
     const tombstones = readFileSync(join(store.dir, 'forgotten.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
     assert.deepEqual(tombstones.map(item => item.id), [synced.id]);

@@ -2,7 +2,7 @@
 // good, crash tolerance, the index cache and the writer lock across processes.
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
@@ -247,4 +247,16 @@ describe('the writer lock', () => {
     assert.deepEqual(codes, [0, 0, 0, 0]);
     assert.equal(openStore(repo, { env }).list().length, 600);
   });
+});
+
+test('a session started in a subfolder of a bound repository uses the project partition', () => {
+  const home = mkdtempSync(join(tmpdir(), 'kairos-mem-sub-'));
+  const repo = join(home, 'repo');
+  mkdirSync(join(repo, '.kairos'), { recursive: true });
+  mkdirSync(join(repo, 'src', 'deep'), { recursive: true });
+  spawnSync('git', ['-C', repo, 'init', '-q']);
+  writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: 'https://kairos.example.test', project_id: 'demo' }));
+  const env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  assert.equal(partitionFor(join(repo, 'src', 'deep'), env).key, partitionFor(repo, env).key);
+  assert.match(partitionFor(repo, env).key, /^demo--/);
 });
