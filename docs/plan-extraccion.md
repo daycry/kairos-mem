@@ -368,6 +368,12 @@ Acordado con la sesión custom-agents el 2026-12-16:
 
 **Avance de L:** L1 (almacén) hecho el 2026-12-17 en `lib/store.mjs`. Hay una partición por proyecto en el estado privado: `<project_id>--<clave del resource>` con enlace, y `local-<hash de la raíz git>` sin él. El almacén es JSONL de solo añadir con cabecera y generación, tiene un índice que se puede borrar y reconstruir, y un cerrojo entre procesos. Un cerrojo abandonado se recupera comprobando un token, para no borrar el de otro proceso. Además, todo se escribe en modo `O_APPEND`: aunque dos procesos crean tener el cerrojo, nunca se pisan. Sin un cerrojo de por medio, un lector no lee líneas que todavía no están en el índice. Lo verifican cuatro procesos que escriben 600 entradas a la vez. La idempotencia va por `source`, los campos de curación por `patch`, y `forget` reescribe el fichero sin el texto olvidado. Tolera una línea cortada por un fallo y las carreras de Windows al renombrar.
 
+**Avance de L2:** L2a (captura del turno) hecho el 2026-12-17, según [`port-journal-design.md`](port-journal-design.md):
+- `lib/journal/prompt.mjs` guarda solo lo extraído, con `<private>`, subagentes, redacción antes de recortar, cerrojo, rotación y purga a 30 días. El log vive en el estado privado.
+- `lib/settings.mjs` aplica U-5: se captura en cualquier repositorio git o proyecto con `.kairos/project.json`, salvo `capture: "off"` en el proyecto o en el usuario.
+- `lib/redact.mjs` es provisional hasta que F1 traiga `privacy.mjs`.
+- `status.capture` refleja ya esa regla.
+
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
 ## 10. Preguntas
