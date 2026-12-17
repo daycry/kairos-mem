@@ -507,7 +507,9 @@ test('shared redaction cases', async t => {
     if (Object.hasOwn(sample, 'error')) fields.push('error');
     if (Object.hasOwn(sample, 'expect')) fields.push('expect');
     if (Object.hasOwn(sample, 'expect_server')) fields.push('expect_server');
-    assert.deepEqual(Object.keys(sample).sort(), fields.sort());
+    // client_pending (T-107) marks cases an older client may skip; kairos-mem 1.0 runs them all.
+    if ('client_pending' in sample) assert.equal(sample.client_pending, 'kairos-mem');
+    assert.deepEqual(Object.keys(sample).filter(key => key !== 'client_pending').sort(), fields.sort());
     assert.ok(typeof sample.id === 'string' && sample.id && !seen.has(sample.id));
     seen.add(sample.id);
     assert.ok(typeof sample.input === 'string' && sample.input);
