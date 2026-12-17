@@ -63,6 +63,12 @@ describe('events', () => {
     assert.equal(store.get(entry.id).sync.state, 'synced');
   });
 
+  test('a saved entry uses the real agent session when the saver gave one, else memory:<plugin>', async () => {
+    save('h1', { session_id: 'ses-real' }); save('h2');
+    await pass();
+    assert.deepEqual(remembered().map(event => event.session_id).sort(), ['memory:custom-agents', 'ses-real']);
+  });
+
   test('a saved milestone carries category, tags from refs and facts quoting its content', async () => {
     save('h1');
     await pass();
@@ -120,6 +126,15 @@ describe('failures', () => {
     kairos.reset();
     kairos.state.tool = accepted;
     assert.equal((await pass()).sent, 0);
+  });
+
+  test('a 429 with Retry-After makes the background sync wait until then', async () => {
+    session('s1');
+    kairos.state.tool = () => ({ status: 429, body: { error: { code: 'rate_limited' } }, headers: { 'Retry-After': '120' } });
+    const report = await pass();
+    assert.deepEqual([report.stopped.code, report.stopped.retry_after], ['transient', 120]);
+    const { readSyncState } = await import('../lib/memory/sync.mjs');
+    assert.ok(Date.parse(readSyncState(store).retry_until) > Date.now() + 100000);
   });
 
   test('a transient failure stops the pass and keeps the rest pending', async () => {

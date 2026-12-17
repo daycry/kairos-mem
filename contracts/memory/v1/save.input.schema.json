@@ -115,6 +115,11 @@
         },
         "additionalProperties": false
       }
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The agent session the entry comes from, when the saver knows it: Kairos groups the entry with that session in the portal and timeline. Never personal data."
     }
   },
   "additionalProperties": true
