@@ -1,9 +1,9 @@
 # Plan de extracción de `client/` a `kairos-mem`
 
-> **Bloque:** K8 de la iniciativa `identity-oauth` de Kairos (CA-72 a CA-74). Usa también los bloques K4 y K5 (CA-28 a CA-48) para los tokens OAuth.
+> **Bloque:** K8 de la iniciativa `identity-oauth` de Kairos (CA-72 a CA-75 y CA-78 a CA-81). Usa también los bloques K4 y K5 (CA-28 a CA-48) para los tokens OAuth.
 > **Spec:** `docs/roadmap/2026-12-16-identity-oauth/spec.md` del repo `daycry/kairos`, rama `feat/oauth-identity`. Su `design.md` se está escribiendo; este plan se ajustará a él.
 > **Origen:** `client/` del monorepo `daycry/kairos`, paquete `@daycry/kairos` 0.4.2, estudiado en la rama `feat/access-control-close` (`c1668fb`) el 2026-12-16.
-> **Estado:** borrador para revisión. Todavía no se copia código.
+> **Estado:** borrador para revisión. Todavía no se copia código de `client/`. **Replanificado el 2026-12-17** por el reparto de la memoria (spec `7edf6a6`): `kairos-mem` 1.0 es local primero y absorbe el journal de custom-agents (§5.4, §9).
 
 ## 0. Decisiones que este plan da por fijas
 
@@ -16,7 +16,11 @@
 | **`kairos-mem` se instala y funciona sola**, con su propio marketplace y la misma experiencia con o sin custom-agents. El marketplace `daycry` también la lista, por comodidad | Usuario, vía la sesión kairos, 2026-12-16 (§6 y §6.1) |
 | **La CLI de contrato es `token`, `call` y `version`**, más `status` como añadido acordado con custom-agents (§5.2) | CA-73; acuerdo con custom-agents del 2026-12-16 |
 | Descubrimiento por `KAIROS_MEM_BIN`, después el `PATH` y después `~/.kairos/install.json`. El fichero de credenciales no es interfaz | CA-73 |
-| La captura de sesiones tiene **un solo dueño**: si `kairos-mem` está, custom-agents solo envía lo curado, los hitos y las relaciones de su ledger | CA-74 |
+| La memoria de agentes tiene **un solo dueño, `kairos-mem`**, local y en la nube. custom-agents 5.0.0 no captura sesiones ni guarda journal propio; a Kairos solo envía, a través del proveedor de memoria, el canon curado, los hitos y las relaciones del ledger | CA-74; usuario, 2026-12-17 («Reparto de la memoria») |
+| **Local primero, como claude-mem.** Sin cuenta, `kairos-mem` guarda, busca e inyecta contexto con un almacén en el disco del usuario. Con el login de Google sincroniza con Kairos | CA-78; usuario, 2026-12-17 |
+| `kairos-mem` absorbe el journal de custom-agents (captura de turnos, entrada por sesión, reinyección, búsqueda, candidatas), **portado a Node**, y lo mejora según CA-79 | CA-79; usuario, 2026-12-17 |
+| Curación de memoria propia (validar, corregir, promover, deduplicar, sustituir, olvidar). **Nunca escribe el canon** `docs/knowledge/approved/`: solo propone candidatas a `knowledge-curator` | CA-80 |
+| custom-agents habla con «el proveedor de memoria» por un contrato versionado, que `kairos-mem` cumple de forma nativa y claude-mem con un adaptador de custom-agents (§5.5) | CA-81 |
 | Los contratos se generan en Kairos con su commit. `kairos-mem` los vendoriza con commit y hash, y su CI ejecuta `kairos-it` contra la imagen del servidor fijada por digest en GHCR | CA-74 |
 | Login solo con Google mediante el servidor OAuth de Kairos. Tokens opacos `mpo_` de 90, 180 o 365 días, sin refresco. Al caducar se reconecta | P-02, P-05, P-09 de la spec |
 | Los clientes MCP interactivos se conectan **sin cabecera**, con su propio OAuth (`claude mcp add --transport http`, `codex mcp login`, `opencode mcp auth`) | P-06 de la spec |
@@ -174,6 +178,7 @@ Las versiones de `kairos-mem` y del servidor son independientes. La compatibilid
 | `kairos-mem setup [--client claude\|codex\|opencode\|all] [--project ID] [--capture off\|summary\|full] [--context off\|auto] [--dry-run\|--yes]` | Escribe `.kairos/project.json` y, **sin plugin**, registra el MCP HTTP y los hooks en cada cliente con la fusión segura que ya existe. Con plugin solo escribe el enlace del proyecto. Por defecto muestra una vista previa |
 | `kairos-mem doctor [--online] [--json]` | Instalación, plugin o global, enlace, token (avisa 14 días antes de que caduque y, con un 401, dice «token caducado: ejecuta `kairos-mem login`», CA-47), cola y, con `--online`, `/v1/auth/me` y `tools/list` |
 | `kairos-mem status`, `sync`, `queue retry\|retire --event-id` | Lo de hoy, agrupado bajo `queue` |
+| `kairos-mem memory search\|show\|latest\|depurar\|import-journal\|forget\|validate\|promote` | La memoria local (§5.4) para personas: buscar, ver, depurar con vista previa, importar una vez el journal de custom-agents y curar. Las operaciones del contrato de memoria (§5.5) son los mismos subcomandos con `--json` |
 | `kairos-mem hook --runtime R --event E` | Punto de entrada de los hooks; no es para personas. **Privacidad:** antes de la redacción y de la cola, quita todo lo que haya entre `<private>` y `</private>` en cualquier campo de texto del evento (prompt, entrada y salida de herramientas, resumen). Una etiqueta sin cerrar descarta el texto hasta el final. Lo privado nunca llega a disco |
 
 ### 5.2 CLI de contrato v1 (para custom-agents y otros plugins)
@@ -209,6 +214,41 @@ Reglas: **ningún mensaje, log ni error contiene el token**. `token` es el únic
 - `~/.kairos/install.json` guarda `{bin, version, contract, installed_via: plugin|npm}`. Lo escribe el hook `SessionStart` del plugin, solo si cambia, porque una instalación de plugin no pone nada en el `PATH`. Sirve para el descubrimiento de CA-73 y no contiene secretos. Si `bin` acaba en `.mjs`, `.cjs` o `.js`, el consumidor lo ejecuta con Node (`lib/discover.mjs`, exportado como `@daycry/kairos-mem/discover`).
 - `kairos-mem token` solo entrega el token de `kairos-mem login`. Con `KAIROS_MEM_TOKEN` definido responde `not_logged_in`: esa credencial ya es del llamante y repetirla solo copiaría un secreto.
 - **CI y procesos sin usuario:** la variable `KAIROS_MEM_TOKEN`, con su `resource` en `KAIROS_MEM_RESOURCE`, acepta una credencial que no sale de `login`. Puede ser el token de CI emitido en el portal (`mpo_`, `kind=ci`, CA-42) o la credencial de servicio que emite `memory-admin` en la pila aislada de la CI. `kairos-mem` no la guarda ni mira su formato; la valida el servidor. No es un modo de respaldo con `mp_`: no hay ningún comando para guardar una clave, y fuera de la CI el único camino es `login`.
+
+### 5.4 Memoria local primero (CA-78 a CA-80)
+
+**Modelo.** Una sola canalización: todo lo capturado o guardado va primero al **almacén local**. La sincronización con Kairos es un consumidor más de ese almacén, no otro camino. Así el modo sin cuenta y el modo con cuenta son el mismo programa, y la cola de 0.4.x pasa a leer del almacén.
+
+```text
+hooks / memory save ──► redacción + <private> ──► filtros CA-79 ──► almacén local ──► contexto, búsqueda, curación
+                                                                        │
+                                                                        └─(tras login)──► outbox ──► Kairos (event_id idempotente)
+```
+
+**Almacén.** Vive en el estado privado (§4), fuera del repositorio, con una partición por proyecto: el `project_id` del enlace o, sin enlace, un identificador derivado de la raíz git. Formato: ficheros JSONL de solo añadir, con un índice compacto reconstruible (área, ficheros, kind, fechas y raíces de texto) y un cerrojo por partición. Es suficiente para miles de entradas por proyecto con Node 20.12 y sin dependencias (pregunta U-3 sobre `node:sqlite`). Entradas con `id` estable (`km_` + ULID), `source` para la idempotencia, `validation_status` y `superseded_by`.
+
+**Journal portado de custom-agents.** Se porta a Node el comportamiento de `journal.py`, `journal-prompt.py`, `journal-capture.py`, `journal-io.py`, `hooks/session-context.py` y la parte del journal de `knowledge-view.py` (unas 4.400 líneas de Python en la v4.2.0). Sus pruebas sirven como especificación: custom-agents da la lista de casos que hay que reproducir. Se conservan:
+- la captura del turno **sin el texto**: solo decisiones y pendientes extraídos en memoria;
+- el `event_id` determinista y el envelope de `SessionEnd` sin git, sin IA y sin red;
+- `replay` y `recover` para las sesiones huérfanas;
+- los ficheros tocados según git;
+- el resumen determinista;
+- `latest` y `select`;
+- las candidatas (≥ 2 sesiones, ≥ 2 raíces, Jaccard ≥ 0,6).
+
+Se une con la captura de 0.4.x (`capture.mjs`, `privacy.mjs`, `outbox.mjs`) cuando llegue `client/` (F1).
+
+**Filtros y resumen (CA-79).** No crean entrada: las sesiones de subagentes, las peticiones internas de la app y las sesiones de un turno sin cambios en el repo. El resumen nunca es el texto de un turno: es el determinista, salvo que el usuario active la opción de IA (pregunta U-4). `kairos-mem memory depurar` aplica los mismos filtros al almacén existente, con vista previa. `kairos-mem memory import-journal` importa una sola vez `docs/knowledge/journal/` de custom-agents, pasando por los filtros y la redacción, y es idempotente. **Nada se sincroniza con Kairos sin pasar estos filtros.**
+
+**Contexto y búsqueda.** En `SessionStart` (`startup` y `resume`, no `compact`), el hook inyecta las últimas entradas y las decisiones abiertas con un presupuesto en caracteres. La búsqueda es por texto, área, ID o fichero, en tres capas: índice compacto, entradas vecinas y detalle acotado. Funciona sin red. Con sesión, `scope: all` añade los resultados de Kairos.
+
+**Curación (CA-80).** Sobre el almacén: validar o corregir (`validation_status`), promover a regla o flujo importante, deduplicar, sustituir lo obsoleto (`superseded_by`) y olvidar (borrado local más `forget` en Kairos si estaba sincronizado). Lo que se cura en el portal de Kairos vuelve al almacén en la siguiente sincronización. Las candidatas se ofrecen a `knowledge-curator` por el contrato de memoria (`candidates` y `candidates ack`); `kairos-mem` nunca escribe `docs/knowledge/approved/`.
+
+**Sincronización (necesita H3).** Tras `login`, sube las entradas que han pasado los filtros a través de la outbox, con `event_id` idempotente y conciliación con `event_status`. Las herramientas son `remember` y `observation_record_event`, según el `kind`. Sin servidor accesible, la cola guarda y reenvía. Desde otra máquina, `scope: all` encuentra lo subido. Aceptación (CA-78): sin login, una sesión deja su entrada y la siguiente la recibe como contexto; tras el login, esa entrada aparece una sola vez en Kairos y se encuentra desde una segunda máquina.
+
+### 5.5 Contrato del proveedor de memoria (CA-81)
+
+Borrador en [`contracts/memory/v1/`](../contracts/memory/v1/README.md), **pendiente de acordar con custom-agents**. Tiene cinco operaciones, `memory status`, `save`, `search`, `context` y `candidates` (con `ack`), con el transporte, los errores y los códigos de salida de la CLI v1. `version --json` añade `contracts.memory`. Todas funcionan sin cuenta. Lo cumplen `kairos-mem` de forma nativa y claude-mem con un adaptador del lado de custom-agents, que declara en `capabilities` lo que no puede hacer. La redacción y la cola existen en los dos plugins de forma deliberada, y los dos pasan `redaction-cases.json`.
 
 ## 6. Estructura del plugin multirruntime
 
@@ -298,7 +338,7 @@ Acordado con la sesión custom-agents el 2026-12-16:
 - **Comprobación de versión:** `version --json` al arrancar. Si el `contract` mayor no es `"1"`, da error y no llama.
 - **Estado y token:** usa `status --json --root <dir>` para saber `logged_in`, `scopes`, `expires_at` y `capture`. Si falta la sesión o ha caducado, su `/setup` lanza `kairos-mem login` (con `--device` si no hay navegador). Pide `read`, y `write` solo si el proyecto publica lo curado o los hitos. **El token no entra nunca en el proceso de custom-agents:** no llama a `token` (su T-36). Queda un solo token por máquina y Kairos, no los dos que preveía la spec.
 - **Transporte:** todo pasa por `kairos-mem call` con `--root`, `--project` y `--timeout-ms` (5 s en lectura, 40 s en escritura). Su cola decide con el código de salida: 5 reintenta, 7 va a dead-letter y 8 concilia con `event_status`.
-- **Captura:** si `status` da `capture: true` para el proyecto, su cola de sesiones (los episodios del journal) no envía nada a Kairos. Solo envía lo curado, los hitos y las relaciones del ledger (CA-74). Si da `capture: false`, **nadie** envía sesiones, y su `/doctor` lo explica.
+- **Memoria (reparto del 2026-12-17):** custom-agents 5.0.0 no captura sesiones ni tiene journal. Retira `journal*.py`, los hooks `session-journal`, `user-prompt-capture` y la parte de journal de `session-context`. Para la memoria habla con el proveedor por el contrato de §5.5, y para el canon, los hitos y las relaciones hacia Kairos usa `call`. Si no hay proveedor, sigue con su ledger y su canon. `knowledge-find` e `knowledge-index` se quedan en custom-agents, porque buscan en el canon.
 - **Pruebas:** su doble de la CLI (T-35) se construye y valida contra los esquemas de `contracts/cli/v1/`, que vendoriza con commit y hash.
 
 ## 9. Fases y puertas
@@ -311,6 +351,18 @@ Acordado con la sesión custom-agents el 2026-12-16:
 | **F2** Rediseño 1.0 | `design.md` de `identity-oauth` con los endpoints OAuth, el cliente propio y el contrato de CA-48 | Se retiran el puerto stdio y `--key-file` (§2.4). Entran `login`/`logout` contra el servidor simulado, el almacén de tokens, la CLI de contrato y sus esquemas, `setup` con el registro HTTP del MCP, los manifiestos, los hooks del plugin y las skills |
 | **F3** Integración | Hito **H3** (K4 y K5) en una imagen de GHCR con digest | Job `kairos-it`, eventos de referencia para Kairos, ensayo manual con los tres clientes (como CA-55) y prueba de aceptación de la distribución (§6.1): `kairos-mem` sola, y después con custom-agents |
 | **F4** Publicación | Revisión adversarial y de seguridad del diff; OK del usuario | **v1.0.0**: tag `kairos-mem--v1.0.0`, npm y marketplaces (§6.1). Kairos borra `client/` y deja la nota de traslado en el mismo ciclo. custom-agents publica v5.0.0 con la entrada en `daycry` y la dependencia |
+
+**Replanificación del 2026-12-17 (local primero).** El modo local no depende de H1 ni de H3: no usa el servidor ni el código de `client/`. Solo necesita la redacción, que llega con F1. La sincronización depende de H3. Orden:
+
+| Bloque | Puerta | Entrega | Horas base | Con +20 % |
+|---|---|---|---:|---:|
+| **L** Local primero (nuevo; fase 9 del ledger, parte sin puerta) | Ninguna: empieza ya. La publicación espera a F1 (redacción) | L1 almacén local (12 h) · L2 journal portado: captura sin texto, envelope de `SessionEnd`, `replay` y `recover`, ficheros tocados, resumen determinista, `latest`/`select` (34 h) · L3 filtros y resumen de CA-79 (10 h) · L4 `depurar` e `import-journal` (10 h) · L5 reinyección en `SessionStart` y `memory context` (8 h) · L6 búsqueda local en tres capas y `memory search` (10 h) · L7 curación de CA-80, candidatas y `ack` (18 h) · L8 contrato de memoria v1: esquemas, ejemplos, conformidad y comandos (10 h) · L9 `<private>` en la captura (3 h) · revisión y cierre (25 h) | 140 | 168 |
+| **F1** Importación (fase 8) | H1 | Sin cambios | 26 | 31,2 |
+| **F2** Rediseño sin login (fase 9, el resto) | F1 | T-29 retirar y almacén de tokens (8 h) · T-30 CLI de contrato (**hecha en F0.5**; 2 h para unirla al almacén) · T-31 `setup`, estado y enlace (12 h) · T-32 manifiestos (hechos), `doctor` y hooks conectados a la captura real (10 h) · **unir la captura de 0.4.x con el almacén local**: la outbox lee del almacén (14 h) · T-33 y T-34 revisión y PR (20 h) | 66 | 79,2 |
+| **F3** Login, sincronización y distribución (fase 20) | H3 | Lo previsto (T-77 a T-82, 92 h) más: S1 sincronización por la outbox con `event_id` y conciliación (16 h) · S2 búsqueda `scope: all` con el servidor y deduplicación por origen (8 h) · S3 curación desde el portal de vuelta al almacén (10 h) · S4 aceptación de CA-78 con una segunda máquina (4 h) · revisión adicional (10 h) | 140 | 168 |
+| **F4** Publicación | Sin cambios | | — | — |
+
+Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
 ## 10. Preguntas
 
@@ -333,6 +385,8 @@ Acordado con la sesión custom-agents el 2026-12-16:
 | ID | Pregunta | Propuesta |
 |---|---|---|
 | U-1 | ¿Entran las herramientas locales `code_*` (tree-sitter) en la v1.0.0? | **No.** Se quedan en la historia y, si se necesitan, vuelven como un plugin aparte |
+| U-3 | Almacén local: ¿JSONL con índice (vale con Node 20.12) o `node:sqlite` (obliga a subir el mínimo a Node 22.13)? | **JSONL** en la 1.0. Se cambia a `node:sqlite` detrás de la misma interfaz cuando Node 22 sea el mínimo |
+| U-4 | ¿Se conserva el resumen con IA opcional que hoy tiene el journal de custom-agents? | **Sí, opcional y apagado por defecto**, como hoy. El resumen por defecto es el determinista |
 | U-2 | ¿Se publica en npm además de en los marketplaces? | **Sí**, `@daycry/kairos-mem`. OpenCode lo necesita (§6.1), y además sirve para el uso sin plugin y para el descubrimiento por `PATH` |
 
 ## 11. Riesgos
@@ -344,4 +398,7 @@ Acordado con la sesión custom-agents el 2026-12-16:
 | La CI acaba en un ciclo entre los dos repos | Kairos nunca ejecuta código de `kairos-mem`; solo vendoriza eventos JSON con hash. `kairos-mem` fija la imagen por digest |
 | Se cuela un secreto al importar la historia | `gitleaks` sobre la historia importada antes de cualquier push (§3) |
 | Fines de línea alterados en Windows (`core.autocrlf=true` en esta máquina) | `.gitattributes` con `* -text` en el commit de importación y comprobación con `git ls-files --eol` |
+| El port del journal pierde comportamientos que custom-agents había endurecido (cerrojos, rutas redirigidas, Windows) | Las pruebas de custom-agents son la especificación y una tabla de paridad caso a caso cierra L2 |
+| El almacén local guarda en claro algo que no debía | La redacción y `<private>` se aplican antes de escribir en disco, igual que antes de la cola. La publicación de L espera a la redacción de F1 |
+| Dos plugins capturan a la vez durante la transición | custom-agents 5.0.0 retira su journal en el mismo ciclo, y `status.capture` y `memory status.capture` deciden quién captura |
 | Un token aparece en logs o en errores | Una prueba recorre todos los mensajes de error y de `doctor` con un token marcado y falla si aparece (como CA-47) |
