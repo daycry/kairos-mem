@@ -260,3 +260,10 @@ test('a session started in a subfolder of a bound repository uses the project pa
   assert.equal(partitionFor(join(repo, 'src', 'deep'), env).key, partitionFor(repo, env).key);
   assert.match(partitionFor(repo, env).key, /^demo--/);
 });
+
+test('ids created in the same millisecond keep their order', async () => {
+  const { ulid } = await import('../lib/ulid.mjs');
+  const ids = Array.from({ length: 50 }, () => ulid(1766000000000));
+  assert.deepEqual([...ids].sort(), ids);
+  assert.equal(new Set(ids).size, 50);
+});
