@@ -128,4 +128,8 @@ test('save drops <private> blocks before storing, not only their text', async ()
   assert.throws(() => save(store, { kind: 'note', title: '<private>x</private>', source: { plugin: 'p', id: '1' } }), /title is empty/);
   const { id } = save(store, { kind: 'note', title: 'Nota', body: 'a <private>x</private> b', source: { plugin: 'p', id: '2' } });
   assert.equal(store.get(id).body, 'a  b');
+  const cut = save(store, { kind: 'note', title: 'Nota', body: 'visible <private', source: { plugin: 'p', id: '3' } });
+  assert.equal(store.get(cut.id).body, 'visible ');
+  const open = save(store, { kind: 'note', title: 'Nota <private> secreta', body: 'cuerpo secreto', tags: ['t'], source: { plugin: 'p', id: '4' } });
+  assert.deepEqual([store.get(open.id).title, store.get(open.id).body, store.get(open.id).tags], ['Nota', '', []]);
 });
