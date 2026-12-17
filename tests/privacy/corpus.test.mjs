@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { entropySecret, sanitizeText, validateSerializedCapture } from '../../lib/privacy.mjs';
+import { entropySecret, sanitizePayload, sanitizeText, validateSerializedCapture } from '../../lib/privacy.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../vendor/kairos/redaction-cases.json', import.meta.url), 'utf8'));
 
 function validateContractMetadata(data) {
-  assert.deepEqual(Object.keys(data).sort(), ['cases', 'notes', 'schema', 'token_boundaries']);
+  assert.deepEqual(Object.keys(data).filter(key => key !== 'payload_cases').sort(), ['cases', 'notes', 'schema', 'token_boundaries']);
+  if ('payload_cases' in data) assert.ok(Array.isArray(data.payload_cases));
   assert.equal(data.schema, 'kairos/redaction-cases/v2');
   const nonempty = item => typeof item === 'string' && item.length > 0;
   assert.ok(nonempty(data.notes));
@@ -541,4 +542,18 @@ test('shared redaction cases', async t => {
     });
   }
   assert.ok(unchanged >= 15);
+});
+
+test('shared payload cases: a whole capture is scanned in one order and an open block hides what follows', async t => {
+  const contract = JSON.parse(readFileSync(new URL('../../vendor/kairos/redaction-cases.json', import.meta.url), 'utf8'));
+  assert.ok(Array.isArray(contract.payload_cases) && contract.payload_cases.length >= 10);
+  for (const sample of contract.payload_cases) {
+    await t.test(sample.id, () => {
+      if (sample.error) { assert.throws(() => sanitizePayload(sample.payload), { code: sample.error }); return; }
+      const result = sanitizePayload(sample.payload);
+      assert.deepEqual(result.value, sample.expect);
+      assert.equal(result.private, sample.private);
+      for (const secret of sample.must_remove) assert.equal(JSON.stringify(result.value).includes(secret), false, secret);
+    });
+  }
 });
