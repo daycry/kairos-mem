@@ -227,7 +227,7 @@ hooks / memory save ──► redacción + <private> ──► filtros CA-79 ─
 
 **Almacén.** Vive en el estado privado (§4), fuera del repositorio, con una partición por proyecto: el `project_id` del enlace o, sin enlace, un identificador derivado de la raíz git. Formato: ficheros JSONL de solo añadir, con un índice compacto reconstruible (área, ficheros, kind, fechas y raíces de texto) y un cerrojo por partición. Es suficiente para miles de entradas por proyecto con Node 20.12 y sin dependencias (pregunta U-3 sobre `node:sqlite`). Entradas con `id` estable (`km_` + ULID), `source` para la idempotencia, `validation_status` y `superseded_by`.
 
-**Journal portado de custom-agents.** Se porta a Node el comportamiento de `journal.py`, `journal-prompt.py`, `journal-capture.py`, `journal-io.py`, `hooks/session-context.py` y la parte del journal de `knowledge-view.py` (unas 4.400 líneas de Python en la v4.2.0). Sus pruebas sirven como especificación: custom-agents da la lista de casos que hay que reproducir. Se conservan:
+**Journal portado de custom-agents.** El origen es la rama `feat/kairos-cliente` de `daycry/custom-agents`, no la v4.2.0, porque la Fase 4 de esa iniciativa ya trae el filtro de subagentes por `agent_id`, el de las sesiones de un turno sin cambios, el resumen sin cita, el `replay` que purga los logs antes de `done/` y `depurar`. Se porta a Node el comportamiento de `journal.py`, `journal-prompt.py`, `journal-capture.py`, `journal-io.py`, `hooks/session-context.py` y la parte del journal de `knowledge-view.py` (unas 4.400 líneas de Python en la v4.2.0). Sus pruebas sirven como especificación: custom-agents da la lista de casos que hay que reproducir. Se conservan:
 - la captura del turno **sin el texto**: solo decisiones y pendientes extraídos en memoria;
 - el `event_id` determinista y el envelope de `SessionEnd` sin git, sin IA y sin red;
 - `replay` y `recover` para las sesiones huérfanas;
@@ -238,7 +238,11 @@ hooks / memory save ──► redacción + <private> ──► filtros CA-79 ─
 
 Se une con la captura de 0.4.x (`capture.mjs`, `privacy.mjs`, `outbox.mjs`) cuando llegue `client/` (F1).
 
-**Filtros y resumen (CA-79).** No crean entrada: las sesiones de subagentes, las peticiones internas de la app y las sesiones de un turno sin cambios en el repo. El resumen nunca es el texto de un turno: es el determinista, salvo que el usuario active la opción de IA (pregunta U-4). `kairos-mem memory depurar` aplica los mismos filtros al almacén existente, con vista previa. `kairos-mem memory import-journal` importa una sola vez `docs/knowledge/journal/` de custom-agents, pasando por los filtros y la redacción, y es idempotente. **Nada se sincroniza con Kairos sin pasar estos filtros.**
+**Pruebas de paridad** (las fija custom-agents). Hay que reproducir sus casos, y una tabla caso a caso cierra L2:
+- en `agent-kits/shared/`: `test_journal.py`, `test_journal_selection.py`, `test_journal_io_deadline.py`, `test_journal_payloads_redactados.py`, `test_journal_plazo_desde_el_arranque_del_proceso.py`, `test_journal_espera_minima_desde_la_primera_espera_real.py`, `test_journal_curation_handoff.py`, `test_journal_filtro_de_sesiones.py`, `test_journal_resumen_sin_cita.py` y `test_journal_depuracion.py` (con la salvedad de `depurar`);
+- en `tests/`: `test_journal_capture_refuses_shared_paths_and_keeps_every_capture.py`, `test_journal_initiative_at_capture.py`, `test_journal_single_current_initiative_rule.py`, `test_session_context.py` (solo la memoria), `test_hook_network_egress.py` (los hooks de captura no tocan la red), `test_memory_local_recovery.py` y `test_memory_recovery_protocol.py`.
+
+**Filtros y resumen (CA-79).** No crean entrada: las sesiones de subagentes, las peticiones internas de la app y las sesiones de un turno sin cambios en el repo. El resumen nunca es el texto de un turno: es el determinista, salvo que el usuario active la opción de IA (pregunta U-4). `kairos-mem memory depurar` aplica los mismos filtros al almacén existente, con vista previa, y funciona **por lista blanca**: solo descarta lo que tiene firma positiva de basura. Esa firma es la del formato nuevo con `resumen_por: determinista`, como mucho 1 turno, sin ficheros, tareas, decisiones ni pendientes, sin aviso de conservación, y con la marca de escritura del filtro. El `depurar` actual de custom-agents borra entradas sin marca escritas con la captura apagada, un defecto conocido que no se porta. `kairos-mem memory import-journal` importa una sola vez `docs/knowledge/journal/` de custom-agents, pasando por los filtros y la redacción. No repite una entrada ya importada (la reconoce por el `session_id` de su frontmatter) y conserva la marca «conservada: …» de `## Avisos`. El directorio queda como histórico de solo lectura; borrarlo lo decide el usuario. **Nada se sincroniza con Kairos sin pasar estos filtros.**
 
 **Contexto y búsqueda.** En `SessionStart` (`startup` y `resume`, no `compact`), el hook inyecta las últimas entradas y las decisiones abiertas con un presupuesto en caracteres. La búsqueda es por texto, área, ID o fichero, en tres capas: índice compacto, entradas vecinas y detalle acotado. Funciona sin red. Con sesión, `scope: all` añade los resultados de Kairos.
 
@@ -248,7 +252,7 @@ Se une con la captura de 0.4.x (`capture.mjs`, `privacy.mjs`, `outbox.mjs`) cuan
 
 ### 5.5 Contrato del proveedor de memoria (CA-81)
 
-Borrador en [`contracts/memory/v1/`](../contracts/memory/v1/README.md), **pendiente de acordar con custom-agents**. Tiene cinco operaciones, `memory status`, `save`, `search`, `context` y `candidates` (con `ack`), con el transporte, los errores y los códigos de salida de la CLI v1. `version --json` añade `contracts.memory`. Todas funcionan sin cuenta. Lo cumplen `kairos-mem` de forma nativa y claude-mem con un adaptador del lado de custom-agents, que declara en `capabilities` lo que no puede hacer. La redacción y la cola existen en los dos plugins de forma deliberada, y los dos pasan `redaction-cases.json`.
+Borrador en [`contracts/memory/v1/`](../contracts/memory/v1/README.md), **acordado con custom-agents el 2026-12-17**. `save` admite `category` y `relations` (predicados CA-70), así que los hitos y las relaciones del ledger dejan de ir por `call`. Las candidatas traen lo que necesita `knowledge-curation.py propose`. Tiene cinco operaciones, `memory status`, `save`, `search`, `context` y `candidates` (con `ack`), con el transporte, los errores y los códigos de salida de la CLI v1. `version --json` añade `contracts.memory`. Todas funcionan sin cuenta. Lo cumplen `kairos-mem` de forma nativa y claude-mem con un adaptador del lado de custom-agents, que declara en `capabilities` lo que no puede hacer. La redacción y la cola existen en los dos plugins de forma deliberada, y los dos pasan `redaction-cases.json`.
 
 ## 6. Estructura del plugin multirruntime
 
@@ -385,8 +389,8 @@ Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h bas
 | ID | Pregunta | Propuesta |
 |---|---|---|
 | U-1 | ¿Entran las herramientas locales `code_*` (tree-sitter) en la v1.0.0? | **No.** Se quedan en la historia y, si se necesitan, vuelven como un plugin aparte |
-| U-3 | Almacén local: ¿JSONL con índice (vale con Node 20.12) o `node:sqlite` (obliga a subir el mínimo a Node 22.13)? | **JSONL** en la 1.0. Se cambia a `node:sqlite` detrás de la misma interfaz cuando Node 22 sea el mínimo |
-| U-4 | ¿Se conserva el resumen con IA opcional que hoy tiene el journal de custom-agents? | **Sí, opcional y apagado por defecto**, como hoy. El resumen por defecto es el determinista |
+| U-3 | Almacén local: ¿JSONL con índice (vale con Node 20.12) o `node:sqlite` (obliga a subir el mínimo a Node 22.13)? | **JSONL** en la 1.0. El usuario dejó la elección a la recomendación (2026-12-17). Se cambia a `node:sqlite` detrás de la misma interfaz cuando Node 22 sea el mínimo |
+| U-4 | ¿Se conserva el resumen con IA opcional que hoy tiene el journal de custom-agents? | **Sí, opcional y apagado por defecto** (usuario, 2026-12-17). El resumen por defecto es el determinista |
 | U-2 | ¿Se publica en npm además de en los marketplaces? | **Sí**, `@daycry/kairos-mem`. OpenCode lo necesita (§6.1), y además sirve para el uso sin plugin y para el descubrimiento por `PATH` |
 
 ## 11. Riesgos

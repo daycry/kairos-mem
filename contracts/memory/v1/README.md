@@ -1,6 +1,6 @@
 # Contrato del proveedor de memoria, versión 1
 
-> **Estado: borrador propuesto por kairos-mem el 2026-12-17**, pendiente de acordar con la sesión custom-agents. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
+> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
 
 ## Para qué sirve
 
@@ -25,7 +25,7 @@ Sin proveedor, custom-agents sigue funcionando con su ledger y su canon, sin mem
 
 ## Descubrimiento y versión
 
-El proveedor `kairos-mem` se encuentra como dice la CLI v1 (`KAIROS_MEM_BIN`, el `PATH` y `~/.kairos/install.json`). `kairos-mem version --json` añade, de forma aditiva, `"contracts": {"cli": "1", "memory": "1"}`. Un consumidor que no encuentre `memory: "1"` no usa este contrato.
+El proveedor `kairos-mem` se encuentra como dice la CLI v1 (`KAIROS_MEM_BIN`, el `PATH` y `~/.kairos/install.json`). `kairos-mem version --json` añade, de forma aditiva, `"contracts": {"cli": "1", "memory": "1"}`, **desde la primera versión que implemente este contrato**. custom-agents negocia por esa clave: si no encuentra `memory: "1"`, funciona como «sin proveedor».
 
 ## Operaciones
 
@@ -66,11 +66,14 @@ stdin:
   "files": ["lib/store.mjs"],
   "tags": ["kairos-mem"],
   "refs": [{ "type": "initiative", "id": "2026-12-16-identity-oauth" }, { "type": "task", "id": "T-30" }],
-  "source": { "plugin": "custom-agents", "id": "retro/2026-12-17-identity-oauth#3" }
+  "source": { "plugin": "custom-agents", "id": "retro/2026-12-17-identity-oauth#3" },
+  "category": "hito",
+  "relations": [{ "predicate": "toca", "subject": "T-30", "object": "lib/cli.mjs", "evidence_quote": "T-30 toca lib/cli.mjs" }]
 }
 ```
 
 - `kind` puede ser `decision`, `lesson`, `milestone`, `relation`, `note` o `summary`. Un proveedor que no conozca el `kind` lo guarda como `note`.
+- `category` (opcional, hasta 200 caracteres) y `relations` (opcional) son para los hitos y las relaciones del ledger, que dejan de ir por `call`. `relations` admite como mucho 30 elementos `{predicate, subject, object, evidence_quote}`. `predicate` tiene que ser de la lista cerrada de Kairos (CA-70 v1: `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en`, `afecta_a`), y `evidence_quote` tiene que aparecer literalmente en `body`. Las relaciones las genera custom-agents. Al sincronizar, el proveedor las traduce a `facts` y pasa `category` a `payload.category`. Un proveedor sin servidor las guarda con la entrada.
 - `source.plugin` y `source.id` forman la **clave de idempotencia**: guardar dos veces lo mismo devuelve la misma entrada. Si se guarda otra vez con un texto distinto, sustituye a la anterior y deja constancia (`replaced`).
 
 stdout: `{"id": "km_01J…", "created": true, "replaced": false, "synced": false}`. `synced` pasa a `true` solo si ya se ha subido. Si no, la subida queda en la cola y no es un error.
@@ -110,14 +113,17 @@ stdin de `candidates`: `{"min_sessions": 2, "cursor": null, "limit": 20}`. stdou
 ```json
 {
   "items": [
-    { "fingerprint": "c_9f2…", "category": "gotcha", "title": "…", "occurrences": 3,
-      "evidence": [{ "id": "km_01J…", "date": "2026-12-10", "session": "…" }] }
+    { "fingerprint": "c_9f2…", "category": "gotcha", "title": "…", "area": "auth",
+      "body": "Texto de la propuesta, ya redactado", "occurrences": 3,
+      "evidence": [{ "id": "km_01J…", "date": "2026-12-10", "session_id": "…", "file": "lib/tokens.mjs" }] }
   ],
   "cursor": "opaco"
 }
 ```
 
-`candidates ack` recibe por stdin `{"fingerprint": "c_9f2…", "decision": "accepted", "canon_id": "LES-031"}`. `decision` puede ser `accepted`, `rejected` o `deferred`. Lo llama custom-agents después de que `knowledge-curator` decida, para que el proveedor no vuelva a ofrecer esa candidata. Con `accepted`, el proveedor enlaza sus entradas con `canon_id`, pero no escribe el canon.
+custom-agents convierte cada candidata con `knowledge-curation.py propose`. Su `categoria`, `titulo`, `cuerpo`, `fuentes` y `tags` salen de `category`, `title`, `body`, `evidence` y `area`.
+
+`candidates ack` recibe por stdin `{"fingerprint": "c_9f2…", "decision": "accepted", "canon_id": "LES-031"}`. `decision` puede ser `accepted`, `rejected` o `deferred`. custom-agents lo llama con `deferred` después de `propose`, y con `accepted` y `canon_id` cuando `knowledge-curator` aprueba, para que el proveedor no vuelva a ofrecer esa candidata. Con `accepted`, el proveedor enlaza sus entradas con `canon_id`, pero no escribe el canon.
 
 ## Errores
 
@@ -132,9 +138,9 @@ Los de la CLI v1, con su forma y sus códigos de salida. En este contrato:
 
 Las operaciones locales nunca devuelven `expired`, `insufficient_scope`, `rejected` ni `uncertain`: los problemas de la sincronización se ven en `status.sync` y en `kairos-mem doctor`, y no bloquean a custom-agents.
 
-## Preguntas abiertas para custom-agents
+## Acuerdos con custom-agents (2026-12-17)
 
-1. ¿Te bastan los `kind` (`decision`, `lesson`, `milestone`, `relation`, `note`, `summary`) para lo que hoy envías a Kairos (hitos y relaciones del ledger)? ¿O los hitos y las relaciones deben seguir yendo por `call` a herramientas propias de Kairos?
-2. Candidatas: ¿`/retro` y `knowledge-curator` consumen el formato de `candidates` tal cual, o necesitan los campos de `knowledge-curation.py propose`?
-3. Adaptador de claude-mem: ¿qué operaciones crees que puede cumplir? Yo diría que `search` y `context` sí; `save`, solo si claude-mem expone una escritura; y `candidates`, no.
-4. Importación única del journal (`docs/knowledge/journal/`, CA-79): la hace `kairos-mem memory import-journal`, fuera de este contrato. ¿Hay que borrar el journal de custom-agents después, o lo dejas tú en el repositorio como histórico?
+1. Los hitos y las relaciones del ledger pasan por `save`, con `category` y `relations`. La traducción a `facts` de Kairos está solo en el proveedor. El canon sigue yendo por `call publish_document`.
+2. Las candidatas llevan `body`, `area` y `evidence` con `date`, `session_id` y `file`, que es lo que necesita `knowledge-curation.py propose`.
+3. Adaptador de claude-mem: `status`, `search` y `context`; `save` solo si claude-mem expone una escritura estable; `candidates`, no. Sin `save`, custom-agents no envía hitos a ese proveedor y lo dice en `/doctor`.
+4. `docs/knowledge/journal/` no se borra: tras la importación única queda como histórico de solo lectura, y borrarlo lo decide el usuario. La importación (`kairos-mem memory import-journal`, fuera de este contrato) no repite una entrada ya importada, porque la reconoce por el `session_id` de su frontmatter. Conserva la marca «conservada: …» de `## Avisos` y solo descarta lo que tiene firma positiva de basura (ver `docs/plan-extraccion.md` §5.4).
