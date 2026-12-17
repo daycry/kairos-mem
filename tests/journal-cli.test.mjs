@@ -42,7 +42,7 @@ describe('AI summary (opt-in)', () => {
     const capture = (cmd, args, options) => { seen = { args, input: options.input, guard: options.env.KAIROS_MEM_JOURNAL_IA };
       return runner({ resumen: 'clave: Sup3rS3cr3t0!!x', decisiones: 'una', pendientes: null })(); };
     const result = aiSummary(draftLike(), { env: withKey, runner: capture, claude: 'claude' });
-    assert.equal(result.resumen, 'clave: [secreto redactado]');
+    assert.equal(result.resumen, 'clave: [REDACTED]');
     assert.deepEqual([result.decisiones, result.pendientes], [['una'], []]);
     assert.match(seen.input, /^<datos>\n- Decisión: Decidimos A\n- Pendiente: Queda B\n<\/datos>\n$/);
     assert.equal(seen.args.join(' ').includes('Decidimos A'), false);  // never in argv

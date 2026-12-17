@@ -17,6 +17,8 @@
   "files": [
     "bin/",
     "lib/",
+    "legacy/0.4/lib/privacy.mjs",
+    "legacy/0.4/lib/errors.mjs",
     "contracts/",
     "vendor/",
     "hooks/",

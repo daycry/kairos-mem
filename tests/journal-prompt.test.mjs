@@ -166,8 +166,11 @@ describe('redaction and clipping', () => {
     assert.deepEqual(records[0].decisiones, [`Decidimos usar el token ${REDACTED} para el runner de CI.`]);
     assert.deepEqual(records[5].pendientes, ['queda pendiente el ratio de tokens por hora (479326) y el password reset flow; clave: FTS5']);
     assert.equal(redact('api_key=AKIAIOSFODNN7EXAMPLE1'), `api_key=${REDACTED}`);
-    assert.equal(redact('Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'), `Bearer ${REDACTED}`);
-    for (const clean of ['token=abc', 'tokens: 479326', 'password reset flow', 'clave: FTS5', 'el secret manager de AWS', 'ratio 300000 tokens/hora']) {
+    // The shared Kairos corpus is the authority (redaction-cases.json): it drops the Bearer prefix too
+    // and treats even a short `token=` value as a secret, where custom-agents kept them.
+    assert.equal(redact('Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'), REDACTED);
+    assert.equal(redact('token=abc'), `token=${REDACTED}`);
+    for (const clean of ['tokens: 479326', 'password reset flow', 'clave: FTS5', 'el secret manager de AWS', 'ratio 300000 tokens/hora']) {
       assert.equal(redact(clean), clean, clean);
     }
   });
@@ -183,7 +186,9 @@ describe('redaction and clipping', () => {
 
   test('a private key without its END is redacted to the end', () => {
     const text = capturableText('antes -----BEGIN OPENSSH PRIVATE KEY-----\nAAAAsecretbody sin final');
-    assert.equal(text, `antes ${REDACTED}`);
+    // The corpus refuses an unclosed private key block (invalid_private_key_block): fail-closed, the
+    // whole turn becomes the marker.
+    assert.equal(text, REDACTED);
   });
 });
 

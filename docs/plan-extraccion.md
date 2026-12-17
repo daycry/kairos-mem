@@ -403,6 +403,8 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - **Contratos:** vendorizados en `vendor/kairos/` con su commit cada uno: `redaction-cases.json`, `mcp-tool-permissions.json`, `limit-messages.json` (de `feat/oauth-identity` `1acb780`) y `mcp-write-tools.json` (de `main` `a86e61e`).
 - **Pruebas:** las del 0.4 pasan en `legacy/0.4/` con `npm run test:legacy` (934), y la CI las ejecuta en un job propio. F2 llevará a `lib/` las piezas que se integran, empezando por `privacy.mjs` en lugar del redactor provisional.
 
+**F2, primer paso** (2026-12-17): el redactor provisional desaparece. `lib/redact.mjs` usa el motor `privacy.mjs` del cliente, que pasa los 708 casos del corpus compartido de Kairos más los 2 de error (fail-closed). Encima añade una sola regla que el journal de custom-agents garantizaba y el corpus no cubre: «clave» y «contraseña» con un valor mixto. El marcador pasa a ser `[REDACTED]`, el del corpus. `privacy.mjs` sigue en `legacy/0.4/lib/` y entra en el paquete npm hasta que T-29 retire la copia del runtime del 0.4, que todavía lo carga desde ahí.
+
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
 ## 10. Preguntas
