@@ -350,7 +350,7 @@ describe('other commands', () => {
     assert.equal(result.exit, 0);
     assert.equal(result.json, undefined);
     const record = JSON.parse(readFileSync(join(home, '.kairos', 'install.json'), 'utf8'));
-    assert.deepEqual(record, { bin: BIN, version: PACKAGE.version, contract: '1', installed_via: 'plugin' });
+    assert.deepEqual(record, { bin: BIN, node: process.execPath, version: PACKAGE.version, contract: '1', installed_via: 'plugin' });
   });
 
   test('any other hook event is a no-op until capture lands', async () => {
@@ -368,10 +368,23 @@ describe('discovery', () => {
     assert.equal(findKairosMem({ env: { PATH: empty }, home: kairosHome }), null);
     recordInstallation({ bin: BIN, version: PACKAGE.version, contract: '1', installedVia: 'plugin' }, { home: kairosHome });
     assert.deepEqual(findKairosMem({ env: { PATH: empty }, home: kairosHome }), { source: 'install', command: [process.execPath, BIN] });
-    const onPath = join(pathDir, process.platform === 'win32' ? 'kairos-mem.cmd' : 'kairos-mem');
+    if (process.platform === 'win32') {
+      // An npm shim is never run through cmd.exe: the script it wraps runs with Node.
+      const shim = join(pathDir, 'kairos-mem.cmd');
+      writeFileSync(shim, '@ECHO off\r\nfoo & whoami\r\n');
+      assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD' }, home: kairosHome }), { source: 'install', command: [process.execPath, BIN] });
+      mkdirSync(join(pathDir, 'node_modules', '@daycry', 'kairos-mem', 'bin'), { recursive: true });
+      const script = join(pathDir, 'node_modules', '@daycry', 'kairos-mem', 'bin', 'kairos-mem.mjs');
+      writeFileSync(script, '');
+      writeFileSync(shim, '@IF EXIST "%dp0%\\node.exe" (\r\n  "%_prog%"  "%dp0%\\node_modules\\@daycry\\kairos-mem\\bin\\kairos-mem.mjs" %*\r\n)\r\n');
+      assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD' }, home: kairosHome }), { source: 'path', command: [process.execPath, script] });
+      assert.deepEqual(findKairosMem({ env: { KAIROS_MEM_BIN: shim }, home: kairosHome }), { source: 'env', command: [process.execPath, script] });
+      rmSync(shim);
+    }
+    const onPath = join(pathDir, process.platform === 'win32' ? 'kairos-mem.exe' : 'kairos-mem');
     writeFileSync(onPath, '');
-    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD' }, home: kairosHome }), { source: 'path', command: [onPath] });
-    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.CMD', KAIROS_MEM_BIN: BIN }, home: kairosHome }), { source: 'env', command: [process.execPath, BIN] });
+    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.EXE;.CMD' }, home: kairosHome }), { source: 'path', command: [onPath] });
+    assert.deepEqual(findKairosMem({ env: { PATH: pathDir, PATHEXT: '.EXE;.CMD', KAIROS_MEM_BIN: BIN }, home: kairosHome }), { source: 'env', command: [process.execPath, BIN] });
     assert.equal(findKairosMem({ env: { KAIROS_MEM_BIN: join(home, 'missing') }, home: kairosHome }), null);
     rmSync(onPath);
   });

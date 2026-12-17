@@ -6,7 +6,7 @@ Es la interfaz que usan otros plugins, como custom-agents, para hablar con Kairo
 
 ## Descubrimiento
 
-Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Si la ruta encontrada acaba en `.mjs`, `.cjs` o `.js`, se ejecuta con Node. `@daycry/kairos-mem/discover` (`findKairosMem`) implementa este orden. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
+Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Si la ruta encontrada acaba en `.mjs`, `.cjs` o `.js`, se ejecuta con Node. **Un `.cmd` o un `.bat` no se ejecuta nunca**: en Windows pasan siempre por `cmd.exe`, que no escapa `&`, `^` ni `%` (CWE-78), y matar `cmd.exe` al vencer un plazo deja colgado el `node` nieto. De un shim de npm se ejecuta con Node el script que envuelve; si no se encuentra, ese candidato no se puede usar. `~/.kairos/install.json` guarda en `bin` la ruta absoluta del `.mjs` de entrada (`bin/kairos-mem.mjs` del paquete o del plugin) y en `node` la de `process.execPath`, y nunca un shim. `@daycry/kairos-mem/discover` (`findKairosMem`) implementa todo esto. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
 
 ## Comandos
 

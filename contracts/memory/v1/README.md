@@ -138,9 +138,21 @@ Los de la CLI v1, con su forma y sus códigos de salida. En este contrato:
 
 Las operaciones locales nunca devuelven `expired`, `insufficient_scope`, `rejected` ni `uncertain`: los problemas de la sincronización se ven en `status.sync` y en `kairos-mem doctor`, y no bloquean a custom-agents.
 
+## Extensión: enriquecedores (`enricher: "1"`)
+
+Un plugin puede añadir a las entradas de sesión datos de su dominio que el proveedor no conoce. custom-agents, por ejemplo, añade la iniciativa, las tareas que cambiaron de estado y los marcadores del usage-meter. `version --json` lo anuncia en `contracts.enricher: "1"`.
+
+- **Registro.** El plugin escribe `~/.kairos/enrichers/<nombre>.json` con `{"command": ["<ejecutable absoluto>", "<script absoluto>", …], "contract": "1"}`. `command` es una lista argv. Nunca es una cadena, nunca un `.cmd` o `.bat`, y se ejecuta sin shell.
+- **Cuándo.** Solo al materializar una sesión, nunca en el teardown de `SessionEnd`.
+- **Entrada por stdin.** `{"root", "session_id", "captured_at", "ficheros_tocados"}`. Nunca lleva texto del turno, decisiones ni pendientes.
+- **Salida por stdout.** `{"iniciativa", "regla_iniciativa", "tareas_cambiadas", "marcadores_cerrados"}`. El proveedor valida tipos y longitudes y lo redacta antes de guardarlo.
+- **Plazo de 2 s.** Si se vence, el proveedor mata el árbol de procesos entero. Un plazo vencido, un fallo o un JSON inválido no bloquean ni pierden la sesión: la entrada se materializa sin esos campos y con un aviso del motivo.
+- **Responsables.** El `/setup` de custom-agents escribe el registro solo si detecta `contracts.memory`, y su `/doctor` lo comprueba. Las reglas de la iniciativa y sus pruebas son de custom-agents.
+
 ## Acuerdos con custom-agents (2026-12-17)
 
 1. Los hitos y las relaciones del ledger pasan por `save`, con `category` y `relations`. La traducción a `facts` de Kairos está solo en el proveedor. El canon sigue yendo por `call publish_document`.
 2. Las candidatas llevan `body`, `area` y `evidence` con `date`, `session_id` y `file`, que es lo que necesita `knowledge-curation.py propose`.
 3. Adaptador de claude-mem: `status`, `search` y `context`; `save` solo si claude-mem expone una escritura estable; `candidates`, no. Sin `save`, custom-agents no envía hitos a ese proveedor y lo dice en `/doctor`.
+5. El enriquecedor (opción A) y sus condiciones, según la sección anterior. `import-journal` lo importa todo sin la marca del filtro. `depurar --legacy` solo lista lo que tiene firma de basura salvo la marca, y borrarlo exige la confirmación explícita del usuario en cada ejecución.
 4. `docs/knowledge/journal/` no se borra: tras la importación única queda como histórico de solo lectura, y borrarlo lo decide el usuario. La importación (`kairos-mem memory import-journal`, fuera de este contrato) no repite una entrada ya importada, porque la reconoce por el `session_id` de su frontmatter. Conserva la marca «conservada: …» de `## Avisos` y solo descarta lo que tiene firma positiva de basura (ver `docs/plan-extraccion.md` §5.4).
