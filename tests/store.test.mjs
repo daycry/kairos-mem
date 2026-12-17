@@ -1,0 +1,236 @@
+// The local memory store (L1): partitions, idempotent saves, curation fields, forgetting for
+// good, crash tolerance, the index cache and the writer lock across processes.
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ContractError } from '../lib/errors.mjs';
+import { openStore, partitionFor } from '../lib/store.mjs';
+
+let home, env, repo;
+const STORE = fileURLToPath(new URL('../lib/store.mjs', import.meta.url));
+
+const note = (id, extra = {}) => ({ kind: 'decision', title: `Decision ${id}`, body: `Body of ${id}`, area: 'auth',
+  files: ['lib/tokens.mjs'], source: { plugin: 'custom-agents', id }, ...extra });
+
+const usage = fn => assert.throws(fn, error => error instanceof ContractError && error.code === 'usage');
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-store-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  repo = join(home, 'repo');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  mkdirSync(join(repo, 'src', 'deep'), { recursive: true });
+});
+
+describe('partitions', () => {
+  test('without a binding, the git root decides, from any subdirectory', () => {
+    const top = partitionFor(repo, env), deep = partitionFor(join(repo, 'src', 'deep'), env);
+    assert.match(top.key, /^local-[0-9a-f]{16}$/);
+    assert.equal(deep.key, top.key);
+    assert.equal(top.project_id, null);
+  });
+
+  test('with a binding, project and instance decide', () => {
+    mkdirSync(join(repo, '.kairos'));
+    const bind = url => writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url, project_id: 'my-project' }));
+    bind('https://a.example.com');
+    const a = partitionFor(repo, env);
+    bind('https://b.example.com');
+    const b = partitionFor(repo, env);
+    assert.match(a.key, /^my-project--[0-9a-f]{16}$/);
+    assert.notEqual(a.key, b.key);
+  });
+
+  test('the store lives in the private state directory, never in the repository', () => {
+    const store = openStore(repo, { env });
+    store.put(note('n1'));
+    assert.ok(store.dir.startsWith(process.platform === 'win32' ? env.LOCALAPPDATA : env.XDG_STATE_HOME));
+    assert.equal(existsSync(join(repo, '.kairos')), false);
+  });
+});
+
+describe('saving', () => {
+  test('a new entry gets a stable id, version 1 and pending sync', () => {
+    const { entry, created, replaced } = openStore(repo, { env }).put(note('n1'));
+    assert.match(entry.id, /^km_[0-9A-HJKMNP-TV-Z]{26}$/);
+    assert.deepEqual([created, replaced, entry.version, entry.validation_status, entry.sync.state], [true, false, 1, 'observed', 'pending']);
+  });
+
+  test('the same source with the same content changes nothing', () => {
+    const store = openStore(repo, { env });
+    const first = store.put(note('n1'));
+    const again = store.put(note('n1'));
+    assert.deepEqual([again.created, again.replaced, again.entry.id, again.entry.version], [false, false, first.entry.id, 1]);
+    assert.equal(store.list().length, 1);
+  });
+
+  test('the same source with other content is a new version of the same entry', () => {
+    const store = openStore(repo, { env });
+    const first = store.put(note('n1'));
+    const second = store.put(note('n1', { body: 'Corrected body of n1' }));
+    assert.deepEqual([second.created, second.replaced, second.entry.id, second.entry.version], [false, true, first.entry.id, 2]);
+    assert.equal(second.entry.created_at, first.entry.created_at);
+    assert.equal(store.get(first.entry.id).body, 'Corrected body of n1');
+    assert.equal(store.list().length, 1);
+  });
+
+  test('an unknown kind is kept as a note', () => {
+    assert.equal(openStore(repo, { env }).put(note('n1', { kind: 'gossip' })).entry.kind, 'note');
+  });
+
+  test('relations use the closed predicates and quote the body literally', () => {
+    const store = openStore(repo, { env });
+    const body = 'T-30 toca lib/cli.mjs';
+    const ok = store.put(note('h1', { kind: 'milestone', category: 'hito', body,
+      relations: [{ predicate: 'toca', subject: 'T-30', object: 'lib/cli.mjs', evidence_quote: 'T-30 toca lib/cli.mjs' }] }));
+    assert.equal(ok.entry.relations.length, 1);
+    usage(() => store.put(note('h2', { body, relations: [{ predicate: 'likes', subject: 'a', object: 'b', evidence_quote: 'T-30' }] })));
+    usage(() => store.put(note('h3', { body, relations: [{ predicate: 'toca', subject: 'a', object: 'b', evidence_quote: 'not in the body' }] })));
+    usage(() => store.put(note('h4', { body, relations: Array.from({ length: 31 }, () => ({ predicate: 'toca', subject: 'a', object: 'b', evidence_quote: 'T-30' })) })));
+  });
+
+  for (const [label, input] of [
+    ['a missing title', note('x', { title: '' })],
+    ['a missing source', { kind: 'note', title: 't', body: '' }],
+    ['a body that is not text', note('x', { body: 42 })],
+    ['a title that is too long', note('x', { title: 'x'.repeat(301) })],
+    ['too many files', note('x', { files: Array.from({ length: 101 }, (_, i) => `f${i}`) })],
+    ['an array instead of an object', []],
+  ]) test(`${label} is a usage error`, () => usage(() => openStore(repo, { env }).put(input)));
+});
+
+describe('curation fields', () => {
+  test('validation, promotion and canon id change through patch, in a new version', () => {
+    const store = openStore(repo, { env });
+    const { entry } = store.put(note('n1'));
+    const patched = store.patch(entry.id, { validation_status: 'validated', promoted: 'rule', canon_id: 'LES-031' });
+    assert.deepEqual([patched.version, patched.validation_status, patched.promoted, patched.canon_id], [2, 'validated', 'rule', 'LES-031']);
+    assert.equal(store.get(entry.id).validation_status, 'validated');
+    usage(() => store.patch(entry.id, { validation_status: 'true' }));
+    usage(() => store.patch(entry.id, { body: 'sneaky' }));
+    assert.equal(store.patch('km_missing', { promoted: 'rule' }), null);
+  });
+
+  test('a superseded entry leaves the default listing', () => {
+    const store = openStore(repo, { env });
+    const old = store.put(note('old')).entry, fresh = store.put(note('new')).entry;
+    store.patch(old.id, { superseded_by: fresh.id });
+    assert.deepEqual(store.list().map(item => item.id), [fresh.id]);
+    assert.equal(store.list({ includeSuperseded: true }).length, 2);
+    usage(() => store.patch(fresh.id, { superseded_by: fresh.id }));
+    usage(() => store.patch(fresh.id, { superseded_by: 'km_missing' }));
+  });
+});
+
+describe('forgetting', () => {
+  test('removes every version of the text from disk', () => {
+    const store = openStore(repo, { env });
+    const secret = 'unique-forget-marker-' + Date.now();
+    const { entry } = store.put(note('n1', { body: secret }));
+    store.put(note('n1', { body: secret + ' v2' }));
+    store.put(note('n2'));
+    assert.equal(store.forget(entry.id), true);
+    assert.equal(readFileSync(store.file, 'utf8').includes(secret), false);
+    assert.equal(store.get(entry.id), null);
+    assert.equal(store.list().length, 1);
+    assert.equal(store.forget(entry.id), false);
+  });
+});
+
+describe('durability and the index', () => {
+  test('a line cut by a crash is ignored and dropped by the next write', () => {
+    const store = openStore(repo, { env });
+    store.put(note('n1'));
+    appendFileSync(store.file, '{"id":"km_cut","title":"' + 'half'.repeat(500));  // longer than the next entry
+    assert.equal(store.list().length, 1);
+    store.put(note('n2'));
+    assert.equal(store.list().length, 2);
+    assert.equal(readFileSync(store.file, 'utf8').includes('half'), false);
+  });
+
+  test('a damaged complete line does not hide the others', () => {
+    const store = openStore(repo, { env });
+    store.put(note('n1'));
+    appendFileSync(store.file, 'not json\n');
+    store.put(note('n2'));
+    assert.equal(store.list().length, 2);
+  });
+
+  test('the index is a cache: deleted, it is rebuilt with the same content', () => {
+    const store = openStore(repo, { env });
+    for (const id of ['a', 'b', 'c']) store.put(note(id));
+    const before = store.list();
+    rmSync(store.indexFile);
+    assert.deepEqual(store.list(), before);
+    assert.ok(existsSync(store.indexFile));
+  });
+
+  test('another process appending is seen through the cached index', () => {
+    const one = openStore(repo, { env }), two = openStore(repo, { env });
+    one.put(note('a'));
+    assert.equal(two.list().length, 1);
+    one.put(note('b'));
+    assert.equal(two.list().length, 2);
+  });
+
+  test('compaction keeps the latest versions and the same ids', () => {
+    const store = openStore(repo, { env });
+    const { entry } = store.put(note('a'));
+    store.put(note('a', { body: 'v2' }));
+    store.patch(entry.id, { validation_status: 'validated' });
+    assert.equal(store.compact(), 1);
+    assert.equal(readFileSync(store.file, 'utf8').trim().split('\n').length, 2);  // header and one entry
+    assert.deepEqual([store.get(entry.id).body, store.get(entry.id).validation_status], ['v2', 'validated']);
+  });
+
+  test('stats count live entries and the newest date', () => {
+    const store = openStore(repo, { env, now: () => Date.parse('2026-12-17T10:00:00Z') });
+    assert.deepEqual(store.stats(), { entries: 0, last_entry_at: null });
+    store.put(note('a'));
+    assert.deepEqual(store.stats(), { entries: 1, last_entry_at: '2026-12-17T10:00:00Z' });
+  });
+});
+
+describe('the writer lock', () => {
+  test('a live holder makes a writer give up with transient after its deadline', () => {
+    const store = openStore(repo, { env, lockTimeoutMs: 100 });
+    store.ensure();
+    writeFileSync(store.lockFile, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() }));
+    assert.throws(() => store.put(note('a')), error => error instanceof ContractError && error.code === 'transient');
+    rmSync(store.lockFile);
+  });
+
+  test('the lock of a process that died is taken over at once', async () => {
+    const child = spawn(process.execPath, ['-e', '']);
+    await once(child, 'close');
+    const store = openStore(repo, { env, lockTimeoutMs: 100 });
+    store.ensure();
+    writeFileSync(store.lockFile, JSON.stringify({ pid: child.pid, host: hostname(), at: Date.now(), token: 'dead' }));
+    assert.equal(store.put(note('a')).created, true);
+    assert.equal(existsSync(store.lockFile), false);
+  });
+
+  test('a stale lock is taken over', () => {
+    const store = openStore(repo, { env, lockTimeoutMs: 100 });
+    store.ensure();
+    writeFileSync(store.lockFile, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() - 60000 }));
+    assert.equal(store.put(note('a')).created, true);
+  });
+
+  test('four processes writing at once lose nothing', async () => {
+    const script = `const { openStore } = await import(${JSON.stringify('file:///' + STORE.replaceAll('\\', '/'))});
+      const store = openStore(process.argv[1], { env: JSON.parse(process.argv[2]), lockTimeoutMs: 60000 });
+      while (Date.now() < Number(process.argv[4])) {}  // start together
+      for (let i = 0; i < 150; i++) store.put({ kind: 'note', title: 't' + i, body: 'b', source: { plugin: 'p', id: process.argv[3] + i } });`;
+    const start = Date.now() + 1500;
+    const run = tag => { const child = spawn(process.execPath, ['--input-type=module', '-e', script, repo, JSON.stringify(env), tag, String(start)], { stdio: 'inherit' }); return once(child, 'close'); };
+    const codes = (await Promise.all(['a', 'b', 'c', 'd'].map(run))).map(([code]) => code);
+    assert.deepEqual(codes, [0, 0, 0, 0]);
+    assert.equal(openStore(repo, { env }).list().length, 600);
+  });
+});
