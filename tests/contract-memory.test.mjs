@@ -119,3 +119,13 @@ describe('the real commands', () => {
     assert.equal(openStore(repo, { env }).get(saved.id).relations.length, 1);
   });
 });
+
+test('save drops <private> blocks before storing, not only their text', async () => {
+  const { save } = await import('../lib/memory/provider.mjs');
+  const home = mkdtempSync(join(tmpdir(), 'kairos-mem-private-'));
+  mkdirSync(join(home, 'repo', '.git'), { recursive: true });
+  const store = openStore(join(home, 'repo'), { env: { LOCALAPPDATA: join(home, 'l'), XDG_STATE_HOME: join(home, 's') } });
+  assert.throws(() => save(store, { kind: 'note', title: '<private>x</private>', source: { plugin: 'p', id: '1' } }), /title is empty/);
+  const { id } = save(store, { kind: 'note', title: 'Nota', body: 'a <private>x</private> b', source: { plugin: 'p', id: '2' } });
+  assert.equal(store.get(id).body, 'a  b');
+});

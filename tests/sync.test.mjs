@@ -129,6 +129,22 @@ describe('failures', () => {
     assert.equal(remembered()[0].event_id, first.event_id);
   });
 
+  test('an uncertain upload resends exactly the same event, even after a local change', async () => {
+    const entry = save('h1', { body: 'T-1 toca a.js', relations: [] });
+    kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();
+    assert.equal((await pass()).uncertain, 1);
+    const first = remembered()[0];
+    correct(store, entry.id, { body: 'T-1 toca z.js' });
+    kairos.reset();
+    kairos.state.tool = name => name === 'event_status' ? { result: { content: [], structuredContent: { found: false, event_id: first.event_id }, isError: false } } : accepted();
+    await pass();
+    await pass();
+    const [resent, next] = remembered();
+    assert.deepEqual(resent, first);
+    assert.deepEqual([next.version, next.item_id], [2, first.item_id]);  // the change follows as the next version
+    assert.match(next.payload.content, /z\.js/);
+  });
+
   test('a receipt found by event_status reconciles without sending again', async () => {
     session('s1');
     kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();

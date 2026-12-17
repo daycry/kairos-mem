@@ -75,6 +75,8 @@ test('a callback with a foreign state is discarded; the login waits for its own'
     assert.equal((await fetch(bad)).status, 400);
     const otherIss = new URL(location); otherIss.searchParams.set('iss', 'https://evil.example.com');
     assert.equal((await fetch(otherIss)).status, 400);
+    const otherPath = new URL(location); otherPath.pathname = '/other';
+    assert.equal((await fetch(otherPath)).status, 404);  // only the exact /callback, even with a valid state
     await fetch(location);
   };
   assert.equal((await login({ url: kairos.url, env, browser: forged })).status, 'logged_in');
@@ -127,4 +129,14 @@ test('as commands: login --device from the project binding, then status, then lo
   assert.equal((await cli('logout', '--json')).json.revoked, true);
   assert.equal((await cli('status', '--json')).json.logged_in, false);
   assert.equal((await cli('login', '--scope', 'admin')).code, 64);
+});
+
+test('the browser opens without a shell: the URL is one argument, & included', async () => {
+  const { browserCommand } = await import('../lib/auth/login.mjs');
+  const url = 'https://kairos.example.test/oauth/authorize?a=1&b=2';
+  for (const [platform, command] of [['win32', 'explorer.exe'], ['darwin', 'open'], ['linux', 'xdg-open']]) {
+    const [bin, args, options] = browserCommand(url, platform);
+    assert.deepEqual([bin, args], [command, [url]]);
+    assert.equal(options.shell, undefined);
+  }
 });

@@ -5,7 +5,7 @@ import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,6 +108,20 @@ describe('where it captures (U-5) and the opt-outs', () => {
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, capture: 'off' }));
     assert.equal(capture('tres'), null);
     assert.deepEqual(readdirSync(journalDirs(repo, env).prompts), []);
+  });
+
+  test('turning it off never purges through a link out of the private state', () => {
+    capture('uno');
+    const prompts = journalDirs(repo, env).prompts;
+    const outside = join(home, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'x.log'), 'ajeno');
+    rmSync(prompts, { recursive: true, force: true });
+    symlinkSync(outside, prompts, 'junction');
+    mkdirSync(join(repo, '.kairos'));
+    writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, capture: 'off' }));
+    assert.equal(capture('dos'), null);
+    assert.equal(existsSync(join(outside, 'x.log')), true);
   });
 
   test('capture "off" for the user applies to every project', () => {

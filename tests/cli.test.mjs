@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -428,4 +429,25 @@ describe('discovery', () => {
     assert.equal(findKairosMem({ env: { KAIROS_MEM_BIN: join(home, 'missing') }, home: kairosHome }), null);
     rmSync(onPath);
   });
+});
+
+test('a token never leaves in an error: the typed object and the stderr stack are scrubbed', async () => {
+  const { ContractError } = await import('../lib/errors.mjs');
+  const { run } = await import('../lib/cli.mjs');
+  const secret = 'mpo_TEST_' + 'f'.repeat(24);
+  assert.equal(JSON.stringify(new ContractError('transient', `x ${secret} y`).toJSON([secret])).includes(secret), false);
+  const home = mkdtempSync(join(tmpdir(), 'kairos-mem-scrub-'));
+  const root = join(home, 'repo');
+  mkdirSync(join(root, '.kairos'), { recursive: true });
+  writeFileSync(join(root, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: 'https://kairos.example.test', project_id: 'demo' }));
+  let err = '';
+  // A bug after the token is known (here the clock throws on its second read) reaches the stderr stack.
+  let reads = 0;
+  const result = await run(['call', 'search', '--json'], { cwd: root, stdin: Readable.from([Buffer.from('{"query":"x"}')]), stderr: { write: text => { err += text; } },
+    env: { ...process.env, KAIROS_MEM_TOKEN: secret, KAIROS_MEM_RESOURCE: 'https://kairos.example.test', LOCALAPPDATA: join(home, 'l'), XDG_STATE_HOME: join(home, 's') },
+    now: () => { if (++reads > 1) throw new RangeError(`boom ${secret}`); return Date.now(); } });
+  assert.equal(result.stdout.error.code, 'transient');
+  assert.match(err, /unexpected error: RangeError: boom \[redacted\]/);
+  assert.equal(JSON.stringify(result.stdout).includes(secret), false);
+  assert.equal(err.includes(secret), false);
 });
