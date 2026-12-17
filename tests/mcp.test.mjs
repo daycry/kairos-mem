@@ -245,6 +245,12 @@ test('doctor finishes within one second when the dispatcher accepts IPC but hang
 
 // T-100 S2-3: the ACL is read as SDDL (`icacls /save`), whose account field is a SID or its SDDL alias in every language of Windows. The listing of icacls (names in
 // the language of the system, here German) is never what decides.
+// icacls with an ACL that grants nothing broad, for the tests that look at something else
+function closedAcl(command, args) {
+  fs.writeFileSync(args[2], 'key\r\nD:PAI(A;;FA;;;SY)(A;;FA;;;BA)\r\n', 'utf16le');
+  return '';
+}
+
 function aclTool(t, keyFile, sddl) {
   return t.mock.method(childProcess, 'execFileSync', (command, args) => {
     assert.match(command, /\\System32\\icacls\.exe$/i, 'an absolute path, never a lookup through the current directory');
@@ -279,13 +285,17 @@ test('Windows doctor recognises the broad accounts by SID whatever the language'
     // fix2 of T-100: Guests and the Domain Users of any domain; the other types of an allowing entry; each right that reads, writes, appends, executes or takes the
     // file on its own; and a right this code does not know, which counts as access
     '(A;;FA;;;BG)', '(A;;FR;;;S-1-5-32-546)', '(A;;FR;;;DU)', '(A;;FR;;;S-1-5-21-1-2-3-513)', '(OA;;FA;;;WD)', '(ZA;;FA;;;WD)', '(XA;;FA;;;WD;(@User.x == "a"))',
-    '(A;;CC;;;WD)', '(A;;DC;;;WD)', '(A;;LC;;;WD)', '(A;;WP;;;WD)', '(A;;WO;;;WD)', '(A;;ZZ;;;WD)', '(A;;RCX;;;WD)', '(A;;;;;WD)'];
+    '(A;;CC;;;WD)', '(A;;DC;;;WD)', '(A;;LC;;;WD)', '(A;;WP;;;WD)', '(A;;WO;;;WD)', '(A;;ZZ;;;WD)', '(A;;RCX;;;WD)', '(A;;;;;WD)',
+    // fix3 of T-100: Interactive, Network, the application packages, the local-account groups, This Organization and the Domain Guests and Computers
+    '(A;;FA;;;IU)', '(A;;FA;;;S-1-5-4)', '(A;;FA;;;NU)', '(A;;FA;;;S-1-5-2)', '(A;;FA;;;AC)', '(A;;FA;;;S-1-15-2-1)', '(A;;FA;;;S-1-15-2-2)', '(A;;FA;;;S-1-5-113)',
+    '(A;;FA;;;S-1-5-114)', '(A;;FA;;;S-1-5-15)', '(A;;FR;;;DG)', '(A;;FR;;;DC)', '(A;;FR;;;S-1-5-21-1-2-3-514)', '(A;;FR;;;S-1-5-21-1-2-3-515)'];
   for (entry of broad) {
     const result = await doctor(f.root);
     assert.deepEqual(result.warnings, ['key_file_acl_open'], entry);
   }
   const narrow = ['', '(D;;FA;;;WD)', '(A;OICIIO;FA;;;WD)', '(A;;0x100000;;;WD)', '(A;;RC;;;AU)', '(A;;FA;;;S-1-5-21-1-2-3-500)', '(A;;FA;;;S-1-5-21-1-2-3-1513)',
-    '(A;;FA;;;S-1-5-21-1-2-3-513-1)', '(A;;ZZ;;;BA)', 'S:AI(AU;SA;FA;;;WD)'];
+    '(A;;FA;;;S-1-5-21-1-2-3-513-1)', '(A;;ZZ;;;BA)', 'S:AI(AU;SA;FA;;;WD)',
+    '(A;;FA;;;S-1-5-21-1-2-3-516)', '(A;;FA;;;S-1-5-5-0-1)', '(A;;FA;;;S-1-15-2-3)'];
   for (entry of narrow) {
     const result = await doctor(f.root);
     assert.equal(result.status, 'configured', entry);
@@ -314,6 +324,52 @@ test('Windows doctor warns of a null DACL and of an ACL it cannot read', async t
   assert.equal(tool.mock.callCount(), open.length + closed.length);
 });
 
+test('Windows doctor treats a broad owner without a restrictive Owner Rights entry as broad access', async t => {
+  // C5 of fix3 of T-100: the owner has WRITE_DAC implicitly, so a broad owner can give anyone anything; an entry for OW takes that implicit right away
+  const f = installed(t);
+  windowsDoctor(t, f.keyFile);
+  let sddl;
+  const tool = aclTool(t, f.keyFile, () => sddl);
+  const open = ['O:BUG:SYD:PAI(A;;FA;;;SY)(A;;FA;;;BA)', 'O:WDD:PAI(A;;FA;;;SY)', 'O:DUD:PAI(A;;FA;;;SY)', 'O:S-1-5-11D:PAI(A;;FA;;;SY)', 'O:S-1-5-21-1-2-3-513D:PAI(A;;FA;;;SY)',
+    'O:AUD:PAI(A;;FA;;;SY)(D;;FA;;;OW)(A;;FA;;;OW)', 'O:BUD:PAI(A;;FA;;;SY)(A;;FA;;;OW)', 'O:BUD:PAI(A;;FR;;;S-1-3-4)', 'O:BUD:PAI(A;;FA;;;SY)(A;;RC;;;OW)(A;;FA;;;OW)'];
+  for (sddl of open) {
+    const result = await doctor(f.root);
+    assert.deepEqual(result.warnings, ['key_file_acl_open'], sddl);
+  }
+  const closed = ['O:BAD:PAI(A;;FA;;;SY)', 'O:SYD:PAI(A;;FA;;;SY)', 'O:S-1-5-21-1-2-3-1001D:PAI(A;;FA;;;SY)', 'O:BUD:PAI(A;;FA;;;SY)(A;;RC;;;OW)',
+    'O:BUD:PAI(A;;FA;;;SY)(D;;FA;;;OW)', 'O:WDD:PAI(A;;FA;;;SY)(A;;RC;;;S-1-3-4)', 'O:BAD:PAI(A;;FA;;;SY)(A;;FR;;;OW)'];
+  for (sddl of closed) {
+    const result = await doctor(f.root);
+    assert.equal(result.warnings, undefined, sddl);
+  }
+  assert.equal(tool.mock.callCount(), open.length + closed.length);
+});
+
+test('Windows doctor warns that the ACL is unknown when icacls fails, times out or writes nothing', async t => {
+  // C4 of fix3 of T-100: it used to say nothing
+  const f = installed(t);
+  windowsDoctor(t, f.keyFile);
+  const failures = {
+    'non-zero exit': () => { throw Object.assign(Error('Command failed'), { status: 5 }); },
+    'time out': () => { throw Object.assign(Error('spawnSync icacls.exe ETIMEDOUT'), { code: 'ETIMEDOUT' }); },
+    'no file written': () => '',
+  };
+  for (const [why, behaviour] of Object.entries(failures)) {
+    const tool = t.mock.method(childProcess, 'execFileSync', behaviour);
+    const result = await doctor(f.root);
+    assert.deepEqual(result.warnings, ['key_file_acl_unknown'], why);
+    assert.equal(result.status, 'configured', why + ': a warning, never a failure');
+    assert.equal(JSON.stringify(result).includes(f.secret), false);
+    tool.mock.restore();
+  }
+  process.env.SystemRoot = 'Z:\\no\\such';
+  try {
+    const odd = t.mock.method(childProcess, 'execFileSync', command => { throw Object.assign(Error('ENOENT ' + command), { code: 'ENOENT' }); });
+    assert.deepEqual((await doctor(f.root)).warnings, ['key_file_acl_unknown'], 'an odd SystemRoot');
+    odd.mock.restore();
+  } finally { delete process.env.SystemRoot; }
+});
+
 test('Windows doctor detects named and configured sync roots when the ACL command fails', async t => {
   const f = installed(t);
   let resolved = 'X:\\OneDrive - Fixture\\private.key';
@@ -326,7 +382,7 @@ test('Windows doctor detects named and configured sync roots when the ACL comman
     }
     const result = await doctor(f.root);
     assert.equal(result.status, 'configured');
-    assert.deepEqual(result.warnings, ['key_file_synced'], variable ?? 'named path');
+    assert.deepEqual(result.warnings, ['key_file_synced', 'key_file_acl_unknown'], variable ?? 'named path');
     assert.equal(JSON.stringify(result).includes(f.secret), false);
     if (variable) delete process.env[variable];
   }
@@ -335,7 +391,7 @@ test('Windows doctor detects named and configured sync roots when the ACL comman
 test('doctor expands Windows short paths and detects synchronized locations', { timeout: 5000 }, t => {
   clearSyncEnvironment(t);
   platform(t, 'win32');
-  t.mock.method(childProcess, 'execFileSync', () => '');
+  t.mock.method(childProcess, 'execFileSync', closedAcl);
   const forms = [
     'Library/CloudStorage/Other', 'OneDrive', 'OneDrive - X', 'OneDrive-X', 'Dropbox',
     'Dropbox (X)', 'Dropbox-X', 'GoogleDrive-X', 'Google Drive-X', 'My Drive', 'Mi unidad',
@@ -372,7 +428,7 @@ test('doctor expands Windows short paths and detects synchronized locations', { 
 test('doctor checks the resolved spelling of a configured synchronization root', t => {
   clearSyncEnvironment(t);
   platform(t, 'win32');
-  t.mock.method(childProcess, 'execFileSync', () => '');
+  t.mock.method(childProcess, 'execFileSync', closedAcl);
   process.env.OneDrive = 'X:/account-alias';
   const realpath = fs.realpathSync.native;
   const mocked = t.mock.method(fs.realpathSync, 'native', filename => {
