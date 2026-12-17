@@ -405,6 +405,13 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 
 **F2, primer paso** (2026-12-17): el redactor provisional desaparece. `lib/redact.mjs` usa el motor `privacy.mjs` del cliente, que pasa los 708 casos del corpus compartido de Kairos más los 2 de error (fail-closed). Encima añade una sola regla que el journal de custom-agents garantizaba y el corpus no cubre: «clave» y «contraseña» con un valor mixto. El marcador pasa a ser `[REDACTED]`, el del corpus. `privacy.mjs` sigue en `legacy/0.4/lib/` y entra en el paquete npm hasta que T-29 retire la copia del runtime del 0.4, que todavía lo carga desde ahí.
 
+**F2: T-31 y T-32** hechos el 2026-12-17:
+- `kairos-mem setup` escribe `.kairos/project.json`, con vista previa por defecto y `--yes`. Al enlazar un proyecto, mueve a su partición la memoria local que ya tenía.
+- Con `--client`, sin plugin, registra el MCP remoto: en Codex (`[mcp_servers.kairos] url`) y en OpenCode (`mcp.servers.kairos`, tipo `remote`) con copia de seguridad y sin pisar otro `kairos` salvo con `--replace`. En Claude Code solo indica `claude mcp add --transport http --scope user`, porque nunca edita `~/.claude.json`. Los formatos están comprobados contra la documentación vigente.
+- `kairos-mem doctor [--online] [--json]` diagnostica instalación, proyecto, sesión (avisa 14 días antes de que caduque y dice «token caducado» después), memoria, cola, enriquecedores y servidor, con un remedio por aviso.
+
+Quedan de F2: T-29 (retirar del 0.4 lo que no entra y llevar `privacy.mjs` a `lib/`), los hooks sin plugin y la unión de la captura con la sincronización.
+
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 
 ## 10. Preguntas
