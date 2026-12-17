@@ -422,9 +422,12 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - El plugin de OpenCode se porta a `opencode/kairos-mem.mjs`, que es la exportación principal del paquete npm. Corre dentro del proceso de OpenCode: el mensaje del usuario es el turno, `experimental.chat.system.transform` inyecta el contexto una vez y `session.idle` es el cierre.
 - `legacy/0.4/` se retira entero: todo lo que la 1.0 necesitaba está portado o sustituido. Las herramientas `code_*` quedan fuera (U-1, según la propuesta). Toda la historia del 0.4 sigue en git.
 
-Quedan de F2:
-- Los hooks sin plugin.
-- Decidir el disparo automático de `sync`. Los hooks no usan la red, así que podría lanzarlo un proceso aparte al cerrar o abrir la sesión.
+**Hooks sin plugin y sincronización automática** hechos el 2026-12-17:
+- `setup --client` añade los hooks de los seis eventos en `~/.claude/settings.json` (con `UserPromptSubmit` asíncrono) y en `$CODEX_HOME/hooks.json`, el formato que Codex lee a nivel de usuario. En los dos usa Node y el script con ruta absoluta, sin tocar hooks ajenos y reemplazando una ruta antigua propia.
+- En OpenCode añade `@daycry/kairos-mem` a `plugin`.
+- `SessionStart` y `SessionEnd` lanzan `kairos-mem sync --background` como proceso aparte, solo con enlace y sesión. Ese proceso usa su propio cerrojo, no se repite antes de 60 s y se apaga con `KAIROS_MEM_NO_AUTOSYNC=1`. El hook no usa la red.
+
+**F2 queda cerrado**, salvo la revisión de todo el diff (T-33 y T-34).
 
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 

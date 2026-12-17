@@ -178,3 +178,33 @@ describe('as commands', () => {
     assert.equal((await cli(['memory', 'status', '--json'])).json.sync, null);
   });
 });
+
+describe('automatic sync', () => {
+  const run = (args, extraEnv = {}) => {
+    const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home, CLAUDE_PROJECT_DIR: repo,
+      KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url, ...extraEnv } });
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stdin.end('{"session_id":"s9","reason":"exit"}');
+    return once(child, 'close').then(([code]) => ({ code, out }));
+  };
+  const waitFor = async (check, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (check()) return true; await new Promise(r => setTimeout(r, 200)); } return false; };
+
+  test('the SessionEnd hook starts a background sync that uploads, without waiting for it', async () => {
+    session('s1');
+    assert.equal((await run(['hook', '--runtime', 'claude', '--event', 'SessionEnd'])).code, 0);
+    assert.ok(await waitFor(() => remembered().length >= 1), 'the background sync did not upload');
+  });
+
+  test('a background sync right after another one skips; KAIROS_MEM_NO_AUTOSYNC turns it off', async () => {
+    session('s1');
+    assert.deepEqual(JSON.parse((await run(['sync', '--background', '--json'])).out).sent, 1);
+    assert.deepEqual(JSON.parse((await run(['sync', '--background', '--json'])).out), { skipped: 'recent' });
+    kairos.reset();
+    session('s2');
+    await run(['hook', '--runtime', 'claude', '--event', 'SessionEnd'], { KAIROS_MEM_NO_AUTOSYNC: '1' });
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal(remembered().length, 0);
+  });
+});
+

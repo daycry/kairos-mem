@@ -252,6 +252,13 @@ describe('as a hook process', () => {
     }
   });
 
+  test('the only process a hook starts is kairos-mem sync --background, and it opens no network', () => {
+    const source = readFileSync(new URL('../lib/background.mjs', import.meta.url), 'utf8');
+    for (const forbidden of ['node:net', 'node:http', 'node:https', 'fetch(']) assert.equal(source.includes(forbidden), false, forbidden);
+    assert.equal((source.match(/spawn\(/g) ?? []).length, 1);
+    assert.match(source, /\[bin, 'sync', '--background', '--root', settings\.project_root\]/);
+  });
+
   test('no journal module opens the network, not even at SessionStart', () => {
     for (const file of ['context', 'materialize', 'entry', 'enrich', 'select', 'status', 'ai']) {
       const source = readFileSync(new URL(`../lib/journal/${file}.mjs`, import.meta.url), 'utf8');
