@@ -64,11 +64,11 @@ test('the hooks of both runtimes call kairos-mem hook for the same events', () =
 
 test('the vendored Kairos files match SOURCE.json', () => {
   const source = json('vendor/kairos/SOURCE.json');
-  assert.match(source.commit, /^[0-9a-f]{40}$/);
   const listed = Object.keys(source.files).sort();
   const present = readdirSync(new URL('vendor/kairos/', ROOT)).filter(name => name !== 'SOURCE.json').sort();
   assert.deepEqual(present, listed);
-  for (const [name, { sha256 }] of Object.entries(source.files)) {
+  for (const [name, { sha256, commit }] of Object.entries(source.files)) {
+    assert.match(commit, /^[0-9a-f]{40}$/, `${name}: commit`);
     const digest = createHash('sha256').update(readFileSync(new URL(`vendor/kairos/${name}`, ROOT))).digest('hex');
     assert.equal(digest, sha256, name);
   }

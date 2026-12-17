@@ -1,11 +1,17 @@
 {
   "repo": "daycry/kairos",
-  "commit": "dbf21607372c266ca059bfa1796ce2d36d39687b",
-  "note": "Provisional until K8-a: mcp-write-tools.json still lives in client/lib of the monorepo and moves to docs/contracts/ (plan-extraccion.md, section 2.2). Images and the rest of the contracts are vendored in F1.",
+  "note": "Each file records the commit it was vendored from. mcp-write-tools.json is provisional until K8-a moves it to docs/contracts/ (plan-extraccion.md, section 2.2). Images and the rest of the contracts are vendored in F1.",
   "files": {
     "mcp-write-tools.json": {
       "source": "client/lib/mcp-write-tools.json",
+      "commit": "dbf21607372c266ca059bfa1796ce2d36d39687b",
       "sha256": "da74c8e8c2ead99eaa000c7439b6deed380d12f8b0777d4a01fc7c6f2045d2a3"
+    },
+    "mcp-tool-permissions.json": {
+      "source": "docs/contracts/mcp-tool-permissions.json",
+      "branch": "feat/oauth-identity",
+      "commit": "672552023a74c86b990dc43381e28414e80d2a2b",
+      "sha256": "0469f8537751def9ea50864815dbfed452456f90aa568f78c682fb6d01ad56e4"
     }
   },
   "images": {}

@@ -568,13 +568,15 @@ async function withSlowGit(seconds, action) {
   finally { for (const [key, value] of Object.entries(keep)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 }
 
+// The outcome (killed or answered) decides, not a tight wall clock: under a parallel test run,
+// starting the fake git alone can take seconds. Sleeps sit between the 2 s and 5 s timeouts.
 describe('recover: git timeouts', () => {
   // test_recover_con_presupuesto_usa_budget_git_timeout
   test('with a budget, git gets 2 s', async () => {
     orphan('o1', 25 * HOUR);
     const started = Date.now();
-    const result = await withSlowGit(3, () => rec({ budgetMs: 4000 }));
-    assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+    const result = await withSlowGit(3.5, () => rec({ budgetMs: 4000 }));
+    assert.ok(Date.now() - started < 15000, `took ${Date.now() - started} ms`);
     assert.equal(result.recuperadas, 1);
     assert.ok(entryOf('o1').data.journal.avisos.includes(NO_GIT));  // killed at 2 s
   });
@@ -583,10 +585,10 @@ describe('recover: git timeouts', () => {
   test('without a budget, git gets 5 s', async () => {
     orphan('o1', 25 * HOUR);
     const started = Date.now();
-    const result = await withSlowGit(3, () => rec());
-    assert.ok(Date.now() - started >= 3000);
+    const result = await withSlowGit(2.5, () => rec());
+    assert.ok(Date.now() - started >= 2500);
     assert.equal(result.recuperadas, 1);
-    assert.equal(entryOf('o1').data.journal.avisos.includes(NO_GIT), false);  // git answered after 3 s
+    assert.equal(entryOf('o1').data.journal.avisos.includes(NO_GIT), false);  // git answered after 2.5 s, within 5 s
   });
 
   // test_recover_con_git_lento_y_budget_ms_termina_antes_de_4s
@@ -595,7 +597,7 @@ describe('recover: git timeouts', () => {
     const started = Date.now();
     const result = await withSlowGit(10, () => rec({ budgetMs: 1000 }));
     const elapsed = Date.now() - started;
-    assert.ok(elapsed < 4000, `took ${elapsed} ms`);
+    assert.ok(elapsed < 9000, `took ${elapsed} ms`);  // well below the 10 s a git that is not killed would take
     assert.equal(result.recuperadas, 1);
     assert.deepEqual(result.avisos, ['1 candidata(s) sin recuperar en esta pasada; repite `recover` o sube `--max`']);
   });

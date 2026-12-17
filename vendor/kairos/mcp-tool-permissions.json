@@ -1,0 +1,310 @@
+{
+  "schema": "kairos/mcp-tool-permissions/v1",
+  "tools": {
+    "build_corpus": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "capture_policy": {
+      "conditional": [],
+      "probed": [
+        "write"
+      ],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "context": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "corpus_answer": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "corpus_answer_status": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "details": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "document_manifest": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "document_status": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "event_status": {
+      "conditional": [
+        {
+          "permission": "write",
+          "when": "project_id is given (the receipt is read with the project, which asks for read and write); without it the project is the one of the receipt"
+        }
+      ],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "get_observations": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "get_tool_uses": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "important_workflow": {
+      "conditional": [],
+      "probed": [],
+      "requires": [],
+      "scope": "none"
+    },
+    "list_corpora": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "observation_add": {
+      "conditional": [
+        {
+          "permission": "validate",
+          "when": "the event payload has validation_status=validated"
+        }
+      ],
+      "probed": [],
+      "requires": [
+        "write"
+      ],
+      "scope": "project"
+    },
+    "observation_context": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "observation_generation_status": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "resource"
+    },
+    "observation_record_event": {
+      "conditional": [
+        {
+          "permission": "validate",
+          "when": "the event payload has validation_status=validated, or it replaces or withdraws an item that is validated"
+        }
+      ],
+      "probed": [],
+      "requires": [
+        "write"
+      ],
+      "scope": "project"
+    },
+    "observation_search": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "prime_corpus": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "projects": {
+      "conditional": [],
+      "probed": [],
+      "requires": [],
+      "scope": "none"
+    },
+    "publish_document": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "publish",
+        "validate"
+      ],
+      "scope": "project"
+    },
+    "query_corpus": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "rebuild_corpus": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "remember": {
+      "conditional": [
+        {
+          "permission": "validate",
+          "when": "the event payload has validation_status=validated, or it replaces or withdraws an item that is validated"
+        }
+      ],
+      "probed": [],
+      "requires": [
+        "write"
+      ],
+      "scope": "project"
+    },
+    "reprime_corpus": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "revoke_document": {
+      "conditional": [
+        {
+          "permission": "validate",
+          "when": "the document being withdrawn is validated"
+        }
+      ],
+      "probed": [],
+      "requires": [
+        "publish"
+      ],
+      "scope": "project"
+    },
+    "search": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "team_brief": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "team_search": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "team_work_read": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "team_work_write": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    },
+    "timeline": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "work_state_read": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    "work_state_write": {
+      "conditional": [],
+      "probed": [],
+      "requires": [
+        "read",
+        "write"
+      ],
+      "scope": "project"
+    }
+  }
+}

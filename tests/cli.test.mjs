@@ -288,6 +288,41 @@ describe('call', () => {
     });
   }
 
+  describe('which 403: the token or the project (Kairos OAuth clients contract 4061f89)', () => {
+    const forbidden = () => ({ status: 403, body: { error: { code: 'forbidden', message: 'Forbidden' } } });
+    const readOnlyKey = () => ({ status: 200, body: { ...AUTH_ME, key: { ...AUTH_ME.key, scopes: ['read'] } } });
+
+    test('key.scopes without the permission the tool requires is insufficient_scope (6), read once from /v1/auth/me', async () => {
+      bind(project); await login();
+      kairos.state.tool = forbidden;
+      kairos.state.authMe = readOnlyKey;
+      expectError(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'insufficient_scope', { http_status: 403, server_code: 'forbidden' });
+      assert.equal(kairos.requests.filter(item => item.url === '/v1/auth/me').length, 1);
+    });
+
+    test('a cached /v1/auth/me answer is used without asking again', async () => {
+      bind(project); await login();
+      kairos.state.authMe = readOnlyKey;
+      expectOK(await cli(['status', '--json', '--online']), 'status');
+      kairos.reset();
+      kairos.state.tool = forbidden;
+      expectError(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'insufficient_scope');
+      assert.equal(kairos.requests.some(item => item.url === '/v1/auth/me'), false);
+    });
+
+    test('key.scopes with the permission means the project took it away: rejected (7)', async () => {
+      bind(project); await login();
+      kairos.state.tool = forbidden;
+      expectError(await cli(['call', 'search', '--json'], { stdin: { q: 'x' } }), 'rejected', { http_status: 403 });
+    });
+
+    test('publish_document needs publish and validate: a read-only token sends nothing (6)', async () => {
+      bind(project); await login({ scope: 'read' });
+      expectError(await cli(['call', 'publish_document', '--json'], { stdin: {} }), 'insufficient_scope');
+      assert.equal(kairos.requests.length, 0);
+    });
+  });
+
   test('a write that outlives --timeout-ms is uncertain (8)', async () => {
     bind(project); await login();
     kairos.state.tool = () => 'hang';
