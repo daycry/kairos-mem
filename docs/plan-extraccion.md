@@ -417,8 +417,12 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - **Olvidos:** olvidar algo ya subido envía un `delete` sin el texto.
 - **Estado:** `memory status` informa de la sincronización.
 
+**T-29** hecho el 2026-12-17:
+- `privacy.mjs` pasa a `lib/` con su historia, y su suite (736 pruebas, oráculos de CPU incluidos) se ejecuta en un paso propio de `npm test`, sin competir con el resto.
+- El plugin de OpenCode se porta a `opencode/kairos-mem.mjs`, que es la exportación principal del paquete npm. Corre dentro del proceso de OpenCode: el mensaje del usuario es el turno, `experimental.chat.system.transform` inyecta el contexto una vez y `session.idle` es el cierre.
+- `legacy/0.4/` se retira entero: todo lo que la 1.0 necesitaba está portado o sustituido. Las herramientas `code_*` quedan fuera (U-1, según la propuesta). Toda la historia del 0.4 sigue en git.
+
 Quedan de F2:
-- T-29: retirar del 0.4 lo que no entra y llevar `privacy.mjs` a `lib/`.
 - Los hooks sin plugin.
 - Decidir el disparo automático de `sync`. Los hooks no usan la red, así que podría lanzarlo un proceso aparte al cerrar o abrir la sesión.
 

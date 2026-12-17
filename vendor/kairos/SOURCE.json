@@ -1,6 +1,6 @@
 {
   "repo": "daycry/kairos",
-  "note": "Each file records the commit it was vendored from. mcp-write-tools.json still lives in client/lib of daycry/kairos main until T-23 moves it to docs/contracts/. limit-messages.json is a server fixture the 0.4 client tests use. Images are vendored with the release (F3).",
+  "note": "Each file records the commit it was vendored from. mcp-write-tools.json still lives in client/lib of daycry/kairos main until T-23 moves it to docs/contracts/. Images are vendored with the release (F3).",
   "files": {
     "mcp-write-tools.json": {
       "source": "client/lib/mcp-write-tools.json",
@@ -19,12 +19,6 @@
       "branch": "feat/oauth-identity",
       "commit": "1acb78009f4b232c01c0e356c740994eb102937d",
       "sha256": "3a279e2ecd32d8fba3027110b668fd43c4955f3683523906e9fc41f941106d12"
-    },
-    "limit-messages.json": {
-      "source": "mcp/tests/limit-messages.json",
-      "branch": "feat/oauth-identity",
-      "commit": "1acb78009f4b232c01c0e356c740994eb102937d",
-      "sha256": "f3840ca4592567d3df555b538e3e99768822e75bd82e4856d9d2570ec8c9ce80"
     },
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",

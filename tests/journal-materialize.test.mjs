@@ -306,6 +306,8 @@ describe('enrichers', () => {
   };
 
   test('an enricher adds the initiative and the rule; only safe data goes in and out', async () => {
+    process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS = '20000';  // an answering enricher, on a loaded machine
+    try {
     register('ca', `let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const i=JSON.parse(s);
       if (Object.keys(i).sort().join()!=='captured_at,ficheros_tocados,root,session_id') process.exit(3);
       process.stdout.write(JSON.stringify({iniciativa:'demo',regla_iniciativa:'vigente',tareas_cambiadas:[{iniciativa:'demo',id:'T-1',titulo:'t',antes:'pendiente',ahora:'hecha'}],marcadores_cerrados:['m1']}))});`);
@@ -316,6 +318,7 @@ describe('enrichers', () => {
     assert.equal(entryOf().title, 'Sesión sobre demo: 1 turno(s), 1 decisión(es)');
     assert.deepEqual(journal.marcadores_cerrados, ['m1']);
     assert.equal(journal.tareas_cambiadas[0].id, 'T-1');
+    } finally { delete process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS; }
   });
 
   test('an enricher that hangs is killed after 2 s and the entry still lands with a warning', async () => {

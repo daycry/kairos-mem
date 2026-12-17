@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { entropySecret, sanitizeText, validateSerializedCapture } from '../lib/privacy.mjs';
+import { entropySecret, sanitizeText, validateSerializedCapture } from '../../lib/privacy.mjs';
 
-const contract = JSON.parse(readFileSync(new URL('../../../vendor/kairos/redaction-cases.json', import.meta.url), 'utf8'));
+const contract = JSON.parse(readFileSync(new URL('../../vendor/kairos/redaction-cases.json', import.meta.url), 'utf8'));
 
 function validateContractMetadata(data) {
   assert.deepEqual(Object.keys(data).sort(), ['cases', 'notes', 'schema', 'token_boundaries']);

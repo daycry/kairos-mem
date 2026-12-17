@@ -1,5 +1,5 @@
 # CI of kairos-mem (plan-extraccion.md, section 7). `test` runs the 1.0 suite (CLI and memory
-# contracts, journal, store, manifests, vendored files); `test-legacy` the imported 0.4 client.
+# contracts, journal, store, manifests, vendored files and the shared redaction corpus).
 # kairos-it and release arrive with F3.
 name: ci
 
@@ -33,28 +33,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
-
-  # The 0.4.2 client imported with its history (legacy/0.4/) keeps its own tests green until F2
-  # moves its pieces into lib/.
-  test-legacy:
-    name: test-legacy (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      - run: npm run test:legacy
-        # On Windows the 0.4 key-file ACL tests run PowerShell Get-Acl for real (10 s limit) and can
-        # time out under load. Key files are retired in 1.0, so Windows does not block the build here.
-        continue-on-error: ${{ matrix.os == 'windows-latest' }}
 
   release-check:
     name: release-check

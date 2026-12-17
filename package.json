@@ -6,21 +6,28 @@
   "license": "MIT",
   "author": "daycry",
   "homepage": "https://github.com/daycry/kairos-mem",
-  "repository": { "type": "git", "url": "git+https://github.com/daycry/kairos-mem.git" },
-  "engines": { "node": ">=20.12" },
-  "bin": { "kairos-mem": "bin/kairos-mem.mjs" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daycry/kairos-mem.git"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "bin": {
+    "kairos-mem": "bin/kairos-mem.mjs"
+  },
   "exports": {
-    ".": "./lib/cli.mjs",
+    ".": "./opencode/kairos-mem.mjs",
+    "./cli": "./lib/cli.mjs",
     "./discover": "./lib/discover.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "bin/",
     "lib/",
-    "legacy/0.4/lib/privacy.mjs",
-    "legacy/0.4/lib/errors.mjs",
     "contracts/",
     "vendor/",
+    "opencode/",
     "hooks/",
     "skills/",
     ".claude-plugin/",
@@ -29,7 +36,6 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test \"tests/*.test.mjs\"",
-    "test:legacy": "node --test legacy/0.4/tests/install.test.mjs legacy/0.4/tests/mcp.test.mjs legacy/0.4/tests/capture.test.mjs legacy/0.4/tests/redaction-cases.test.mjs legacy/0.4/tests/dispatcher.test.mjs legacy/0.4/tests/lifecycle.test.mjs legacy/0.4/tests/code-analysis.test.mjs legacy/0.4/tests/artifact.test.mjs legacy/0.4/tests/doctor-outbox.test.mjs"
+    "test": "node --test \"tests/*.test.mjs\" && node --test \"tests/privacy/*.test.mjs\""
   }
 }

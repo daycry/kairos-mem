@@ -376,6 +376,8 @@ describe('recover: reopening and what is never reopened', () => {
 
   // test_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente
   test('a recovered orphan never carries regla_iniciativa vigente, even if an enricher says so', async () => {
+    process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS = '20000';  // an answering enricher, on a loaded machine
+    try {
     mkdirSync(join(kairos, 'enrichers'), { recursive: true });
     const script = join(home, 'ca.mjs');
     writeFileSync(script, "process.stdin.resume();process.stdin.on('end',()=>process.stdout.write(JSON.stringify({iniciativa:'demo',regla_iniciativa:'vigente'})));");
@@ -385,6 +387,7 @@ describe('recover: reopening and what is never reopened', () => {
     const journal = entryOf().data.journal;
     assert.equal(journal.iniciativa, 'demo');
     assert.equal('regla_iniciativa' in journal, false);
+    } finally { delete process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS; }
   });
 
   // test_cut_before_capture_publish_is_unconfirmed_and_log_recoverable

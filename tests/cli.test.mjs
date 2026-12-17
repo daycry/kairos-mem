@@ -326,13 +326,14 @@ describe('call', () => {
   test('a write that outlives --timeout-ms is uncertain (8)', async () => {
     bind(project); await login();
     kairos.state.tool = () => 'hang';
-    expectError(await cli(['call', 'remember', '--json', '--timeout-ms', '400'], { stdin: { event: {} } }), 'uncertain');
+    // 3 s: under a parallel run even initialize can take a second; the tool call must be what times out.
+    expectError(await cli(['call', 'remember', '--json', '--timeout-ms', '3000'], { stdin: { event: {} } }), 'uncertain');
   });
 
   test('a read that outlives --timeout-ms is transient (5)', async () => {
     bind(project); await login();
     kairos.state.tool = () => 'hang';
-    expectError(await cli(['call', 'search', '--json', '--timeout-ms', '400'], { stdin: search }), 'transient');
+    expectError(await cli(['call', 'search', '--json', '--timeout-ms', '3000'], { stdin: search }), 'transient');
   });
 
   test('a refused initialize is never uncertain, even for a write', async () => {
