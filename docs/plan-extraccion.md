@@ -102,6 +102,16 @@ En un diseño limpio estas piezas sobran. Siguen en la historia del repositorio.
 | Herramientas `code_*` con tree-sitter (unos 3 MB de WASM) | **Fuera de 1.0.0** (pregunta U-1) | No son memoria y dependían del puente stdio, que se retira |
 | Outbox, dispatcher, IPC, redacción, captura y contexto | **Se conservan** | Son el núcleo del plugin |
 
+**Alcance frente a claude-mem** (visión del usuario, 2026-12-17: `kairos-mem` es a Kairos lo que claude-mem es a cmem.ai; acordado con la sesión kairos):
+
+| Pieza | Versión | Notas |
+|---|---|---|
+| Etiquetas `<private>…</private>` | **1.0.0** | El cliente las quita antes de redactar y de encolar (§5.1). Kairos las descarta también, como defensa en profundidad (T-107/CA-77), y los casos entran en `redaction-cases.json`, que comparten los dos lados |
+| Skill de búsqueda en tres capas (`search` → `timeline` → `details`) | **1.0.0** | `skills/kairos-memory`. No toca el servidor: `search` ya devuelve `excerpt` y no el cuerpo, `timeline` acepta `anchor_ref`, `details` hasta 20 `refs` con `max_chars`. La skill controla el presupuesto con `limit` y `max_chars` |
+| Hooks de los seis eventos (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PreCompact`, `Stop`, `SessionEnd`) | **1.0.0** | Como el 0.4.x de hoy (§6) |
+| Más clientes (Cursor primero) | **1.1** | Un adaptador por runtime en `lib/runtimes/<cliente>.mjs` desde la 1.0, para que añadir uno sea aditivo. Sin cambios en el servidor |
+| Compresión de observaciones en el cliente con el agente del usuario | **1.x, opcional y nunca por defecto** | Gasta tokens del usuario, añade latencia a `Stop` y `SessionEnd`, solo es natural en Claude Code y pasaría el texto en claro por otro LLM antes de redactarlo. Necesitará `summary_source` en el evento y que el servidor no vuelva a extraer lo que llega resumido (en «Fuera» de la spec de Kairos) |
+
 ## 3. Cómo se conserva la historia
 
 **Herramienta: `git filter-repo`, no `git subtree split`.** `subtree split` solo sigue un prefijo y perdería los commits de `packages/kairos-cli/` anteriores a T-61. `filter-repo` reescribe las dos rutas a la raíz en una sola pasada.
@@ -164,7 +174,7 @@ Las versiones de `kairos-mem` y del servidor son independientes. La compatibilid
 | `kairos-mem setup [--client claude\|codex\|opencode\|all] [--project ID] [--capture off\|summary\|full] [--context off\|auto] [--dry-run\|--yes]` | Escribe `.kairos/project.json` y, **sin plugin**, registra el MCP HTTP y los hooks en cada cliente con la fusión segura que ya existe. Con plugin solo escribe el enlace del proyecto. Por defecto muestra una vista previa |
 | `kairos-mem doctor [--online] [--json]` | Instalación, plugin o global, enlace, token (avisa 14 días antes de que caduque y, con un 401, dice «token caducado: ejecuta `kairos-mem login`», CA-47), cola y, con `--online`, `/v1/auth/me` y `tools/list` |
 | `kairos-mem status`, `sync`, `queue retry\|retire --event-id` | Lo de hoy, agrupado bajo `queue` |
-| `kairos-mem hook --runtime R --event E` | Punto de entrada de los hooks; no es para personas |
+| `kairos-mem hook --runtime R --event E` | Punto de entrada de los hooks; no es para personas. **Privacidad:** antes de la redacción y de la cola, quita todo lo que haya entre `<private>` y `</private>` en cualquier campo de texto del evento (prompt, entrada y salida de herramientas, resumen). Una etiqueta sin cerrar descarta el texto hasta el final. Lo privado nunca llega a disco |
 
 ### 5.2 CLI de contrato v1 (para custom-agents y otros plugins)
 
@@ -315,6 +325,8 @@ Acordado con la sesión custom-agents el 2026-12-16:
 | K-5 | Calendario | F1 después de H1, prereleases `1.0.0-alpha` sin npm, y `1.0.0` cuando H3 esté en una imagen de GHCR con digest |
 
 **Resueltas con la sesión custom-agents (2026-12-16):** la forma de los errores y los códigos 5, 7 y 8; `--root`, `--project` y `--timeout-ms` en `call`; `contract` como la cadena `"1"`; el comando `status --json` con `capture` por proyecto; un token por `resource` con `insufficient_scope`; y que custom-agents no use `token` (§5.2 y §8).
+
+**Resueltas con la sesión kairos (2026-12-17):** el alcance frente a claude-mem (§2.4); `<private>` en los dos lados con un corpus común (T-107/CA-77); la búsqueda en tres capas sin cambios en el servidor; y la compresión en el cliente para la 1.x.
 
 **Para el usuario:**
 

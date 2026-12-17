@@ -9,9 +9,9 @@ La memoria vive en Kairos y se consulta con las herramientas del servidor MCP `k
 
 ## Buscar: tres capas, de lo barato a lo caro
 
-1. **Índice.** `search` con `project_ids: [<project_id>]`, una consulta corta y `limit` de 5 a 10. Devuelve ids, títulos, fechas y tipos. No pidas cuerpos todavía.
-2. **Timeline.** Si un resultado parece relevante, `timeline` alrededor de su id o su fecha te da lo que pasó antes y después: la sesión, la decisión y lo que la siguió.
-3. **Detalle.** Solo de los ids que vas a usar, `details`. No traigas el detalle de todo el índice.
+1. **Índice.** `search` con `project_ids: [<project_id>]`, una consulta corta y `limit` de 5 a 10. Cada resultado trae `ref`, `title`, un `excerpt` (no el cuerpo), `layer`, `category` y `tags`. Decide con eso qué merece más.
+2. **Timeline.** Si un resultado parece relevante, `timeline` con `anchor_ref` igual a su `ref` y `before`/`after` pequeños (3 a 5) te da lo que pasó antes y después: la sesión, la decisión y lo que la siguió.
+3. **Detalle.** Solo de los `ref` que vas a usar, `details` con `refs` (hasta 20) y `max_chars` ajustado a lo que necesitas (empieza por 2000). Para observaciones concretas, `get_observations` con sus `ids`. No traigas el detalle de todo el índice.
 
 Para. Si las dos primeras capas no encuentran nada, dilo. No sigas buscando con consultas cada vez más vagas.
 
