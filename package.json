@@ -27,6 +27,7 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test \"tests/*.test.mjs\""
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:legacy": "node --test legacy/0.4/tests/install.test.mjs legacy/0.4/tests/mcp.test.mjs legacy/0.4/tests/capture.test.mjs legacy/0.4/tests/redaction-cases.test.mjs legacy/0.4/tests/dispatcher.test.mjs legacy/0.4/tests/lifecycle.test.mjs legacy/0.4/tests/code-analysis.test.mjs legacy/0.4/tests/artifact.test.mjs legacy/0.4/tests/doctor-outbox.test.mjs"
   }
 }

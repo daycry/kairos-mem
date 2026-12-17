@@ -27,7 +27,7 @@ function sink(){let content='';return{value:new Writable({write(chunk,enc,done){
 const message=(id=1,method='tools/list')=>({jsonrpc:'2.0',id,method,params:{}});
 const reply=(id,result={})=>new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'content-type':'application/json'}});
 
-const limitMessages = JSON.parse(fs.readFileSync(new URL('../../mcp/tests/limit-messages.json', import.meta.url), 'utf8'));
+const limitMessages = JSON.parse(fs.readFileSync(new URL('../../../vendor/kairos/limit-messages.json', import.meta.url), 'utf8'));
 const fixedLimit = (code, seconds) => limitMessages[code].replace('{seconds}', seconds);
 
 test('MCP tool limits preserve the exact code and a bounded delay in seconds', async t => {

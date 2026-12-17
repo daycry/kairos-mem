@@ -1,0 +1,5 @@
+{
+  "rate_limited": "Rate limit exceeded [code=rate_limited retry_after={seconds}]",
+  "quota_exceeded": "Daily write quota exceeded [code=quota_exceeded retry_after={seconds}]",
+  "too_many_streams": "Too many activity streams [code=too_many_streams retry_after={seconds}]"
+}

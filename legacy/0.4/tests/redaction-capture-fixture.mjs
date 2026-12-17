@@ -7,7 +7,7 @@ import { digest, normalizeHook } from '../lib/capture.mjs';
 import { Dispatcher } from '../lib/dispatcher.mjs';
 import { Outbox } from '../lib/outbox.mjs';
 
-const contract = new URL('../../docs/contracts/redaction-cases.json', import.meta.url);
+const contract = new URL('../../../vendor/kairos/redaction-cases.json', import.meta.url);
 const ids = ['secret-key', 'db-pass', 'sk-live', 'glpat', 'hf', 'curl-short-user', 'mp'];
 const cases = JSON.parse(fs.readFileSync(contract, 'utf8')).cases;
 
