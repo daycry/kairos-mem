@@ -1,0 +1,151 @@
+// L6: search in three layers over the local store, and the server part of scope all/server.
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openStore } from '../lib/store.mjs';
+import { search, searchLocal, timeline, validateQuery } from '../lib/memory/search.mjs';
+import { ContractError } from '../lib/errors.mjs';
+
+const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
+let home, env, repo, store;
+const put = (id, extra = {}) => store.put({ kind: 'decision', title: `Entrada ${id}`, body: 'cuerpo neutro', source: { plugin: 'test', id }, ...extra }).entry;
+const usage = promise => assert.rejects(promise, error => error instanceof ContractError && error.code === 'usage');
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-search-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  repo = join(home, 'repo');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  store = openStore(repo, { env });
+});
+
+describe('layer 1: the index', () => {
+  test('a title match ranks above a body match; entries without a match are left out; no body in the hits', async () => {
+    put('body', { body: 'Hablamos de la migración de tokens en el almacén.' });
+    put('title', { title: 'Migración de tokens por resource' });
+    put('none', { body: 'otra cosa' });
+    const { items, partial } = await search(store, { query: 'migración tokens' });
+    assert.deepEqual(items.map(item => item.source.id), ['title', 'body']);
+    assert.equal(partial, false);
+    assert.equal('body' in items[0], false);
+    assert.equal(items[0].origin, 'local');
+  });
+
+  test('roots match across word forms and accents', async () => {
+    put('a', { body: 'Decidimos migrar la configuración.' });
+    assert.equal((await search(store, { query: 'decidido configuracion' })).items.length, 1);
+  });
+
+  test('the excerpt is at most 240 characters around the first match', async () => {
+    put('long', { body: 'x '.repeat(400) + 'clave del asunto ' + 'y '.repeat(400) });
+    const [hit] = (await search(store, { query: 'asunto' })).items;
+    assert.ok(hit.excerpt.length <= 242);
+    assert.match(hit.excerpt, /asunto/);
+  });
+
+  test('area by normalized token prefix, file by path suffix, kind and since', async () => {
+    put('a', { area: 'Estimación / calibración', files: ['lib/store.mjs'] });
+    put('b', { area: 'auth', kind: 'lesson', files: ['src/lib/tokens.mjs'] });
+    assert.deepEqual((await search(store, { area: 'estimacion' })).items.map(item => item.source.id), ['a']);
+    assert.deepEqual((await search(store, { file: 'tokens.mjs' })).items.map(item => item.source.id), ['b']);
+    assert.deepEqual((await search(store, { file: 'lib/tokens.mjs' })).items.map(item => item.source.id), ['b']);
+    assert.deepEqual((await search(store, { area: 'auth', kind: ['decision'] })).items, []);
+    assert.equal((await search(store, { area: 'auth', since: '2999-01-01' })).items.length, 0);
+  });
+
+  test('superseded entries are left out of the index but reachable by id', async () => {
+    const old = put('old', { title: 'Usar SQLite' });
+    const fresh = put('new', { title: 'Usar JSONL' });
+    store.patch(old.id, { superseded_by: fresh.id });
+    assert.deepEqual((await search(store, { query: 'usar' })).items.map(item => item.id), [fresh.id]);
+    assert.equal((await search(store, { id: old.id })).items[0].superseded_by, fresh.id);
+  });
+
+  test('secrets never reach a hit', async () => {
+    put('s', { title: 'token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123', body: 'password: Sup3rS3cr3t0!!x' });
+    const text = JSON.stringify(await search(store, { query: 'token' }));
+    assert.equal(text.includes('ghp_ABCDEF'), false);
+    assert.equal(text.includes('Sup3rS3cr3t0'), false);
+  });
+
+  test('limit caps the hits', async () => {
+    for (let i = 0; i < 12; i++) put(`n${i}`, { title: `Nota común ${i}` });
+    assert.equal((await search(store, { query: 'comun', limit: 5 })).items.length, 5);
+  });
+
+  test('invalid searches are usage errors', async () => {
+    await usage(search(store, {}));
+    await usage(search(store, { query: 'x', limit: 51 }));
+    await usage(search(store, { query: 'x', scope: 'cloud' }));
+    await usage(search(store, { query: 'x', kind: ['gossip'] }));
+    await usage(search(store, { query: '' }));
+    assert.throws(() => validateQuery([]), ContractError);
+  });
+});
+
+describe('layers 2 and 3', () => {
+  test('timeline gives the entries around one, by date', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e'].map(id => put(id).id);
+    const { anchor, items } = timeline(store, ids[2], { before: 1, after: 1 });
+    assert.equal(anchor, ids[2]);
+    assert.deepEqual(items.map(item => item.id), ids.slice(1, 4));
+    assert.deepEqual(items.map(item => item.anchor), [false, true, false]);
+    assert.deepEqual(timeline(store, 'km_missing'), { anchor: null, items: [] });
+  });
+
+  test('the detail carries the body, bounded by max_chars', () => {
+    const entry = put('long', { body: 'z'.repeat(5000) });
+    const [detail] = searchLocal(store, { id: entry.id, maxChars: 200 }).items;
+    assert.equal(detail.body.length, 200);
+    assert.equal(detail.truncated, true);
+  });
+});
+
+describe('scope all and server', () => {
+  const server = hits => ({ projectId: 'p', callTool: async (name, args) => { assert.equal(name, 'search'); assert.deepEqual(args.project_ids, ['p']);
+    return { content: [], structuredContent: { items: hits }, isError: false }; } });
+
+  test('without a session, all degrades to local with partial, and server is not_logged_in', async () => {
+    put('a', { title: 'Tema local' });
+    const result = await search(store, { query: 'tema', scope: 'all' });
+    assert.deepEqual([result.items.length, result.partial, result.server], [1, true, 'not_logged_in']);
+    await assert.rejects(search(store, { query: 'tema', scope: 'server' }), error => error.code === 'not_logged_in');
+  });
+
+  test('with a session, all merges Kairos hits after the local ones', async () => {
+    put('a', { title: 'Tema local' });
+    const result = await search(store, { query: 'tema', scope: 'all' }, { server: server([{ ref: 'k-1', title: 'Tema en Kairos', excerpt: 'x', category: 'decision', validation_status: 'validated' }]) });
+    assert.deepEqual(result.items.map(item => item.origin), ['local', 'server']);
+    assert.equal(result.items[1].validation_status, 'validated');
+  });
+
+  test('a failing Kairos only marks all as partial; server propagates the error', async () => {
+    const failing = { projectId: 'p', callTool: async () => { throw new ContractError('transient', 'down'); } };
+    const result = await search(store, { query: 'x', scope: 'all' }, { server: failing });
+    assert.deepEqual([result.partial, result.server], [true, 'transient']);
+    await assert.rejects(search(store, { query: 'x', scope: 'server' }, { server: failing }), error => error.code === 'transient');
+  });
+});
+
+describe('as commands', () => {
+  test('memory search, show and timeline', async () => {
+    const entry = put('a', { title: 'Migración de tokens', body: 'detalle completo' });
+    const cli = async (...args) => {
+      const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });
+      let out = '';
+      child.stdout.on('data', chunk => { out += chunk; });
+      const [code] = await once(child, 'close');
+      return { code, out };
+    };
+    assert.match((await cli('memory', 'search', 'tokens')).out, new RegExp(`Migración de tokens · ${entry.id}`));
+    assert.equal(JSON.parse((await cli('memory', 'search', 'tokens', '--json')).out).items[0].id, entry.id);
+    assert.match((await cli('memory', 'show', entry.id)).out, /detalle completo/);
+    assert.match((await cli('memory', 'timeline', entry.id)).out, /^>/m);
+    assert.equal((await cli('memory', 'show', 'km_missing')).code, 64);
+  });
+});
