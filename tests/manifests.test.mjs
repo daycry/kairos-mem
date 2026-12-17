@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 const ROOT = new URL('../', import.meta.url);
 const path = name => fileURLToPath(new URL(name, ROOT));
@@ -65,7 +66,9 @@ test('the hooks of both runtimes call kairos-mem hook for the same events', () =
 test('the vendored Kairos files match SOURCE.json', () => {
   const source = json('vendor/kairos/SOURCE.json');
   const listed = Object.keys(source.files).sort();
-  const present = readdirSync(new URL('vendor/kairos/', ROOT)).filter(name => name !== 'SOURCE.json').sort();
+  const present = readdirSync(new URL('vendor/kairos/', ROOT), { recursive: true, withFileTypes: true }).filter(item => item.isFile())
+    .map(item => join(item.parentPath ?? item.path, item.name).slice(fileURLToPath(new URL('vendor/kairos/', ROOT)).length).replaceAll('\\', '/'))
+    .filter(name => name !== 'SOURCE.json').sort();
   assert.deepEqual(present, listed);
   for (const [name, { sha256, commit }] of Object.entries(source.files)) {
     assert.match(commit, /^[0-9a-f]{40}$/, `${name}: commit`);

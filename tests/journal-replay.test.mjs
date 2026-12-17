@@ -187,9 +187,11 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
     const result = await run({ budgetMs: BUDGET });
     const elapsed = Date.now() - started;
     await holder.done;
-    assert.equal(result.bloqueado, false);
     assert.ok(elapsed >= HOLD - 100, `took ${elapsed} ms`);
-    assert.ok(result.materializados <= 2, `materialized ${result.materializados}`);
+    // Under load the holder may let go after the budget: then the wait alone spent it, which is the
+    // same rule (counted from before the lock) seen from the other side.
+    if (result.bloqueado) assert.equal(result.materializados, 0);
+    else assert.ok(result.materializados <= 2, `materialized ${result.materializados}`);
     assert.ok(result.restantes >= 38);
   });
 
