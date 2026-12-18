@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sanitizeText } from '../../lib/privacy.mjs';
+import { sanitizePayload, sanitizeText } from '../../lib/privacy.mjs';
 
 // The server's marker is [REDACTADO], so for it [REDACTED]"x" is a string glued to someone else's marker. Here
 // [REDACTED] is our own, and a second pass over our own output must change nothing.
@@ -36,4 +36,8 @@ test('the credentials of a Basic header keep a quote after our marker', () => {
 test('a marker that is not ours followed by a glued string is part of the value', () => {
   stable('password=[REDACTADO]"hunter2xyz" y', 'password=[REDACTED] y');
   stable('password=${X}"hunter2xyz" y', 'password=[REDACTED] y');
+});
+
+test('a scan that meets an error nobody foresaw refuses the text, as the server fails closed', () => {
+  assert.throws(() => sanitizePayload(null), { code: 'invalid_capture_text' });
 });

@@ -119,7 +119,7 @@ test('random texts of every rule grow linearly with sixteen times the text', { t
   assert.deepEqual(slow, []);
 });
 
-// Every form of fixes 3 to 8, at a size and at sixteen times that size. A scan that reads the rest of the text after
+// Every form of fixes 3 to 18, at a size and at sixteen times that size. A scan that reads the rest of the text after
 // each match grows with the square of the size: sixteen times the text costs about 256 times. A linear one costs
 // about 16 times (up to 25 measured on a quiet host).
 const fill = (unit, head = '', tail = '') => size => {
@@ -153,6 +153,16 @@ const FAMILIES = {
   authorization_lines: fill('Authorization: Digest a=b\n'),
   quoted_set: fill('set "API_TOKEN=a b\n'),
   xml_attributes: fill('<a key="password" b="c>d" value=x/>'),
+  shell_words: fill('password=a"b"\'c\'$(d)${e} '),
+  unclosed_shell_words: fill('password=a"b ', '', '\n'),
+  code_spans: fill('`password=x` and ``set -x A_TOKEN y`` '),
+  tick_runs: fill('``', '`password=a'),
+  line_values: fill('A_TOKEN=a;b,c&d\n'),
+  quoted_mysql: fill('"mysql -p"S3cr3t x" '),
+  docker_env: fill('ENV A_TOKEN a;b c\n'),
+  quoted_set_lists: fill('say "set -x DB_PASS a b c" and "more" '),
+  glued_quotes: fill('password="a"\'b\'c '),
+  ps_dollar_words: fill('Set-Item Env:A_TOKEN $(x) '),
 };
 
 function cpu(text) {
@@ -169,7 +179,7 @@ function cpu(text) {
 }
 const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-test('every form of fixes 3 to 8 grows linearly with sixteen times the text', { timeout: 600000 }, () => {
+test('every form of fixes 3 to 18 grows linearly with sixteen times the text', { timeout: 600000 }, () => {
   const size = 65536;
   const slow = [];
   for (const [name, make] of Object.entries(FAMILIES)) {
