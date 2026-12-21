@@ -44,14 +44,21 @@ beforeEach(() => {
 });
 after(() => { process.env.HOME = saved.HOME; process.env.USERPROFILE = saved.USERPROFILE; });
 
+function prepareNextStart() {
+  // Exercise replay in the real hook without relying on the default 300 ms on slow runners.
+  mkdirSync(join(home, '.kairos'), { recursive: true });
+  writeFileSync(join(home, '.kairos', 'config.json'), JSON.stringify({ journal: { replay: { budget_ms: 5000 } } }));
+  // A slow SessionEnd may leave a pending close. Age it past the 5 s adoption window.
+  const { pending } = journalDirs(repo, env);
+  const old = new Date(Date.now() - 10000);
+  if (existsSync(pending)) for (const name of readdirSync(pending)) utimesSync(join(pending, name), old, old);
+}
+
 describe('CA-78 locally: the next session receives the previous one', () => {
   test('without an account, a session leaves its entry and the next SessionStart reinjects it as quoted history', async () => {
     assert.equal((await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Decidimos usar JSONL con índice. Texto que no se cita.' })).code, 0);
     assert.equal((await hook('SessionEnd', { session_id: 's1', reason: 'exit' })).code, 0);
-    // Under load the SessionEnd hook may leave a pending close instead of publishing; the next real
-    // session comes minutes later, when it is adopted. Age it so this one does not wait 5 s.
-    const { pending } = journalDirs(repo, env);
-    if (existsSync(pending)) for (const name of readdirSync(pending)) { const old = new Date(Date.now() - 10000); utimesSync(join(pending, name), old, old); }
+    prepareNextStart();
     const start = await hook('SessionStart', { session_id: 's2', source: 'startup' });
     assert.equal(start.code, 0);
     const context = contextOf(start.out);
@@ -66,10 +73,11 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Decidimos A. Decidimos B.' });
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Queda por hacer C.' });
     await hook('SessionEnd', { session_id: 's1', reason: 'exit' });
-    // Only the history is checked: under load the SessionEnd hook may run out of its 350 ms and
-    // leave a pending close, which the next start adopts with a legitimate warning line.
+    prepareNextStart();
+    // A warning about an adopted close is allowed, but history must be suppressed.
     const noHistory = out => assert.equal(contextOf(out).includes('Journal de sesión'), false);
     for (const source of ['clear', 'compact']) noHistory((await hook('SessionStart', { session_id: 's2', source })).out);
+    assert.equal(selectEntries(openStore(repo, { env }), { sessionId: 's1' }).status, 'ok');
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, context: 'off' }));
     noHistory((await hook('SessionStart', { session_id: 's3', source: 'startup' })).out);
