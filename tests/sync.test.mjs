@@ -164,15 +164,20 @@ describe('portal curation', () => {
     assert.equal((await pass()).sent, 1);
   });
 
-  test('a real 403 overrides cached read access until a successful check', async () => {
+  const rejection = () => JSON.parse(readFileSync(join(store.dir, 'sync-state.json'), 'utf8')).state_check_rejected;
+  async function rejectedEdit() {
     const a = save('a');
     await pass();
     validate(store, a.id);
     await enable(() => live);
     kairos.state.tool = () => ({ status: 403, body: {} });
     await pass();
-    const state = () => JSON.parse(readFileSync(join(store.dir, 'sync-state.json'), 'utf8'));
-    assert.equal(state().state_check_rejected.http_status, 403);
+    assert.equal(rejection().http_status, 403);
+    return a;
+  }
+
+  test('a real 403 overrides cached read access until a successful check', async () => {
+    await rejectedEdit();
     await pass({ max: 0 });
     const status = (await command('memory', 'status')).stdout.sync;
     assert.deepEqual([status.state_supported, status.state_reason], [false, 'read_rejected']);
@@ -181,8 +186,43 @@ describe('portal curation', () => {
     assert.match(diagnosis.warnings.join(' '), /permiso de lectura.*login.*read/);
     await enable(() => live);
     assert.equal((await pass()).sent, 1);
-    assert.equal(state().state_check_rejected, undefined);
+    assert.equal(rejection(), undefined);
     assert.equal((await command('memory', 'status')).stdout.sync.state_supported, true);
+  });
+
+  test('forget after a 403 clears the rejection without another observation lookup', async () => {
+    const a = await rejectedEdit();
+    forget(store, a.id);
+    await enable(() => live);
+    await pass();
+    assert.deepEqual(calls(), []);
+    assert.equal(rejection(), undefined);
+    assert.equal((await command('memory', 'status')).stdout.sync.state_reason, undefined);
+  });
+
+  test('only a newer read grant clears a 403 with checks still pending', async () => {
+    await rejectedEdit();
+    const at = Date.parse(rejection().at);
+    for (const [permissions, scopes, remains] of [
+      [['write'], ['read'], true],
+      [['read'], ['write'], true],
+      [['read'], [], false],
+    ]) {
+      await enable(() => live, permissions, scopes);
+      await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env, now: () => new Date(at + 1000) });
+      await pass({ max: 0 });
+      assert.equal(Boolean(rejection()), remains);
+    }
+    assert.deepEqual(calls(), []);
+  });
+
+  test('a server without observation_state takes precedence over an old 403', async () => {
+    await rejectedEdit();
+    kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const status = (await command('memory', 'status')).stdout.sync;
+    assert.deepEqual([status.state_supported, status.state_reason], [false, undefined]);
+    assert.doesNotMatch((await command('doctor')).stdout.warnings.join(' '), /permiso de lectura/);
   });
 
   test('forgetting every checked entry prunes the checks even with an empty sweep', async () => {
