@@ -57,6 +57,18 @@ describe('remember refusals', () => {
   const command = async (...args) => (await run([...args, '--json'], { cwd: repo,
     env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } })).stdout;
 
+  test('scrubs the literal session credential before clipping a refusal', async () => {
+    const token = 'opaque.+value-123';
+    const entry = save('echo');
+    const connection = serverFor(repo, { env: { ...env, KAIROS_MEM_TOKEN: token, KAIROS_MEM_RESOURCE: kairos.url } });
+    kairos.state.tool = () => toolError(`echo ${token} ${'x'.repeat(170)} ${token}`);
+    const report = await syncPass(store, connection);
+    const status = await command('memory', 'status');
+    assert.equal(store.get(entry.id).sync.reason, `echo [REDACTED] ${'x'.repeat(170)} [REDACTED]`);
+    assert.ok(!JSON.stringify([report, status]).includes(token));
+    assert.ok(!readFileSync(join(store.dir, 'sync-state.json'), 'utf8').includes(token));
+  });
+
   test('redacts before clipping, explains permanent refusals and clears them on retry', async () => {
     const entry = save('bad');
     kairos.state.tool = () => toolError('invalid clave=Secret1234 ' + 'extra '.repeat(50), { error: { code: 'invalid_event' } });
@@ -113,6 +125,24 @@ describe('remember refusals', () => {
     const status = await command('memory', 'status');
     assert.deepEqual(status.sync.last_rejection, { reason: 'tool_error', server_code: 'tool_error', at: null });
     assert.match(status.warnings.join(' '), /1 entrada.*--retry-rejected/);
+  });
+
+  test('forgetting the only unsent entry hides and then clears disabled capture', async () => {
+    const marker = () => JSON.parse(readFileSync(join(store.dir, 'sync-state.json'), 'utf8')).capture_disabled;
+    const entry = save('unsent');
+    kairos.state.tool = () => toolError();
+    await pass();
+    assert.ok(marker());
+    forget(store, entry.id);
+    const before = await command('memory', 'status');
+    kairos.state.tool = accepted;
+    await pass();
+    const after = await command('memory', 'status');
+    assert.equal(marker(), undefined);
+    for (const status of [before, after]) {
+      assert.deepEqual([status.sync.pending, status.sync.last_rejection], [0, null]);
+      assert.doesNotMatch(status.warnings.join(' '), /activa la captura/i);
+    }
   });
 
   for (const first of ['note', 'session']) test('disabled capture probes once per pass, starting with ' + first, async () => {

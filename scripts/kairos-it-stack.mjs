@@ -53,7 +53,7 @@ request = urllib.request.Request('http://127.0.0.1:8790/setup/finish', json.dump
 urllib.request.urlopen(request, timeout=15).close()`;
 
 const exec = promisify(execFile);
-async function executeCommand(cmd, args, { stdoutFd, ...options }) {
+export async function executeCommand(cmd, args, { stdoutFd, ...options }) {
   if (stdoutFd === undefined) return exec(cmd, args, options);
   const child = spawn(cmd, args, { ...options, stdio: ['ignore', stdoutFd, 'ignore'] });
   const [code] = await once(child, 'close');

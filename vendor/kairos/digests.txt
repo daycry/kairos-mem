@@ -1,0 +1,5 @@
+ghcr.io/daycry/kairos:0.5.0-postgres@sha256:4d754f16de290047bae8f7558c30f8406c95aaaf60bcadc9f68823f319e4ba5e
+ghcr.io/daycry/kairos:0.5.0-inference@sha256:4436ea42e75f23272017ae26d0af0be20585d10b3ac61b44ab8351df01873a0d
+ghcr.io/daycry/kairos:0.5.0-mcp@sha256:8721af4a37a949981394d37e2df669f25a74a27370e970d62daa8975315e22cf
+ghcr.io/daycry/kairos:0.5.0-web@sha256:d4a863bfd5889e595f468e302b29ddd887d714d197cdd4545d3a6c7167dd8c96
+ghcr.io/daycry/kairos:0.5.0-api@sha256:bbdce63ea26283a0f255175971fc2e207dfdb380fd9e77e7d942ab1c58f99759

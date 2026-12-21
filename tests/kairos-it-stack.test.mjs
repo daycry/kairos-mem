@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -19,6 +19,34 @@ function fixture(t, second = image, ports) {
   writeFileSync(path, JSON.stringify({ services: { 'memory-api': { image }, 'memory-mcp': { image: second, ports } } }));
   return path;
 }
+
+test('real credential transfer writes only stdout to the descriptor and rejects nonzero exits', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'transfer-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'output');
+  const moduleUrl = new URL('../scripts/kairos-it-stack.mjs', import.meta.url);
+  // Capture the runner's stderr too, so inheriting the child's stderr would fail the test.
+  const runner = `
+    import { executeCommand } from '${moduleUrl}';
+    import { open } from 'node:fs/promises';
+    import assert from 'node:assert/strict';
+    const file = await open(process.argv[1], 'w');
+    const transfer = code => executeCommand(process.execPath, ['-e',
+      'process.stdout.write("data"); process.stderr.write("private"); process.exitCode = ' + code
+    ], { stdoutFd: file.fd });
+    try {
+      await transfer(0);
+      await assert.rejects(transfer(7), { message: 'Credential transfer failed' });
+    } finally { await file.close(); }
+  `;
+  const log = join(dir, 'log');
+  const fd = openSync(log, 'w');
+  try {
+    execFileSync(process.execPath, ['--input-type=module', '-e', runner, path], { stdio: ['ignore', fd, fd] });
+  } finally { closeSync(fd); }
+  assert.equal(readFileSync(log, 'utf8'), '');
+  assert.equal(readFileSync(path, 'utf8'), 'datadata');
+});
 
 test('dry run prints the ordered plan without running Docker', t => {
   const output = execFileSync(process.execPath, ['scripts/kairos-it-stack.mjs', '--dry-run', fixture(t)],

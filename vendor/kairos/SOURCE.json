@@ -22,10 +22,10 @@
     },
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",
-      "branch": "feat/oauth-k8a",
-      "commit": "a1290d060e9eccbcb65c83cf2f831c460fcd9721",
+      "branch": "main",
+      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
       "sha256": "ab9e4f0bd3d0615615a5d971468ab7d73f333a51eeee397a4293468546eb3e7c",
-      "note": "Kairos a1290d0 (T-24 and its review); to be revendored from the release artifact kairos-it-stack"
+      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
     },
     "session-summary.v1.schema.json": {
       "source": "docs/contracts/session-summary.v1.schema.json",
@@ -221,10 +221,24 @@
     },
     "kairos-it.py": {
       "source": "scripts/kairos-it.py",
-      "branch": "feat/oauth-k8a",
-      "commit": "a1290d060e9eccbcb65c83cf2f831c460fcd9721",
+      "branch": "main",
+      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
       "sha256": "a67f4b1afdb8a8249867eee67f92f0977cb193dec6a837ec30fa294bfc70acca",
-      "note": "Kairos a1290d0 (T-24 and its review); to be revendored from the release artifact kairos-it-stack"
+      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+    },
+    "kairos-it.json": {
+      "source": "kairos-it-stack artifact of run 50857277642 (kairos-it.json)",
+      "branch": "main",
+      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
+      "sha256": "6f7afde96269e284c15d636df52fede5cf1e50c19287da51524f2596424b5af7",
+      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+    },
+    "digests.txt": {
+      "source": "kairos-it-stack artifact of run 50857277642 (digests.txt)",
+      "branch": "main",
+      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
+      "sha256": "371e07bcfb92dcdc7e2309c72997817cd06020d55a0c3df4df0006072ef3caaf",
+      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
     }
   },
   "images": {}
