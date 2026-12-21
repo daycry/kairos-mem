@@ -32,6 +32,9 @@
           "title": {
             "type": "string"
           },
+          "remote_deleted": {
+            "type": "boolean"
+          },
           "excerpt": {
             "type": "string"
           },

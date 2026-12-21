@@ -5,6 +5,9 @@
   "description": "At least one of query, area, id or file. limit 1 to 50 (default 10). scope local (default), all or server. With id, the hit carries its body bounded by max_chars (default 4000).",
   "type": "object",
   "properties": {
+    "include_superseded": {
+      "type": "boolean"
+    },
     "query": {
       "type": "string",
       "minLength": 1

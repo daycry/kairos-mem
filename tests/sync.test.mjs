@@ -9,11 +9,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { startFakeKairos } from './helpers/fake-kairos.mjs';
+import { AUTH_ME, observationReply, startFakeKairos } from './helpers/fake-kairos.mjs';
+import { fetchAuthMe } from '../lib/authme.mjs';
+import { run } from '../lib/cli.mjs';
+import { memoryContext } from '../lib/memory/context.mjs';
+import { search } from '../lib/memory/search.mjs';
 import { openStore } from '../lib/store.mjs';
-import { eventOf, keyOf, syncPass, uuid } from '../lib/memory/sync.mjs';
+import { eventOf, keyOf, pendingEntries, syncPass, uuid } from '../lib/memory/sync.mjs';
 import { correct, forget, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
+import { selectEntries } from '../lib/journal/select.mjs';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { serverFor } from '../lib/memory/server.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
@@ -41,8 +48,277 @@ beforeEach(() => {
   writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id: 'my-project' }));
   store = openStore(repo, { env });
   kairos.reset();
+  kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
   kairos.state.initialize = () => null;
   kairos.state.tool = accepted;
+});
+
+describe('portal curation', () => {
+  const calls = () => kairos.toolCalls().filter(c => c.body.params.name === 'get_observations').map(c => c.body.params.arguments);
+  const command = (...args) => run([...args, '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
+  const live = { state: 'live', version: 1, validation_status: 'observed', deleted: false, superseded_by: null, updated_at: '2026-12-20T12:00:00Z' };
+  const item = entry => store.get(entry.id).sync.item_id;
+  async function enable(lookup, permissions = ['read', 'write']) {
+    kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities,
+      projects: { 'my-project': { permissions } },
+      features: { ...AUTH_ME.capabilities.features, observation_state: true } } } });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args.ids, lookup) : accepted();
+    kairos.reset();
+  }
+
+  test('no capability means uploads only and an informational diagnosis', async () => {
+    save('legacy');
+    assert.equal((await pass()).state, 'unsupported');
+    assert.deepEqual(calls(), []);
+    assert.match((await command('doctor')).stdout.info[0], /T-108/);
+    assert.equal((await command('memory', 'status')).stdout.sync.state_supported, null);
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    assert.equal((await command('memory', 'status')).stdout.sync.state_supported, false);
+  });
+
+  test('validation, correction and inaccessible items', async () => {
+    const a = save('a'), b = save('b'), c = save('c');
+    correct(store, b.id, { body: 'corregido' });
+    await pass();
+    const before = store.get(c.id);
+    await enable(id => id === item(c) ? null : { ...live, version: 2, validation_status: id === item(a) ? 'validated' : 'observed' });
+    assert.deepEqual((await pass()).state, { checked: 3, updated: 2, unknown: 1, conflicts: 0 });
+    assert.equal(store.get(a.id).validation_status, 'validated');
+    assert.equal(store.get(b.id).validation_status, 'corrected');
+    assert.deepEqual(store.get(c.id), before);
+    assert.deepEqual(pendingEntries(store), []);
+    assert.equal((await pass()).state.updated, 0);
+    assert.equal(remembered().length, 0);
+  });
+
+  test('supersession maps local ids and preserves external references', async () => {
+    const a = save('a'), b = save('b'), c = save('c');
+    await pass();
+    await enable(id => id === item(c) ? live : { ...live, state: 'superseded', superseded_by: id === item(a) ? item(c) : uuid('external') });
+    await pass();
+    assert.equal(store.get(a.id).superseded_by, c.id);
+    assert.equal(store.get(b.id).superseded_by, null);
+    assert.equal(store.get(b.id).sync.remote_superseded_by, uuid('external'));
+    assert.deepEqual(pendingEntries(store), []);
+  });
+
+  test('deleted entries remain inspectable but disappear from search and context', async () => {
+    const a = save('a');
+    validate(store, a.id, 'validated');
+    const history = session('history', { iniciativa: 'demo', regla_iniciativa: 'vigente' });
+    await pass();
+    assert.equal(memoryContext(store).items.length, 2);
+    await enable(() => ({ ...live, state: 'deleted', deleted: true, validation_status: null }));
+    await pass();
+    assert.equal(store.get(a.id).sync.remote_deleted, true);
+    assert.deepEqual(memoryContext(store).items, []);
+    assert.equal(memoryContext(store, { initiative: 'demo' }).text, '');
+    assert.equal(selectEntries(store).entries[0]?.entry, history.id);
+    for (const selector of [{ entry: history.id }, { sessionId: 'history' }])
+      assert.equal(selectEntries(store, selector).entries[0]?.entry, history.id);
+    assert.deepEqual((await search(store, { query: 'Hito' })).items, []);
+    const [hit] = (await command('memory', 'search', 'Hito', '--include-superseded')).stdout.items;
+    assert.deepEqual([hit.id, hit.remote_deleted], [a.id, true]);
+    assert.deepEqual(pendingEntries(store), []);
+  });
+
+  test('write-only project disables checks and parks edits', async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    save('new');
+    await enable(() => live, ['write']);
+    assert.equal(server().observationState, false);
+    assert.equal((await pass()).sent, 1);
+    assert.deepEqual(calls(), []);
+    assert.equal((await command('memory', 'status')).stdout.sync.state_supported, false);
+  });
+
+  for (const status of [403, 503]) test('failed preflight still sends new items ' + status, async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    const fresh = save('new');
+    await enable(() => live);
+    kairos.state.tool = name => name === 'remember' ? accepted() : { status, body: {} };
+    const report = await pass();
+    assert.equal(report.sent, 1);
+    assert.equal(remembered()[0].item_id, item(fresh));
+    assert.equal(calls().length, 1);
+    if (status === 403) assert.deepEqual([report.state, report.stopped], ['unsupported', null]);
+    else assert.equal(report.stopped.code, 'transient');
+  });
+
+  test('doctor gives a permission remedy for rejected sync', async () => {
+    save('a');
+    writeFileSync(join(store.dir, 'sync-state.json'), JSON.stringify({ last_report: { stopped: { code: 'rejected' } } }));
+    const warnings = (await command('doctor')).stdout.warnings.join(' ');
+    assert.match(warnings, /rejected.*permiso.*login/);
+    assert.doesNotMatch(warnings, /reintentará sola/);
+  });
+
+  test('stale states cannot roll back validation or reuse an event version', async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    await pass();
+    const before = store.get(a.id);
+    await enable(() => live);
+    await pass();
+    assert.deepEqual(store.get(a.id), before);
+    validate(store, a.id, 'unverified');
+    await pass();
+    assert.deepEqual(remembered(), []);
+    await enable(() => ({ ...live, version: 2, validation_status: 'validated' }));
+    await pass();
+    assert.equal(remembered()[0].version, 3);
+  });
+
+  test('unknown and unchanged checks rotate without appending any bytes', async () => {
+    save('a'); save('b');
+    await pass();
+    const bytes = readFileSync(store.file);
+    await enable(() => null);
+    await pass({ max: 1 });
+    await pass({ max: 1 });
+    assert.notEqual(calls()[0].ids[0], calls()[1].ids[0]);
+    await enable(() => live);
+    await pass();
+    assert.deepEqual(readFileSync(store.file), bytes);
+  });
+
+  test('unchanged checks leave the JSONL untouched', async () => {
+    save('a');
+    await pass();
+    const size = fs.statSync(store.file).size;
+    await enable(() => live);
+    await pass();
+    assert.equal(fs.statSync(store.file).size, size);
+  });
+
+  test('pending retries with an item id check the portal before writing', async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    store.patch(a.id, { sync: { ...store.get(a.id).sync, state: 'pending' } });
+    await enable(() => ({ ...live, version: 4 }));
+    assert.equal((await pass()).state.conflicts, 1);
+    assert.deepEqual(remembered(), []);
+  });
+
+  for (const mode of ['live', 'missing', 'deleted', 'unknown', 'offline']) test('resolve content ' + mode, async () => {
+    const a = save('a');
+    await pass();
+    correct(store, a.id, { body: 'local' });
+    await enable(() => ({ ...live, version: 2 }));
+    await pass();
+    const before = store.get(a.id);
+    kairos.state.tool = (_, args) => {
+      if (mode === 'offline') return { status: 503, body: {} };
+      const reply = observationReply(args.ids, () => ({ ...live, version: 2, state: mode === 'missing' ? 'live' : mode }));
+      if (mode !== 'missing') reply.result.structuredContent.items = [{ id: item(a), title: ' Portal ', content: 'remote<private>secret</private>' }];
+      return reply;
+    };
+    const result = await command('memory', 'sync', '--resolve', a.id, 'take-remote');
+    assert.equal(result.exit, mode === 'live' ? 0 : mode === 'offline' ? 5 : 64, JSON.stringify(result.stdout));
+    const after = store.get(a.id);
+    if (mode !== 'live') return assert.deepEqual(after, before);
+    assert.equal(calls().length, 2);
+    assert.equal(after.title, 'Portal');
+    assert.match(after.body, /^remote/);
+    assert.doesNotMatch(after.body, /secret/);
+    assert.equal(after.hash, after.sync.hash);
+    assert.equal(store.put(after).replaced, false);
+  });
+
+  test('search schemas advertise optional deletion fields', () => {
+    const schema = name => JSON.parse(readFileSync(new URL('../contracts/memory/v1/' + name + '.schema.json', import.meta.url)));
+    assert.equal(schema('search.input').properties.include_superseded?.type, 'boolean');
+    assert.equal(schema('search').properties.items.items.properties.remote_deleted?.type, 'boolean');
+  });
+
+  test('an edit waits for read access and then uploads if the portal has not changed', async () => {
+    const a = save('edit');
+    await pass();
+    correct(store, a.id, { body: 'corregido' });
+    const before = store.get(a.id);
+    let remote = null;
+    await enable(() => remote);
+    assert.equal((await pass()).state.unknown, 1);
+    const status = (await command('memory', 'status')).stdout.sync;
+    assert.deepEqual([status.pending, status.unknown], [0, 1]);
+    assert.ok((await command('doctor')).stdout.warnings.some(w => /unknown.*read/.test(w)));
+    assert.deepEqual(store.get(a.id), before);
+    assert.deepEqual(remembered(), []);
+    remote = live;
+    assert.equal((await pass()).sent, 1);
+    assert.equal(remembered()[0].version, 2);
+    assert.equal((await command('memory', 'status')).stdout.sync.unknown, 0);
+    assert.deepEqual(pendingEntries(store), []);
+  });
+
+  test('an edit while the batch is in flight conflicts even at the same remote version', async () => {
+    const a = save('race');
+    await pass();
+    await enable(() => {
+      correct(store, a.id, { body: 'edición local' });
+      return { ...live, validation_status: 'validated' };
+    });
+    assert.equal((await pass()).state.conflicts, 1);
+    assert.equal(store.get(a.id).body, 'edición local');
+    assert.deepEqual(remembered(), []);
+  });
+
+  for (const choice of ['keep-local', 'take-remote']) test('protects conflicting edits until ' + choice, async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id, 'validated');
+    await enable(() => ({ ...live, version: 4, validation_status: 'unverified' }));
+    assert.equal((await pass()).state.conflicts, 1);
+    assert.deepEqual(store.get(a.id).sync.conflict, { remote_version: 4, remote_updated_at: live.updated_at, kind: 'live' });
+    await pass();
+    assert.deepEqual(remembered(), []);
+    assert.deepEqual(pendingEntries(store), []);
+    const status = (await command('memory', 'status')).stdout.sync;
+    assert.deepEqual([status.conflicts, status.state_supported], [1, true]);
+    assert.ok((await command('doctor')).stdout.warnings.some(w => w.includes('memory sync --resolve')));
+    const result = await command('memory', 'sync', '--resolve', a.id, choice);
+    assert.equal(result.exit, 0, JSON.stringify(result.stdout));
+    assert.equal(store.get(a.id).sync.conflict, undefined);
+    assert.deepEqual(remembered().map(e => e.version), choice === 'keep-local' ? [5] : []);
+    assert.equal(store.get(a.id).validation_status, choice === 'keep-local' ? 'validated' : 'unverified');
+    assert.deepEqual(pendingEntries(store), []);
+  });
+
+  test('checks oldest first in bounded batches and retains progress on a transient failure', async () => {
+    await enable(() => live);
+    const seed = save('batch');
+    store.withLock(() => {
+      for (let i = 0; i < 250; i++) {
+        const id = i ? 'batch-' + i : seed.id;
+        store.append({ ...seed, id, source: { ...seed.source, id }, sync: { state: 'synced', item_id: uuid(id), version: 1, hash: seed.hash, validation: seed.validation_status } });
+      }
+    });
+    const initial = await pass();
+    assert.equal(initial.stopped, null);
+    assert.equal(initial.state.checked, 200);
+    assert.deepEqual(calls().map(c => c.ids.length), [100, 100]);
+    assert.ok(calls().every(c => c.include_state && c.project_id === 'my-project'));
+    const first = new Set(calls().flatMap(c => c.ids));
+    kairos.reset();
+    assert.equal((await pass({ max: 125 })).state.checked, 125);
+    assert.deepEqual(calls().map(c => c.ids.length), [100, 25]);
+    assert.ok(calls()[0].ids.slice(0, 50).every(id => !first.has(id)));
+    kairos.reset();
+    const fresh = save('fresh');
+    kairos.state.tool = (name, args) => name === 'remember' ? accepted() : calls().length === 2
+      ? { status: 503, body: {} } : observationReply(args.ids, () => live);
+    const report = await pass();
+    assert.equal(report.stopped.code, 'transient');
+    assert.deepEqual([report.sent, report.state.checked, calls().length], [1, 100, 2]);
+    assert.equal(store.get(fresh.id).sync.state, 'synced');
+  });
 });
 
 describe('events', () => {
@@ -297,10 +573,38 @@ test('T33 D2 metadata and nested data are sanitized on disk', () => {
   store.list();
   for (const file of [store.file, store.indexFile]) assert.doesNotMatch(readFileSync(file, 'utf8'), /hidden|abcdefgh12/);
 });
+test('forget retries busy rewrite and index removal', () => {
+  const entry = save('busy');
+  const { renameSync, rmSync } = fs;
+  const codes = ['EPERM', 'EBUSY', 'EACCES'];
+  try {
+    fs.renameSync = (from, to) => {
+      if (to === store.file && codes.length === 3) throw Object.assign(new Error('busy'), { code: codes.shift() });
+      return renameSync(from, to);
+    };
+    fs.rmSync = (path, options) => {
+      if (path === store.indexFile && codes.length) throw Object.assign(new Error('busy'), { code: codes.shift() });
+      return rmSync(path, options);
+    };
+    syncBuiltinESMExports();
+    assert.equal(forget(store, entry.id), true);
+    assert.deepEqual(codes, []);
+  } finally {
+    Object.assign(fs, { renameSync, rmSync });
+    syncBuiltinESMExports();
+  }
+});
 test('T33 D3 forget during accepted upload', async () => {
   const entry = save('race');
-  kairos.state.tool = () => { forget(store, entry.id); return accepted(); };
-  assert.equal((await pass()).sent, 1);
+  let failure;
+  kairos.state.tool = () => {
+    try { assert.ok(!store.holding); forget(store, entry.id); }
+    catch (error) { failure = error; throw error; }
+    return accepted();
+  };
+  const report = await pass();
+  if (failure) assert.fail(failure.stack ?? failure.message);
+  assert.equal(report.sent, 1);
   kairos.state.tool = accepted;
   assert.equal((await pass()).deleted, 1);
 });

@@ -16,12 +16,18 @@ export const AUTH_ME = {
     features: { version: 1, server_extraction: false, fact_predicates: 1, projects: { 'my-project': { temporal_projection: true } } } },
 };
 
+export function observationReply(ids, lookup) {
+  const states = ids.map(id => ({ id, ...(lookup(id) ?? { state: 'unknown' }) }));
+  return { result: { content: [], structuredContent: { result: 'ok', items: [], states }, isError: false } };
+}
+
 export async function startFakeKairos() {
   const requests = [];
   const state = {
     authMe: () => ({ status: 200, body: AUTH_ME }),
     // (name, args) → {result} | {status, headers, body} | {rpcError} | 'hang' | 'destroy' | {sse: result}
-    tool: () => ({ result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } }),
+    tool: (name, args) => name === 'get_observations' && args.include_state ? observationReply(args.ids, () => null)
+      : { result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } },
     initialize: () => null,
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
@@ -117,6 +123,8 @@ export async function startFakeKairos() {
     return send(400, { jsonrpc: '2.0', id: body?.id ?? null, error: { code: -32601, message: 'Method not found' } });
   });
   server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
+  // Synchronous store writes in batch tests can delay both ends of a pooled connection.
+  server.keepAliveTimeout = 60000;
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}`;

@@ -76,6 +76,22 @@ En esta segunda pasada se ejecutaron pruebas dirigidas con `node --test --test-i
 
 En la tercera pasada pasaron 13 pruebas dirigidas con `node --test --test-isolation=none` y el mismo adaptador temporal. Incluyen N1, la guarda de N2, R2 con un proceso hijo vivo y la lectura de la cola antes y después de vencer el marcador de P1.
 
+## S3
+
+| Hallazgo | Corrección y comprobación |
+| --- | --- |
+| C1 | Se comprueba `read` por proyecto. Una lectura rechazada deja la pasada en `unsupported`. Las entradas nuevas siguen subiendo incluso ante un fallo transitorio de lectura. Doctor explica cómo recuperar el permiso. |
+| I1 | Una versión atrasada solo actualiza la marca de consulta. La versión aceptada nunca baja y la siguiente edición usa una versión nueva. |
+| I2 | Las marcas se escriben por lote mediante sustitución atómica de `state-checks.json` en la partición. Una consulta sin cambios deja intacto el JSONL. |
+| I3 | Los ítems `unknown` reciben marca y rotan incluso con un cupo de uno. |
+| I4 | En conflictos de contenido, `take-remote` usa el ítem de la misma respuesta, limpia título y cuerpo y recalcula el hash. Sin contenido vivo devuelve `usage` y conserva el conflicto. |
+| I5 | La comprobación previa incluye reintentos `pending` con `item_id`. Los envíos `uncertain` siguen conciliándose por evento. |
+| M1 | La búsqueda y el contexto omiten borrados. El journal permite seleccionarlos por `entry` o `sessionId`. |
+| M2 | `sync.unknown` cuenta aparte las ediciones inaccesibles. Doctor indica cómo revisar el acceso y la cuenta se limpia al recuperar la lectura. |
+| M3 | La resolución explícita propaga errores tipados, con salida 64 por uso inválido y 5 por fallo transitorio. |
+| M4 | Los esquemas v1 de búsqueda declaran los booleanos opcionales `include_superseded` y `remote_deleted`. |
+| F1 | T33 D3 muestra la excepción de `forget` y comprueba que la espera de red deja libre el cerrojo. Se simulan `EPERM`, `EBUSY` y `EACCES` al sustituir el almacén y eliminar el índice. La causa exacta de la incidencia en CI sigue sin confirmarse. |
+
 ## Abiertos
 
 - La suite completa sigue pendiente. En este sandbox `npm test` falla con `spawn EPERM` al crear los procesos de prueba.

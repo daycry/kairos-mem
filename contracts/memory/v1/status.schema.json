@@ -78,6 +78,17 @@
         "logged_in": {
           "type": "boolean"
         },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state_supported": {
+          "type": ["boolean", "null"]
+        },
         "pending": {
           "type": "integer",
           "minimum": 0
