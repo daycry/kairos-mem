@@ -89,6 +89,9 @@
         "state_supported": {
           "type": ["boolean", "null"]
         },
+        "state_reason": {
+          "const": "read_rejected"
+        },
         "pending": {
           "type": "integer",
           "minimum": 0

@@ -90,6 +90,9 @@ En la tercera pasada pasaron 13 pruebas dirigidas con `node --test --test-isolat
 | M2 | `sync.unknown` cuenta aparte las ediciones inaccesibles. Doctor indica cómo revisar el acceso y la cuenta se limpia al recuperar la lectura. |
 | M3 | La resolución explícita propaga errores tipados, con salida 64 por uso inválido y 5 por fallo transitorio. |
 | M4 | Los esquemas v1 de búsqueda declaran los booleanos opcionales `include_superseded` y `remote_deleted`. |
+| M5 | Se comprueba `read` en el proyecto y en los scopes declarados por la clave. Un 403 de `get_observations` queda registrado hasta la siguiente lectura correcta. `memory status` indica `read_rejected` y `doctor` explica cómo recuperar el permiso. Se prueban tres pasadas con una clave de solo escritura y un 403 con permisos en caché. |
+| M6 | `keep-local` conserva la versión, la validación y el estado remotos. Tras un 503, la siguiente pasada sube la edición sin reabrir el conflicto si la observación sigue igual. Se prueban observaciones vivas, borradas y sustituidas. |
+| M7 | La sincronización elimina de `state-checks.json` los identificadores sin entrada local. Se comprueba que tras subir, consultar y olvidar cinco entradas, la siguiente pasada deja el fichero vacío de identificadores. |
 | F1 | T33 D3 muestra la excepción de `forget` y comprueba que la espera de red deja libre el cerrojo. Se simulan `EPERM`, `EBUSY` y `EACCES` al sustituir el almacén y eliminar el índice. La causa exacta de la incidencia en CI sigue sin confirmarse. |
 
 ## Abiertos

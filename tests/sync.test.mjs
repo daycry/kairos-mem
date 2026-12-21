@@ -58,8 +58,8 @@ describe('portal curation', () => {
   const command = (...args) => run([...args, '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
   const live = { state: 'live', version: 1, validation_status: 'observed', deleted: false, superseded_by: null, updated_at: '2026-12-20T12:00:00Z' };
   const item = entry => store.get(entry.id).sync.item_id;
-  async function enable(lookup, permissions = ['read', 'write']) {
-    kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities,
+  async function enable(lookup, permissions = ['read', 'write'], scopes = AUTH_ME.key.scopes) {
+    kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, key: { ...AUTH_ME.key, scopes }, capabilities: { ...AUTH_ME.capabilities,
       projects: { 'my-project': { permissions } },
       features: { ...AUTH_ME.capabilities.features, observation_state: true } } } });
     await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
@@ -150,12 +150,63 @@ describe('portal curation', () => {
     else assert.equal(report.stopped.code, 'transient');
   });
 
-  test('doctor gives a permission remedy for rejected sync', async () => {
-    save('a');
-    writeFileSync(join(store.dir, 'sync-state.json'), JSON.stringify({ last_report: { stopped: { code: 'rejected' } } }));
-    const warnings = (await command('doctor')).stdout.warnings.join(' ');
-    assert.match(warnings, /rejected.*permiso.*login/);
-    assert.doesNotMatch(warnings, /reintentará sola/);
+  test('write-only key parks edits across three passes and doctor explains why', async () => {
+    await enable(() => live, undefined, ['write']);
+    const a = save('a');
+    assert.equal((await pass()).sent, 1);
+    validate(store, a.id);
+    for (let i = 0; i < 3; i++) assert.equal((await pass()).pending, 1);
+    assert.deepEqual(calls(), []);
+    assert.equal(remembered().length, 1);
+    assert.equal((await command('memory', 'status')).stdout.sync.state_reason, 'read_rejected');
+    assert.match((await command('doctor')).stdout.warnings.join(' '), /permiso de lectura.*token.*login.*read.*ediciones/);
+    await enable(() => live, undefined, []);
+    assert.equal((await pass()).sent, 1);
+  });
+
+  test('a real 403 overrides cached read access until a successful check', async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    await enable(() => live);
+    kairos.state.tool = () => ({ status: 403, body: {} });
+    await pass();
+    const state = () => JSON.parse(readFileSync(join(store.dir, 'sync-state.json'), 'utf8'));
+    assert.equal(state().state_check_rejected.http_status, 403);
+    await pass({ max: 0 });
+    const status = (await command('memory', 'status')).stdout.sync;
+    assert.deepEqual([status.state_supported, status.state_reason], [false, 'read_rejected']);
+    const diagnosis = (await command('doctor', '--online')).stdout;
+    assert.equal(diagnosis.sync.state_supported, false);
+    assert.match(diagnosis.warnings.join(' '), /permiso de lectura.*login.*read/);
+    await enable(() => live);
+    assert.equal((await pass()).sent, 1);
+    assert.equal(state().state_check_rejected, undefined);
+    assert.equal((await command('memory', 'status')).stdout.sync.state_supported, true);
+  });
+
+  test('forgetting every checked entry prunes the checks even with an empty sweep', async () => {
+    await enable(() => live);
+    const entries = Array.from({ length: 5 }, (_, i) => save(String(i)));
+    assert.equal((await pass()).state.checked, 5);
+    const ids = () => Object.keys(JSON.parse(readFileSync(join(store.dir, 'state-checks.json'), 'utf8'))).sort();
+    assert.deepEqual(ids(), entries.map(item).sort());
+    for (const entry of entries) forget(store, entry.id);
+    assert.equal((await pass()).deleted, 5);
+    assert.deepEqual(ids(), []);
+  });
+
+  test('forget during a check removes only the forgotten stamp', async () => {
+    const a = save('a'), b = save('b');
+    await enable(() => live);
+    await pass();
+    const tool = kairos.state.tool;
+    kairos.state.tool = (name, args) => {
+      forget(store, a.id);
+      return tool(name, args);
+    };
+    await pass();
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(store.dir, 'state-checks.json'), 'utf8'))), [item(b)]);
   });
 
   test('stale states cannot roll back validation or reuse an event version', async () => {
@@ -268,6 +319,22 @@ describe('portal curation', () => {
     assert.equal((await pass()).state.conflicts, 1);
     assert.equal(store.get(a.id).body, 'edición local');
     assert.deepEqual(remembered(), []);
+  });
+
+  for (const state of ['live', 'deleted', 'superseded']) test('keep-local survives a 503 for ' + state, async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    await enable(() => ({ ...live, version: 4, validation_status: 'unverified', state,
+      deleted: state === 'deleted', superseded_by: state === 'superseded' ? uuid('other') : null }));
+    assert.equal((await pass()).state.conflicts, 1);
+    const tool = kairos.state.tool;
+    kairos.state.tool = (name, args) => name === 'remember' ? { status: 503, body: {} } : tool(name, args);
+    assert.equal((await pass({ resolution: { id: a.id, choice: 'keep-local' } })).stopped.code, 'transient');
+    kairos.state.tool = tool;
+    const retry = await pass();
+    assert.deepEqual([retry.sent, retry.state.conflicts], [1, 0]);
+    assert.deepEqual(remembered().map(e => [e.version, e.payload.validation_status]), [[5, 'validated'], [5, 'validated']]);
   });
 
   for (const choice of ['keep-local', 'take-remote']) test('protects conflicting edits until ' + choice, async () => {
