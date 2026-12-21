@@ -13,6 +13,26 @@ const path = name => fileURLToPath(new URL(name, ROOT));
 const json = name => JSON.parse(readFileSync(new URL(name, ROOT), 'utf8'));
 const PACKAGE = json('package.json');
 
+test('kairos-it always logs out of GHCR as its final step', () => {
+  const workflow = readFileSync(path('.github/workflows/ci.yml'), 'utf8');
+  const job = workflow.split('  kairos-it:\n')[1].split('  release-check:')[0];
+  assert.match(job, /run: node scripts\/kairos-it-stack\.mjs\s+- name: [^\n]+\s+if: always\(\)\s+run: docker logout ghcr\.io\s*$/);
+});
+
+test('npm and release-check exclude integration artifacts and keep runtime maps', () => {
+  assert.ok(PACKAGE.files.includes('vendor/'));
+  assert.ok(PACKAGE.files.includes('!vendor/kairos/kairos-it.*'));
+  const job = readFileSync(path('.github/workflows/ci.yml'), 'utf8').split('  release-check:')[1];
+  const pattern = /if grep -E '([^']*kairos-it[^']*)' packed\.txt; then .*exit 1; fi/.exec(job);
+  assert.ok(pattern);
+  const rejected = new RegExp(pattern[1]);
+  for (const ext of ['py', 'json']) assert.match('package/vendor/kairos/kairos-it.' + ext, rejected);
+  for (const file of ['mcp-tool-permissions.json', 'mcp-write-tools.json']) {
+    assert.doesNotMatch('package/vendor/kairos/' + file, rejected);
+    assert.ok(job.includes("grep -qx 'package/vendor/kairos/" + file + "' packed.txt"));
+  }
+});
+
 test('every manifest carries the version of package.json', () => {
   const versions = {
     '.claude-plugin/plugin.json': json('.claude-plugin/plugin.json').version,

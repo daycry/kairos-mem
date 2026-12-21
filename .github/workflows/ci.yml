@@ -1,6 +1,6 @@
 # CI of kairos-mem (plan-extraccion.md, section 7). `test` runs the 1.0 suite (CLI and memory
 # contracts, journal, store, manifests, vendored files and the shared redaction corpus).
-# kairos-it waits for Kairos T-24 (see the job); the release is .github/workflows/release.yml.
+# kairos-it waits for the pinned stack. The release is .github/workflows/release.yml.
 name: ci
 
 on:
@@ -34,11 +34,11 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
-  # End-to-end against the Kairos release images pinned by digest (plan §7, T-78). It needs
-  # Kairos's scripts/kairos-it.py (T-24), the image digests in vendor/kairos/SOURCE.json and
-  # scripts/kairos-it-stack.mjs, written against the real interface of kairos-it.py when T-24
-  # lands. Until all three exist the job says so and does nothing, rather than pretend to pass.
+  # End-to-end against the Kairos release images pinned by digest (T-78).
   kairos-it:
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -48,10 +48,14 @@ jobs:
       - name: Is the integration stack vendored?
         id: ready
         run: |
-          if [ -f vendor/kairos/kairos-it.py ] && [ -f scripts/kairos-it-stack.mjs ] && node -e 'process.exit(Object.keys(require("./vendor/kairos/SOURCE.json").images ?? {}).length ? 0 : 1)'; then
+          missing=()
+          for file in vendor/kairos/kairos-it.py vendor/kairos/kairos-it.json scripts/kairos-it-stack.mjs; do
+            [ -f "$file" ] || missing+=("$file")
+          done
+          if (( ${#missing[@]} == 0 )); then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::kairos-it skipped: vendor scripts/kairos-it.py and the image digests from Kairos first (T-24)"
+            echo "::notice::kairos-it skipped: missing ${missing[*]}"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -62,9 +66,17 @@ jobs:
         if: steps.ready.outputs.ready == 'true'
         with:
           python-version: '3.12'
+      - name: Log in to GHCR
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Run kairos-it against the pinned images
         if: steps.ready.outputs.ready == 'true'
         run: node scripts/kairos-it-stack.mjs
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
 
   release-check:
     name: release-check
@@ -86,6 +98,8 @@ jobs:
           grep -qx 'package/bin/kairos-mem.mjs' packed.txt
           grep -qx 'package/contracts/cli/v1/exit-codes.json' packed.txt
           grep -qx 'package/vendor/kairos/mcp-write-tools.json' packed.txt
+          grep -qx 'package/vendor/kairos/mcp-tool-permissions.json' packed.txt
+          if grep -E '^package/vendor/kairos/kairos-it\.' packed.txt; then echo 'Integration files leaked into the package'; exit 1; fi
           grep -qx 'package/opencode/kairos-mem.mjs' packed.txt
           grep -qx 'package/lib/privacy.mjs' packed.txt
           if grep -E '^package/(tests|docs|\.github)/' packed.txt; then echo 'tests, docs or CI leaked into the package'; exit 1; fi

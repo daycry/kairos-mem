@@ -27,6 +27,7 @@
     "lib/",
     "contracts/",
     "vendor/",
+    "!vendor/kairos/kairos-it.*",
     "opencode/",
     "hooks/",
     "skills/",

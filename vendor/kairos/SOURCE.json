@@ -217,6 +217,13 @@
       "branch": "feat/oauth-identity",
       "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
       "sha256": "a249838e2136b0476bc20c76105ff83099a2195cde1db739ab80432977dddcac"
+    },
+    "kairos-it.py": {
+      "source": "scripts/kairos-it.py",
+      "branch": "feat/oauth-k8a",
+      "commit": "3014b274f3639af70de4428a200d6b8af2a75e93",
+      "sha256": "af4b9c0ab1eddfb7375ebb2d9e2822ba73b4876382b5b6523f49325261b2efb2",
+      "note": "T-24, not merged yet in Kairos (review T-25 pending)"
     }
   },
   "images": {}
