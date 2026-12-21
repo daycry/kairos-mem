@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import time
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -22,7 +23,7 @@ def public_tools(tools):
     fields = ('name', 'description', 'inputSchema', 'annotations', 'outputSchema')
     by_name = {tool['name']: {k: tool[k] for k in fields if k in tool} for tool in tools}
     require(len(by_name) == len(tools))
-    return by_name
+    return list(by_name.values())
 
 
 def contract():
@@ -38,6 +39,11 @@ def run(args, checks):
     def start(name):
         checks[name] = False
 
+    start('base-url')
+    url = urllib.parse.urlsplit(args.base_url)
+    require(url.hostname and url.username is None and not url.query and not url.fragment)
+    require(url.scheme == 'https' or (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1', '::1')))
+    checks['base-url'] = True
     start('credential-file')
     token = args.credential_file.read_text(encoding='ascii').strip()
     require(token and not any(c.isspace() for c in token))

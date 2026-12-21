@@ -22,9 +22,10 @@
     },
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",
-      "branch": "feat/oauth-identity",
-      "commit": "278e5fb1c7f4b87fac4e628ca2ad1434d950e14b",
-      "sha256": "ab9e4f0bd3d0615615a5d971468ab7d73f333a51eeee397a4293468546eb3e7c"
+      "branch": "feat/oauth-k8a",
+      "commit": "a1290d060e9eccbcb65c83cf2f831c460fcd9721",
+      "sha256": "ab9e4f0bd3d0615615a5d971468ab7d73f333a51eeee397a4293468546eb3e7c",
+      "note": "Kairos a1290d0 (T-24 and its review); to be revendored from the release artifact kairos-it-stack"
     },
     "session-summary.v1.schema.json": {
       "source": "docs/contracts/session-summary.v1.schema.json",
@@ -221,9 +222,9 @@
     "kairos-it.py": {
       "source": "scripts/kairos-it.py",
       "branch": "feat/oauth-k8a",
-      "commit": "3014b274f3639af70de4428a200d6b8af2a75e93",
-      "sha256": "af4b9c0ab1eddfb7375ebb2d9e2822ba73b4876382b5b6523f49325261b2efb2",
-      "note": "T-24, not merged yet in Kairos (review T-25 pending)"
+      "commit": "a1290d060e9eccbcb65c83cf2f831c460fcd9721",
+      "sha256": "a67f4b1afdb8a8249867eee67f92f0977cb193dec6a837ec30fa294bfc70acca",
+      "note": "Kairos a1290d0 (T-24 and its review); to be revendored from the release artifact kairos-it-stack"
     }
   },
   "images": {}
