@@ -16,9 +16,12 @@ export const AUTH_ME = {
     features: { version: 1, server_extraction: false, fact_predicates: 1, projects: { 'my-project': { temporal_projection: true } } } },
 };
 
-export function observationReply(ids, lookup) {
+export function observationReply(ids, lookup, { items = [], maxBytes = Infinity } = {}) {
   const states = ids.map(id => ({ id, ...(lookup(id) ?? { state: 'unknown' }) }));
-  return { result: { content: [], structuredContent: { result: 'ok', items: [], states }, isError: false } };
+  const output = { result: 'ok', items, states };
+  const structuredContent = Buffer.byteLength(JSON.stringify(output)) > maxBytes
+    ? { result: output.result, structured_omitted: true } : output;
+  return { result: { content: [], structuredContent, isError: false } };
 }
 
 export async function startFakeKairos() {

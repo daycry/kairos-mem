@@ -83,7 +83,7 @@ describe('portal curation', () => {
     await pass();
     const before = store.get(c.id);
     await enable(id => id === item(c) ? null : { ...live, version: 2, validation_status: id === item(a) ? 'validated' : 'observed' });
-    assert.deepEqual((await pass()).state, { checked: 3, updated: 2, unknown: 1, conflicts: 0 });
+    assert.deepEqual((await pass()).state, { checked: 3, updated: 2, unknown: 1, omitted: 0, conflicts: 0 });
     assert.equal(store.get(a.id).validation_status, 'validated');
     assert.equal(store.get(b.id).validation_status, 'corrected');
     assert.deepEqual(store.get(c.id), before);
@@ -266,6 +266,23 @@ describe('portal curation', () => {
     assert.equal(remembered()[0].version, 3);
   });
 
+  test('structured_omitted rotates a single oversized id without touching the entry', async () => {
+    save('a'); save('b');
+    await pass();
+    const bytes = readFileSync(store.file);
+    await enable(() => live);
+    const oversized = item(store.list()[0]);
+    kairos.state.tool = (_, { ids }) => observationReply(ids, () => live, {
+      items: ids.includes(oversized) ? [{ id: oversized, content: 'x'.repeat(2000) }] : [], maxBytes: 1000 });
+    const report = await pass({ max: 1 });
+    assert.equal(report.stopped, null);
+    assert.deepEqual(report.state, { checked: 1, updated: 0, unknown: 0, omitted: 1, conflicts: 0 });
+    assert.ok(JSON.parse(readFileSync(join(store.dir, 'state-checks.json')))[oversized].at);
+    assert.equal((await pass({ max: 1 })).state.omitted, 0);
+    assert.notEqual(calls()[0].ids[0], calls()[1].ids[0]);
+    assert.deepEqual(readFileSync(store.file), bytes);
+  });
+
   test('unknown and unchanged checks rotate without appending any bytes', async () => {
     save('a'); save('b');
     await pass();
@@ -298,7 +315,7 @@ describe('portal curation', () => {
     assert.deepEqual(remembered(), []);
   });
 
-  for (const mode of ['live', 'missing', 'deleted', 'unknown', 'offline']) test('resolve content ' + mode, async () => {
+  for (const mode of ['live', 'missing', 'deleted', 'unknown', 'offline', 'omitted']) test('resolve content ' + mode, async () => {
     const a = save('a');
     await pass();
     correct(store, a.id, { body: 'local' });
@@ -307,12 +324,17 @@ describe('portal curation', () => {
     const before = store.get(a.id);
     kairos.state.tool = (_, args) => {
       if (mode === 'offline') return { status: 503, body: {} };
+      if (mode === 'omitted') return observationReply(args.ids, () => live, { maxBytes: 1 });
       const reply = observationReply(args.ids, () => ({ ...live, version: 2, state: mode === 'missing' ? 'live' : mode }));
       if (mode !== 'missing') reply.result.structuredContent.items = [{ id: item(a), title: ' Portal ', content: 'remote<private>secret</private>' }];
       return reply;
     };
     const result = await command('memory', 'sync', '--resolve', a.id, 'take-remote');
-    assert.equal(result.exit, mode === 'live' ? 0 : mode === 'offline' ? 5 : 64, JSON.stringify(result.stdout));
+    assert.equal(result.exit, mode === 'live' ? 0 : ['offline', 'omitted'].includes(mode) ? 5 : 64, JSON.stringify(result.stdout));
+    if (mode === 'omitted') {
+      assert.equal(result.stdout.error.code, 'transient');
+      assert.match(result.stdout.error.message, /structured_omitted/);
+    }
     const after = store.get(a.id);
     if (mode !== 'live') return assert.deepEqual(after, before);
     assert.equal(calls().length, 2);
@@ -398,15 +420,31 @@ describe('portal curation', () => {
     assert.deepEqual(pendingEntries(store), []);
   });
 
-  test('checks oldest first in bounded batches and retains progress on a transient failure', async () => {
-    await enable(() => live);
+  function seedBatch(size) {
     const seed = save('batch');
     store.withLock(() => {
-      for (let i = 0; i < 250; i++) {
+      for (let i = 0; i < size; i++) {
         const id = i ? 'batch-' + i : seed.id;
         store.append({ ...seed, id, source: { ...seed.source, id }, sync: { state: 'synced', item_id: uuid(id), version: 1, hash: seed.hash, validation: seed.validation_status } });
       }
     });
+  }
+
+  test('structured_omitted splits 100 ids until every state fits', async () => {
+    await enable(() => live);
+    seedBatch(100);
+    kairos.state.tool = (_, { ids }) => observationReply(ids, () => ({ ...live, version: 2 }), {
+      items: ids.map(id => ({ id, content: 'x'.repeat(1000) })), maxBytes: 40000 });
+    const report = await pass({ max: 100 });
+    assert.equal(report.stopped, null);
+    assert.deepEqual(report.state, { checked: 100, updated: 100, unknown: 0, omitted: 0, conflicts: 0 });
+    assert.deepEqual(calls().map(c => c.ids.length), [100, 50, 25, 25, 50, 25, 25]);
+    assert.deepEqual(calls().filter(c => c.ids.length === 25).flatMap(c => c.ids), calls()[0].ids);
+  });
+
+  test('checks oldest first in bounded batches and retains progress on a transient failure', async () => {
+    await enable(() => live);
+    seedBatch(250);
     const initial = await pass();
     assert.equal(initial.stopped, null);
     assert.equal(initial.state.checked, 200);
