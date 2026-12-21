@@ -63,7 +63,7 @@ describe('portal curation', () => {
       projects: { 'my-project': { permissions } },
       features: { ...AUTH_ME.capabilities.features, observation_state: true } } } });
     await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
-    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args.ids, lookup) : accepted();
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args, lookup) : accepted();
     kairos.reset();
   }
 
@@ -266,14 +266,57 @@ describe('portal curation', () => {
     assert.equal(remembered()[0].version, 3);
   });
 
+  test('legacy omission proves read access but keeps an edit pending with a diagnosis', async () => {
+    const a = await rejectedEdit();
+    kairos.state.tool = (_, args) => observationReply(args, () => live, { legacy: true, maxBytes: 1 });
+    const report = await pass();
+    assert.equal(rejection(), undefined);
+    assert.deepEqual([report.sent, report.pending, report.state.omitted], [0, 1, 1]);
+    assert.equal(pendingEntries(store)[0].id, a.id);
+    for (const result of [await command('memory', 'status'), await command('doctor')]) {
+      assert.deepEqual([result.stdout.sync.pending, result.stdout.sync.omitted], [1, 1]);
+      assert.match(result.stdout.warnings.join(' '), /Kairos no puede devolver su estado.*T-108 fix3.*portal/);
+    }
+    await enable(() => live);
+    assert.equal((await pass()).sent, 1);
+    assert.equal((await command('doctor')).stdout.sync.omitted, 0);
+  });
+
+  test('fix3 defaults to content and preserves states and trust metadata when oversized', () => {
+    const items = [{ id: 'a', content: 'remote' }];
+    const reply = (args, maxBytes) => observationReply({ ids: ['a'], ...args }, () => live, { items, maxBytes }).result.structuredContent;
+    const full = reply({});
+    assert.deepEqual(full.items, items);
+    assert.equal(full.states, undefined);
+    const routine = reply({ include_state: true, include_content: false });
+    assert.deepEqual(routine.items, []);
+    assert.deepEqual(routine.states, [{ id: 'a', ...live }]);
+    const omitted = reply({ include_state: true }, 1);
+    assert.equal(omitted.structured_omitted, true);
+    assert.equal(omitted.items, undefined);
+    assert.deepEqual(omitted.states, routine.states);
+    assert.equal(omitted.untrusted, true);
+    assert.ok(omitted.warning && omitted.warning === full.warning);
+  });
+
+  test('fix3 applies states even when items are omitted', async () => {
+    const a = save('a');
+    await pass();
+    await enable(() => live);
+    kairos.state.tool = (_, args) => observationReply(args, () => ({ ...live, version: 2, validation_status: 'validated' }), { maxBytes: 1 });
+    const report = await pass();
+    assert.deepEqual([report.state.updated, report.state.omitted], [1, 0]);
+    assert.equal(store.get(a.id).validation_status, 'validated');
+  });
+
   test('structured_omitted rotates a single oversized id without touching the entry', async () => {
     save('a'); save('b');
     await pass();
     const bytes = readFileSync(store.file);
     await enable(() => live);
     const oversized = item(store.list()[0]);
-    kairos.state.tool = (_, { ids }) => observationReply(ids, () => live, {
-      items: ids.includes(oversized) ? [{ id: oversized, content: 'x'.repeat(2000) }] : [], maxBytes: 1000 });
+    kairos.state.tool = (_, args) => observationReply(args, () => live, {
+      legacy: true, items: args.ids.includes(oversized) ? [{ id: oversized, content: 'x'.repeat(2000) }] : [], maxBytes: 1000 });
     const report = await pass({ max: 1 });
     assert.equal(report.stopped, null);
     assert.deepEqual(report.state, { checked: 1, updated: 0, unknown: 0, omitted: 1, conflicts: 0 });
@@ -324,16 +367,16 @@ describe('portal curation', () => {
     const before = store.get(a.id);
     kairos.state.tool = (_, args) => {
       if (mode === 'offline') return { status: 503, body: {} };
-      if (mode === 'omitted') return observationReply(args.ids, () => live, { maxBytes: 1 });
-      const reply = observationReply(args.ids, () => ({ ...live, version: 2, state: mode === 'missing' ? 'live' : mode }));
-      if (mode !== 'missing') reply.result.structuredContent.items = [{ id: item(a), title: ' Portal ', content: 'remote<private>secret</private>' }];
-      return reply;
+      return observationReply(args, () => ({ ...live, version: 2, state: ['missing', 'omitted'].includes(mode) ? 'live' : mode }), {
+        maxBytes: mode === 'omitted' ? 1 : Infinity,
+        items: mode === 'missing' ? [] : [{ id: item(a), title: ' Portal ', content: 'remote<private>secret</private>' }] });
     };
     const result = await command('memory', 'sync', '--resolve', a.id, 'take-remote');
-    assert.equal(result.exit, mode === 'live' ? 0 : ['offline', 'omitted'].includes(mode) ? 5 : 64, JSON.stringify(result.stdout));
+    assert.equal(result.exit, mode === 'live' ? 0 : mode === 'offline' ? 5 : 64, JSON.stringify(result.stdout));
+    assert.deepEqual(calls().map(c => [c.ids, c.include_state, c.include_content]), [[[item(a)], true, false], [[item(a)], true, true]]);
     if (mode === 'omitted') {
-      assert.equal(result.stdout.error.code, 'transient');
-      assert.match(result.stdout.error.message, /structured_omitted/);
+      assert.equal(result.stdout.error.code, 'usage');
+      assert.match(result.stdout.error.message, /demasiado grande.*keep-local.*portal/);
     }
     const after = store.get(a.id);
     if (mode !== 'live') return assert.deepEqual(after, before);
@@ -430,11 +473,55 @@ describe('portal curation', () => {
     });
   }
 
+  test('legacy omissions share 16 reads across edits and sweep and rotate deferred ids', async () => {
+    await enable(() => live);
+    seedBatch(100);
+    validate(store, store.list()[0].id);
+    kairos.state.tool = (_, args) => observationReply(args, () => live, { legacy: true, maxBytes: 1 });
+    const report = await pass();
+    assert.equal(calls().length, 16);
+    assert.deepEqual([report.state.omitted, report.pending], [100, 1]);
+    const isolated = new Set(calls().filter(c => c.ids.length === 1).flatMap(c => c.ids));
+    const checks = JSON.parse(readFileSync(join(store.dir, 'state-checks.json'), 'utf8'));
+    const deferred = calls()[1].ids.filter(id => !isolated.has(id));
+    assert.ok(deferred.length > 0);
+    for (const id of deferred) assert.ok(checks[id]?.at, `missing deferred stamp for ${id}`);
+    kairos.reset();
+    await pass();
+    assert.equal(calls().length, 16);
+    assert.ok(!isolated.has(calls()[1].ids[0]));
+  });
+
+  test('legacy omissions count only isolated ids as checked and include deferred ids in omitted', async () => {
+    await enable(() => live);
+    seedBatch(100);
+    kairos.state.tool = (_, args) => observationReply(args, () => live, { legacy: true, maxBytes: 1 });
+    const { state } = await pass();
+    const isolated = new Set(calls().filter(c => c.ids.length === 1).flatMap(c => c.ids));
+    const deferred = calls()[0].ids.filter(id => !isolated.has(id));
+    assert.ok(state.checked < 100);
+    assert.equal(state.checked, isolated.size);
+    assert.equal(state.omitted, deferred.length + isolated.size);
+  });
+
+  test('legacy keep-local cannot overwrite an omitted conflict', async () => {
+    const a = save('a');
+    await pass();
+    validate(store, a.id);
+    await enable(() => ({ ...live, version: 2 }));
+    await pass();
+    const before = store.get(a.id);
+    kairos.state.tool = (_, args) => observationReply(args, () => live, { legacy: true, maxBytes: 1 });
+    await assert.rejects(pass({ resolution: { id: a.id, choice: 'keep-local' } }), /structured_omitted/);
+    assert.deepEqual(store.get(a.id), before);
+    assert.deepEqual(remembered(), []);
+  });
+
   test('structured_omitted splits 100 ids until every state fits', async () => {
     await enable(() => live);
     seedBatch(100);
-    kairos.state.tool = (_, { ids }) => observationReply(ids, () => ({ ...live, version: 2 }), {
-      items: ids.map(id => ({ id, content: 'x'.repeat(1000) })), maxBytes: 40000 });
+    kairos.state.tool = (_, args) => observationReply(args, () => ({ ...live, version: 2 }), {
+      legacy: true, items: args.ids.map(id => ({ id, content: 'x'.repeat(1000) })), maxBytes: 40000 });
     const report = await pass({ max: 100 });
     assert.equal(report.stopped, null);
     assert.deepEqual(report.state, { checked: 100, updated: 100, unknown: 0, omitted: 0, conflicts: 0 });
@@ -449,7 +536,7 @@ describe('portal curation', () => {
     assert.equal(initial.stopped, null);
     assert.equal(initial.state.checked, 200);
     assert.deepEqual(calls().map(c => c.ids.length), [100, 100]);
-    assert.ok(calls().every(c => c.include_state && c.project_id === 'my-project'));
+    assert.ok(calls().every(c => c.include_state && c.include_content === false && c.project_id === 'my-project'));
     const first = new Set(calls().flatMap(c => c.ids));
     kairos.reset();
     assert.equal((await pass({ max: 125 })).state.checked, 125);
@@ -458,7 +545,7 @@ describe('portal curation', () => {
     kairos.reset();
     const fresh = save('fresh');
     kairos.state.tool = (name, args) => name === 'remember' ? accepted() : calls().length === 2
-      ? { status: 503, body: {} } : observationReply(args.ids, () => live);
+      ? { status: 503, body: {} } : observationReply(args, () => live);
     const report = await pass();
     assert.equal(report.stopped.code, 'transient');
     assert.deepEqual([report.sent, report.state.checked, calls().length], [1, 100, 2]);

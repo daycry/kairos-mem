@@ -86,7 +86,7 @@ En la tercera pasada pasaron 13 pruebas dirigidas con `node --test --test-isolat
 | I3 | Los ítems `unknown` reciben marca y rotan incluso con un cupo de uno. |
 | I4 | En conflictos de contenido, `take-remote` usa el ítem de la misma respuesta, limpia título y cuerpo y recalcula el hash. Sin contenido vivo devuelve `usage` y conserva el conflicto. |
 | I5 | La comprobación previa incluye reintentos `pending` con `item_id`. Los envíos `uncertain` siguen conciliándose por evento. |
-| I6 | Ante `structuredContent.structured_omitted`, S3 divide el lote por la mitad. Se prueba con 100 identificadores, con uno que rota sin modificar el JSONL y suma uno a `state.omitted`, y con `take-remote`, que devuelve `transient` y conserva el conflicto. |
+| I6 | T-108 fix3 (`278e5fb`). S3 comprueba estados sin contenido y los aplica incluso con `structured_omitted`. Solo `take-remote` pide contenido de un id y conserva el conflicto con `usage` si excede el límite. Con servidores antiguos se prueban la partición en mitades, el máximo de 16 lecturas por pasada, la rotación, el bloqueo de `keep-local` y el aviso de `sync.omitted` en status y doctor. Una respuesta omitida borra `state_check_rejected`. |
 | M1 | La búsqueda y el contexto omiten borrados. El journal permite seleccionarlos por `entry` o `sessionId`. |
 | M2 | `sync.unknown` cuenta aparte las ediciones inaccesibles. Doctor indica cómo revisar el acceso y la cuenta se limpia al recuperar la lectura. |
 | M3 | La resolución explícita propaga errores tipados, con salida 64 por uso inválido y 5 por fallo transitorio. |

@@ -78,6 +78,10 @@
         "logged_in": {
           "type": "boolean"
         },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
         "unknown": {
           "type": "integer",
           "minimum": 0
