@@ -6,6 +6,10 @@ import { createHash, randomBytes } from 'node:crypto';
 
 export const SESSION_ID = 'session-test-1';
 
+export function toolError(text = 'Error executing tool remember: Capture is disabled for this project', structuredContent) {
+  return { result: { content: [{ type: 'text', text }], structuredContent, isError: true } };
+}
+
 export const AUTH_ME = {
   actor: { id: 'u1', username: 'ana@example.org', scopes: ['read', 'write'], project_ids: ['my-project'] },
   csrf_token: '',

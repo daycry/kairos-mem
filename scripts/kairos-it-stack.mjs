@@ -1,7 +1,8 @@
 // Run only with explicit local approval. Dry runs never start a subprocess.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { once } from 'node:events';
+import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -51,7 +52,15 @@ headers = {'Origin': '${resource}', 'Host': '127.0.0.1:15173', 'Content-Type': '
 request = urllib.request.Request('http://127.0.0.1:8790/setup/finish', json.dumps(body).encode(), headers)
 urllib.request.urlopen(request, timeout=15).close()`;
 
-export async function runStack({ dryRun = false, stack = file, execute = promisify(execFile), fetcher = fetch, log = console.log } = {}) {
+const exec = promisify(execFile);
+async function executeCommand(cmd, args, { stdoutFd, ...options }) {
+  if (stdoutFd === undefined) return exec(cmd, args, options);
+  const child = spawn(cmd, args, { ...options, stdio: ['ignore', stdoutFd, 'ignore'] });
+  const [code] = await once(child, 'close');
+  if (code !== 0) throw Error('Credential transfer failed');
+}
+
+export async function runStack({ dryRun = false, stack = file, execute = executeCommand, fetcher = fetch, log = console.log } = {}) {
   const env = { ...process.env, COMPOSE_FILE: await readStack(stack), COMPOSE_PROJECT_NAME: 'kairos-mem-it-' + process.pid,
     KAIROS_PORT: '15173', KAIROS_BIND: '127.0.0.1', COMPOSE_DISABLE_ENV_FILE: '1' };
   delete env.KAIROS_MEM_TOKEN;
@@ -64,7 +73,7 @@ export async function runStack({ dryRun = false, stack = file, execute = promisi
   let token;
   const mask = text => token ? text.replaceAll(token, '***') : text;
 
-  async function run(cmd, args, { childEnv = env, cleanup = false, timeout = 300000, report = false } = {}) {
+  async function run(cmd, args, { childEnv = env, cleanup = false, timeout = 300000, report = false, stdoutFd } = {}) {
     if (dryRun) {
       log((childEnv === env ? '' : 'KAIROS_MEM_TOKEN=*** KAIROS_MEM_RESOURCE=' + resource + ' ') +
         [cmd, ...args].map(arg => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(' '));
@@ -73,7 +82,7 @@ export async function runStack({ dryRun = false, stack = file, execute = promisi
     const signal = cleanup ? undefined : controller.signal;
     signal?.throwIfAborted();
     try {
-      const result = await execute(cmd, args, { cwd: root, env: childEnv, timeout, signal });
+      const result = await execute(cmd, args, { cwd: root, env: childEnv, timeout, signal, stdoutFd });
       if (report && result?.stdout) log(mask(result.stdout.trimEnd()));
     } catch (error) {
       // Never forward raw process errors or provisioning output.
@@ -115,16 +124,21 @@ export async function runStack({ dryRun = false, stack = file, execute = promisi
     await waitFor('http://127.0.0.1:8791/health/live', 'memory-mcp');
     await compose('exec', '-T', 'memory-api', 'python', '-m', 'memory_platform.admin', 'kairos-it-provision',
       '--project', project, '--credential-file', key);
-    const previous = process.umask(0o077);
     try {
-      await compose('cp', 'memory-api:' + key, credential);
+      const output = dryRun ? undefined : await open(credential, 'wx', 0o600);
+      try {
+        await run('docker', ['compose', 'exec', '-T', 'memory-api', 'cat', key], { stdoutFd: output?.fd });
+      } finally {
+        await output?.close();
+      }
     } finally {
-      process.umask(previous);
+      await run('docker', ['compose', 'exec', '-T', 'memory-api', 'rm', '-f', key], { cleanup: true });
     }
     if (!dryRun) {
-      await chmod(credential, 0o600);
-      token = (await readFile(credential, 'utf8')).trim();
-      if (!token) throw Error('Empty Kairos credential');
+      const raw = await readFile(credential, 'utf8');
+      token = raw.trim();
+      if (!token || /\s/.test(token)) throw Error('Invalid Kairos credential');
+      if (raw !== token) await writeFile(credential, token);
     }
     await run('python', ['vendor/kairos/kairos-it.py', '--base-url', resource, '--credential-file', credential,
       '--project', project], { report: true });

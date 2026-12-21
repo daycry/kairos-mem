@@ -22,6 +22,17 @@ const examples = readdirSync(new URL('examples/', DIR)).filter(name => name.ends
 const inputOf = command => command[1] === 'candidates' && command[2] === 'ack' ? 'candidates-ack' : command[1];
 
 describe('the published contract', () => {
+  test('sync rejection details are optional and typed', () => {
+    const schema = OUT.status.properties.sync;
+    const base = { enabled: true, logged_in: true, pending: 0, last_sync_at: null };
+    assert.deepEqual(validate(schema, base), []);
+    assert.deepEqual(validate(schema, { ...base, rejected: 0, last_rejection: null }), []);
+    const last_rejection = { reason: 'invalid event', server_code: 'tool_error', at: '2026-12-21T11:00:00.123Z' };
+    assert.deepEqual(validate(schema, { ...base, rejected: 1, last_rejection }), []);
+    assert.ok(validate(schema, { ...base, rejected: -1 }).length);
+    assert.ok(validate(schema, { ...base, last_rejection: { ...last_rejection, reason: 1 } }).length);
+  });
+
   test('there is an example per output schema, and the errors use the CLI v1 error shape', () => {
     const covered = new Set(examples.map(name => read(`examples/${name}`).schema));
     for (const schema of Object.keys(OUT)) assert.ok(covered.has(schema), `no example for ${schema}`);

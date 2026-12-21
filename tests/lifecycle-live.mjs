@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openStore } from '../lib/store.mjs';
 
 const bin = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
-const project = 'kairos-ci';
+const project = process.env.KAIROS_MEM_PROJECT || 'kairos-ci';
 const resource = process.env.KAIROS_MEM_RESOURCE;
 const marker = 'lifecycle' + randomUUID().replaceAll('-', '');
 const bodyMarker = 'body' + randomUUID().replaceAll('-', '');

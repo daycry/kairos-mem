@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -10,6 +10,8 @@ import { AUTH_ME, observationReply, startFakeKairos } from './helpers/fake-kairo
 
 const image = 'ghcr.io/example/server@sha256:' + 'a'.repeat(64);
 const token = 'fake-credential-never-print';
+const catKey = 'docker compose exec -T memory-api cat /tmp/kairos-it.key';
+const removeKey = 'docker compose exec -T memory-api rm -f /tmp/kairos-it.key';
 function fixture(t, second = image, ports) {
   const dir = mkdtempSync(join(tmpdir(), 'stack-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -23,10 +25,11 @@ test('dry run prints the ordered plan without running Docker', t => {
     { encoding: 'utf8', env: { ...process.env, KAIROS_MEM_TOKEN: token } });
   assert.match(output, /COMPOSE_PROJECT_NAME=kairos-mem-it-\d+/);
   assert.ok(!output.includes(token));
+  assert.ok(!output.includes('compose cp'));
   let index = -1;
   for (const part of ['compose pull', 'up -d --pull never --no-build', '15173/memory-api/health/live',
     'setup/finish', '15173/memory-api/health/ready', '8791/health/live', 'kairos-it-provision',
-    'compose cp', 'python vendor/kairos/kairos-it.py', 'KAIROS_MEM_TOKEN=***', 'node tests/lifecycle-live.mjs',
+    catKey, removeKey, 'python vendor/kairos/kairos-it.py', 'KAIROS_MEM_TOKEN=***', 'node tests/lifecycle-live.mjs',
     'compose down --volumes --remove-orphans']) {
     index = output.indexOf(part, index + 1);
     assert.notEqual(index, -1, part);
@@ -65,31 +68,56 @@ test('pins every Compose environment, masks child output and cleans up after lif
   const environments = [];
   const commands = [], logs = [];
   let credential, attempts = 0;
-  const execute = async (cmd, args, { env }) => {
+  const execute = async (cmd, args, { env, stdoutFd }) => {
     commands.push([cmd, ...args].join(' '));
     if (cmd === 'docker') environments.push([args[1], env.KAIROS_PORT, env.KAIROS_BIND, env.COMPOSE_DISABLE_ENV_FILE]);
-    if (args[1] === 'cp') {
-      credential = args.at(-1);
-      writeFileSync(credential, token + '\n');
+    if (commands.at(-1) === catKey) {
+      const info = fstatSync(stdoutFd);
+      assert.equal(info.size, 0);
+      if (process.platform !== 'win32') assert.equal(info.mode & 0o777, 0o600);
+      writeFileSync(stdoutFd, ' ' + token + '\r\n');
     }
-    if (cmd === 'python') return { stdout: token };
+    if (cmd === 'python') {
+      credential = args[args.indexOf('--credential-file') + 1];
+      assert.equal(readFileSync(credential, 'utf8'), token);
+      return { stdout: token };
+    }
     if (cmd === 'node') {
       assert.equal(env.KAIROS_MEM_TOKEN, token);
       assert.equal(env.HOME, env.LOCALAPPDATA);
       assert.equal(env.HOME, env.USERPROFILE);
-      if (process.platform !== 'win32') assert.equal(statSync(credential).mode & 0o777, 0o600);
       throw Object.assign(Error(token), { stderr: 'error ' + token });
     }
   };
   await assert.rejects(runStack({ stack, execute, log: line => logs.push(line),
     fetcher: async () => ({ ok: ++attempts > 1 }) }), { message: 'Failed: node tests/lifecycle-live.mjs' });
   assert.equal(attempts, 3);
-  assert.deepEqual(environments, ['pull', 'up', 'exec', 'exec', 'exec', 'cp', 'down']
+  assert.deepEqual(commands.slice(-5, -3), [catKey, removeKey]);
+  assert.deepEqual(environments, ['pull', 'up', 'exec', 'exec', 'exec', 'exec', 'exec', 'down']
     .map(command => [command, '15173', '127.0.0.1', '1']));
   assert.deepEqual(logs, ['***', 'error ***']);
   assert.equal(existsSync(credential), false);
   assert.equal(commands.at(-1), 'docker compose down --volumes --remove-orphans');
 });
+
+for (const [name, value] of [['failed cat', null], ['blank', ' \r\n'], ['space', token + ' x'],
+  ['newline', token + '\nx'], ['tab', token + '\tx']]) {
+  test('removes remote key and keeps output private on ' + name, async t => {
+    const commands = [], logs = [];
+    const execute = async (cmd, args, { stdoutFd, signal }) => {
+      commands.push([cmd, ...args].join(' '));
+      if (commands.at(-1) === catKey) {
+        writeFileSync(stdoutFd, value ?? token);
+        if (value === null) throw Object.assign(Error(token), { stdout: token, stderr: token });
+      }
+      if (commands.at(-1) === removeKey) assert.equal(signal, undefined);
+    };
+    await assert.rejects(runStack({ stack: fixture(t), execute, fetcher: async () => ({ ok: true }),
+      log: line => logs.push(line) }), { message: value === null ? 'Failed: docker compose exec' : 'Invalid Kairos credential' });
+    assert.deepEqual(commands.slice(-3), [catKey, removeKey, 'docker compose down --volumes --remove-orphans']);
+    assert.deepEqual(logs, []);
+  });
+}
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   test(signal + ' cancels startup and leaves teardown uncancelled', async t => {

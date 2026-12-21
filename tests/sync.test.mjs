@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { AUTH_ME, observationReply, startFakeKairos } from './helpers/fake-kairos.mjs';
+import { AUTH_ME, observationReply, startFakeKairos, toolError } from './helpers/fake-kairos.mjs';
 import { fetchAuthMe } from '../lib/authme.mjs';
 import { run } from '../lib/cli.mjs';
 import { memoryContext } from '../lib/memory/context.mjs';
@@ -51,6 +51,92 @@ beforeEach(() => {
   kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
   kairos.state.initialize = () => null;
   kairos.state.tool = accepted;
+});
+
+describe('remember refusals', () => {
+  const command = async (...args) => (await run([...args, '--json'], { cwd: repo,
+    env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } })).stdout;
+
+  test('redacts before clipping, explains permanent refusals and clears them on retry', async () => {
+    const entry = save('bad');
+    kairos.state.tool = () => toolError('invalid clave=Secret1234 ' + 'extra '.repeat(50), { error: { code: 'invalid_event' } });
+    const report = await command('sync');
+    const { reason, server_code, rejected_at } = store.get(entry.id).sync;
+    assert.match(reason, /^invalid clave=\[REDACTED\]/);
+    assert.equal(reason.length, 200);
+    assert.equal(server_code, 'invalid_event');
+    assert.deepEqual(report.rejections, [{ id: entry.id, reason, server_code, count: 1 }]);
+    assert.doesNotMatch(readFileSync(join(store.dir, 'sync-state.json'), 'utf8'), /Secret1234/);
+    assert.equal((await pass()).rejected, 0);
+    const status = await command('memory', 'status');
+    assert.equal(status.sync.rejected, 1);
+    assert.deepEqual(status.sync.last_rejection, { reason, server_code, at: rejected_at });
+    assert.ok(Number.isFinite(Date.parse(rejected_at)));
+    const warning = status.warnings.find(w => w.includes(reason));
+    assert.match(warning, /kairos-mem sync --retry-rejected/);
+    assert.ok((await command('doctor')).warnings.includes(warning));
+    kairos.state.tool = accepted;
+    const retry = await command('sync', '--retry-rejected');
+    assert.deepEqual([retry.retried_rejected, retry.sent], [1, 1]);
+    assert.equal(store.get(entry.id).sync.reason, undefined);
+    assert.equal((await command('memory', 'status')).sync.last_rejection, null);
+  });
+
+  test('limits groups to five while counting later matches', async () => {
+    for (let i = 0; i < 7; i++) save(String(i));
+    let n = 0;
+    kairos.state.tool = () => toolError('reason ' + (n++ % 6), { code: 'bad' });
+    const report = await pass();
+    assert.equal(report.rejected, 7);
+    assert.equal(report.rejections.length, 5);
+    assert.deepEqual(report.rejections.map(r => r.count), [2, 1, 1, 1, 1]);
+    assert.equal(report.rejections[0].server_code, 'bad');
+  });
+
+  test('a structured tool refusal keeps the delete queued and supersedes a stale capture warning', async () => {
+    const entry = save('remove');
+    await pass();
+    forget(store, entry.id);
+    kairos.state.tool = () => toolError();
+    await pass();
+    assert.match((await command('doctor')).warnings.join(' '), /Capture is disabled/);
+    kairos.state.tool = () => toolError('invalid delete', { code: 'invalid_delete' });
+    assert.equal((await pass()).rejections[0].server_code, 'invalid_delete');
+    assert.doesNotMatch((await command('doctor')).warnings.join(' '), /Capture is disabled/);
+    kairos.state.tool = accepted;
+    assert.equal((await pass()).deleted, 1);
+  });
+
+  test('legacy rejections still offer a retry without inventing a timestamp', async () => {
+    const entry = save('legacy');
+    store.patch(entry.id, { sync: { state: 'rejected', server_code: 'tool_error', http_status: null } });
+    const status = await command('memory', 'status');
+    assert.deepEqual(status.sync.last_rejection, { reason: 'tool_error', server_code: 'tool_error', at: null });
+    assert.match(status.warnings.join(' '), /1 entrada.*--retry-rejected/);
+  });
+
+  for (const first of ['note', 'session']) test('disabled capture probes once per pass, starting with ' + first, async () => {
+    const entries = first === 'note' ? [save('a'), session('b'), save('c')] : [session('a'), save('b'), session('c')];
+    kairos.state.tool = () => toolError();
+    for (let i = 1; i <= 2; i++) {
+      const report = await pass();
+      assert.deepEqual([report.pending, report.rejected, remembered().length], [3, 0, i]);
+      assert.match(report.rejections[0].reason, /Capture is disabled/);
+      assert.ok(entries.every(e => store.get(e.id).sync.state === 'pending'));
+      const status = await command('memory', 'status');
+      assert.deepEqual([status.sync.pending, status.sync.rejected], [3, 0]);
+      assert.equal(status.sync.last_rejection.server_code, 'tool_error');
+      assert.ok(Number.isFinite(Date.parse(status.sync.last_rejection.at)));
+      const warning = status.warnings.find(w => w.includes('Capture is disabled'));
+      assert.match(warning, /activa la captura del proyecto en Kairos/i);
+      assert.ok((await command('doctor')).warnings.includes(warning));
+    }
+    kairos.state.tool = accepted;
+    assert.equal((await pass()).sent, 3);
+    const status = await command('memory', 'status');
+    assert.deepEqual([status.sync.pending, status.sync.last_rejection], [0, null]);
+    assert.doesNotMatch(status.warnings.join(' '), /Capture is disabled/);
+  });
 });
 
 describe('portal curation', () => {

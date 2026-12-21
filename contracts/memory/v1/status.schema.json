@@ -100,6 +100,20 @@
           "type": "integer",
           "minimum": 0
         },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_rejection": {
+          "type": ["object", "null"],
+          "required": ["reason", "server_code", "at"],
+          "properties": {
+            "reason": { "type": "string" },
+            "server_code": { "type": ["string", "null"] },
+            "at": { "type": ["string", "null"], "format": "date-time" }
+          },
+          "additionalProperties": true
+        },
         "last_sync_at": {
           "type": [
             "string",
