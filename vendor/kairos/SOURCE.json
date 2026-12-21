@@ -23,8 +23,8 @@
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",
       "branch": "feat/oauth-identity",
-      "commit": "544312686dded5763179d9a5916235fae492028e",
-      "sha256": "55f9b685ba650d8e971715cac42b31e3d7629383e934a71d82fd6a32d5a94391"
+      "commit": "83849830a5d7909d5b7b547184e784233ceccad3",
+      "sha256": "c66eb1e4157f383c13ed3ac0c0c77ae69007dfaa25d9f096e098c66da619fce0"
     },
     "session-summary.v1.schema.json": {
       "source": "docs/contracts/session-summary.v1.schema.json",
