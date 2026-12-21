@@ -267,3 +267,88 @@ test('ids created in the same millisecond keep their order', async () => {
   assert.deepEqual([...ids].sort(), ids);
   assert.equal(new Set(ids).size, 50);
 });
+
+test('T33 D8 a reused PID cannot hold a lock forever', () => {
+  const store = openStore(repo, { env, lockTimeoutMs: 20 });
+  store.ensure();
+  writeFileSync(store.lockFile, JSON.stringify({ at: 1, host: hostname(), pid: process.pid, token: 'old' }));
+  assert.ok(store.put(note('a')).created);
+});
+test('T33 D10 a displaced owner cannot rewrite entries', () => {
+  const store = openStore(repo, { env });
+  const { entry } = store.put(note('a'));
+  assert.throws(() => store.withLock(() => {
+    writeFileSync(store.lockFile, JSON.stringify({ token: 'replacement' }));
+    store.forget(entry.id);
+  }), { code: 'transient' });
+  assert.ok(store.get(entry.id));
+  assert.equal(JSON.parse(readFileSync(store.lockFile)).token, 'replacement');
+});
+test('T33 D11 remove abandoned rewrites', () => {
+  const store = openStore(repo, { env });
+  const { entry } = store.put(note('a'));
+  const temp = store.file + '.abcd12345678.tmp';
+  writeFileSync(temp, 'forgotten');
+  store.forget(entry.id);
+  assert.equal(existsSync(temp), false);
+  writeFileSync(temp, 'forgotten');
+  store.ensure();
+  assert.equal(existsSync(temp), false);
+});
+
+test('T33 D10 an empty replacement survives stale reaping', async t => {
+  const { default: fs } = await import('node:fs');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const { acquire } = await import('../lib/lockfile.mjs');
+  const file = join(home, 'race.lock');
+  writeFileSync(file, '');
+  utimesSync(file, 1, 1);
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from === file) { rmSync(file); writeFileSync(file, ''); }
+    rename(from, to);
+  });
+  syncBuiltinESMExports();
+  try { assert.equal(acquire(file, { timeoutMs: 0 }), null); }
+  finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+});
+
+test('T33 C2 a quote entirely inside private markup is dropped', () => {
+  const store = openStore(repo, { env });
+  const quote = '<private>hidden</private>';
+  const { entry } = store.put(note('quote', { body: quote, relations: [
+    { predicate: 'toca', subject: 'a', object: 'b', evidence_quote: quote },
+  ] }));
+  assert.deepEqual(entry.relations, []);
+  assert.equal(entry.body, '');
+});
+
+test('T33 D8 renews only the lease it acquired', async () => {
+  const { acquire, readLock } = await import('../lib/lockfile.mjs');
+  const path = join(home, 'lease.lock');
+  const release = acquire(path);
+  try {
+    const owner = readLock(path);
+    writeFileSync(path, JSON.stringify({ ...owner, at: owner.at - 60000 }));
+    assert.equal(release.renew(), true);
+    assert.ok(readLock(path).at >= owner.at);
+    writeFileSync(path, JSON.stringify({ ...owner, token: 'another' }));
+    assert.equal(release.renew(), false);
+    assert.equal(readLock(path).token, 'another');
+  } finally { release(); }
+});
+
+test('T33 R2 local live PID survives a blocked timer but expires after 24 hours', async () => {
+  const { isStale } = await import('../lib/lockfile.mjs');
+  const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
+  await once(child, 'spawn');
+  try {
+    const owner = { host: hostname(), pid: child.pid, at: Date.now() };
+    assert.equal(isStale(owner, owner.at + 10 * 60000), false);
+    assert.equal(isStale(owner, owner.at + 25 * 3600000), true);
+  } finally {
+    const closed = once(child, 'close');
+    child.kill();
+    await closed;
+  }
+});

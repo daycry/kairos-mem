@@ -76,3 +76,10 @@ test('the vendored Kairos files match SOURCE.json', () => {
     assert.equal(digest, sha256, name);
   }
 });
+
+test('T33 S3m only the tag push gets Git credentials', () => {
+  const workflow = readFileSync(path('.github/workflows/release.yml'), 'utf8');
+  assert.match(workflow, /persist-credentials: false/);
+  assert.doesNotMatch(workflow.split('Tag the release')[0], /github.token/);
+  assert.match(workflow, /github.token[\s\S]*git -c http.extraheader=.* push origin/);
+});

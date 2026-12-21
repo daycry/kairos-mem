@@ -451,3 +451,36 @@ test('a token never leaves in an error: the typed object and the stderr stack ar
   assert.equal(JSON.stringify(result.stdout).includes(secret), false);
   assert.equal(err.includes(secret), false);
 });
+
+async function invoke(args, { cwd = project, env = {} } = {}) {
+  const { run } = await import('../lib/cli.mjs');
+  const result = await run(args, { cwd, env: environment(env), stdin: Readable.from([Buffer.from('{}')]) });
+  return { exit: result.exit, json: result.stdout };
+}
+
+test('T33 C4 status and call from a subdirectory', async () => {
+  bind(project);
+  mkdirSync(join(project, '.git'));
+  const cwd = join(project, 'sub');
+  mkdirSync(cwd);
+  assert.equal((await invoke(['status', '--json'], { cwd })).json.project_id, 'my-project');
+  assert.equal((await invoke(['call', 'search', '--json'], { cwd, env: { KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } })).exit, 0);
+});
+test('T33 C6 parsed write survives an unexpected error', async () => {
+  const { run } = await import('../lib/cli.mjs');
+  const result = await run(['call', '--timeout-ms', '40000', 'remember', '--json'], {
+    now() { throw new Error('clock'); }, stderr: { write() {} },
+  });
+  assert.equal(result.stdout.error.code, 'uncertain');
+});
+for (const args of [['call', '--timeout-ms', '1e3', 'search'], ['sync', '--max', '0x10']]) {
+  test('T33 C9 decimal only ' + args, async () => {
+    bind(project);
+    expectError(await invoke([...args, '--json'], { env: { KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url } }), 'usage');
+  });
+}
+test('T33 C12 open mode means logged out', { skip: process.platform === 'win32' }, async () => {
+  bind(project);
+  chmodSync(await login(), 0o644);
+  assert.equal(expectOK(await cli(['status', '--json']), 'status').logged_in, false);
+});

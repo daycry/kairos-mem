@@ -97,3 +97,32 @@ test('a broken binding is a finding, not a crash, and doctor writes nothing', as
   assert.ok(Array.isArray(json.warnings) && json.warnings.length > 0);
   assert.equal(existsSync(join(home, 'local', 'kairos-mem')) || existsSync(join(home, 'state', 'kairos-mem')), false);
 });
+
+test('T33 E1 synced state warns with a remedy', async () => {
+  const { doctor: diagnose } = await import('../lib/doctor.mjs');
+  for (const dir of ['Dropbox', 'Google Drive', 'iCloud', 'OneDrive - Work', 'custom']) {
+    const path = join(home, dir);
+    const report = await diagnose(repo, { env: { LOCALAPPDATA: path, XDG_STATE_HOME: path, OneDriveCommercial: join(home, 'custom') } });
+    assert.match(report.warnings.join(' '), /key_file_synced.*mueve/i);
+  }
+  const previous = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  try {
+    const cloud = join(home, 'Dropbox');
+    Object.assign(process.env, { HOME: cloud, USERPROFILE: cloud });
+    const report = await diagnose(repo, { env });
+    assert.match(report.warnings.join(' '), /key_file_synced.*tokens/);
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+test('T33 D8 doctor identifies old locks', async () => {
+  const { doctor: diagnose } = await import('../lib/doctor.mjs');
+  const { openStore } = await import('../lib/store.mjs');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  const store = openStore(repo, { env });
+  store.ensure();
+  writeFileSync(store.lockFile, JSON.stringify({ at: 1, pid: process.pid }));
+  assert.match((await diagnose(repo, { env })).warnings.join(' '), /store.lock/);
+});

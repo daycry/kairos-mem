@@ -149,3 +149,22 @@ describe('as commands', () => {
     assert.equal((await cli('memory', 'show', 'km_missing')).code, 64);
   });
 });
+
+test('T33 C7 invalid remote hits', async () => {
+  const { searchServer } = await import('../lib/memory/search.mjs');
+  const items = [{}, { id: 'a', created_at: 'yesterday' }, { ref: 'b', updated_at: '2026-01-02T00:00:00Z' }];
+  const hits = await searchServer({ limit: 3 }, { callTool: async () => ({ structuredContent: { items } }) });
+  assert.deepEqual(hits.map(hit => [hit.id, hit.created_at]), [['a', null], ['b', items[2].updated_at]]);
+});
+
+test('T33 C11 accepts an existing date with an RFC 3339 time', async () => {
+  const { validateQuery } = await import('../lib/memory/search.mjs');
+  assert.equal(validateQuery({ query: 'x', since: '2024-02-29T12:00:00Z' }).since, '2024-02-29T12:00:00Z');
+});
+
+test('T33 R5 since validates only the calendar prefix required by v1', () => {
+  for (const since of ['2026-01-15T10:00:00', '2026-01-15T10:00Z', '2026-01-15 10:00:00Z']) {
+    assert.equal(validateQuery({ query: 'x', since }).since, since);
+  }
+  for (const since of ['2026-99-99', '2026-02-29T10:00Z']) assert.throws(() => validateQuery({ query: 'x', since }), ContractError);
+});

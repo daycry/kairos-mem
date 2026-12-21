@@ -133,8 +133,12 @@ describe('where it captures (U-5) and the opt-outs', () => {
   test('journal.turns false records no turns and only purges logs older than 30 days', () => {
     capture('reciente');
     capture('viejo', { session_id: 'old' });
+    const done = join(journalDirs(repo, env).queue, 'done');
+    mkdirSync(done, { recursive: true });
+    writeFileSync(join(done, 'old.json'), JSON.stringify({ session_id: 'old' }));
     const old = new Date(Date.now() - 31 * 86400000);
     utimesSync(logOf('old'), old, old);
+    utimesSync(join(journalDirs(repo, env).base, 'last-purge'), old, old);
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, journal: { turns: false } }));
     assert.equal(capture('otro'), null);
@@ -144,8 +148,12 @@ describe('where it captures (U-5) and the opt-outs', () => {
 
   test('a capture purges logs of other sessions older than 30 days', () => {
     capture('viejo', { session_id: 'old' });
+    const done = join(journalDirs(repo, env).queue, 'done');
+    mkdirSync(done, { recursive: true });
+    writeFileSync(join(done, 'old.json'), JSON.stringify({ session_id: 'old' }));
     const old = new Date(Date.now() - 31 * 86400000);
     utimesSync(logOf('old'), old, old);
+    utimesSync(join(journalDirs(repo, env).base, 'last-purge'), old, old);
     capture('nuevo');
     assert.equal(existsSync(logOf('old')), false);
   });

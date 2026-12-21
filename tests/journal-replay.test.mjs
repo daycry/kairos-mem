@@ -715,3 +715,75 @@ describe('envelope validation (section 6.6)', () => {
       { ...good(), sequence: 7 }]) assert.equal(validateEnvelope(valid), null);
   });
 });
+
+test('T33 D7 preserve queued and recoverable logs on capture and replay', async () => {
+  const queued = turn('Decidimos algo.', 'queued'), orphan = turn('Decidimos otra cosa.', 'orphan');
+  const processing = turn('Queda revisarlo.', 'claimed');
+  enqueue('claimed');
+  assert.equal(outbox.claim(dirs.queue).payload.session_id, 'claimed');
+  backoff(enqueue('queued'), 600);
+  // An earlier segment in done must not make a pending segment eligible for deletion.
+  for (const sid of ['queued', 'claimed']) writeFileSync(queuePath('done', sid + '.json'), JSON.stringify(envelopeFor(sid)));
+  for (const file of [queued, processing, orphan]) age(file, 31 * DAY);
+  age(join(dirs.base, 'last-purge'), 3600000);
+  turn('new');
+  await run();
+  for (const file of [queued, processing, orphan]) assert.ok(existsSync(file), file);
+});
+test('T33 D9 busy log is not retired', async () => {
+  const { retireState } = await import('../lib/journal/materialize.mjs');
+  const file = turn('hello');
+  foreignLock(file + '.lock');
+  retireState(file, readJSON(file).id);
+  assert.ok(existsSync(file));
+});
+test('T33 D11 purge orphan log temporaries', async () => {
+  const temp = turn('test') + '.tmp-012345abcdef';
+  age(join(dirs.base, 'last-purge'), 3600000);
+  for (const action of [() => turn('another'), run]) {
+    writeFileSync(temp, 'private');
+    age(temp, 31 * DAY);
+    await action();
+    assert.equal(existsSync(temp), false);
+  }
+});
+test('T33 D13 replay uses the envelope worktree', async () => {
+  const other = join(home, 'other');
+  mkdirSync(other);
+  spawnSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore' });
+  writeFileSync(join(other, 'other.txt'), 'x');
+  turn('Decidimos usar otro fichero.');
+  turn('Queda revisarlo.');
+  enqueue('s1', { cwd: other });
+  await run();
+  assert.ok(entryOf('s1')?.files.includes('other.txt'));
+});
+
+test('T33 R7 resumed materialized session expires even after its done envelope was purged', async () => {
+  turn('Decidimos A.'); turn('Decidimos B.'); close();
+  assert.equal((await run()).materializados, 1);
+  for (const name of readdirSync(queuePath('done'))) rmSync(queuePath('done', name));
+  const resumed = turn('Queda revisarlo.');
+  age(resumed, 31 * DAY);
+  await run();
+  assert.equal(existsSync(resumed), false);
+});
+
+test('T33 R2 replay renews before claiming and before each Git and AI call', async t => {
+  const { default: fs } = await import('node:fs');
+  const { syncBuiltinESMExports } = await import('node:module');
+  turn('Decidimos A.'); turn('Decidimos B.'); close();
+  const lock = join(dirs.queue, '.replay.lock');
+  const original = fs.writeSync;
+  let renewals = 0, atSummary = 0;
+  t.mock.method(fs, 'writeSync', (fd, data, ...args) => {
+    if (args[0] === 0 && typeof data === 'string' && existsSync(lock) && data.includes(readJSON(lock).token)) renewals++;
+    return original(fd, data, ...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    const result = await run({ ...withAi(), aiRunner: () => { atSummary = renewals; return aiAnswer(); } });
+    assert.equal(result.materializados, 1);
+    assert.ok(atSummary >= 4);
+  } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+});

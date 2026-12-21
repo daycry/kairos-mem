@@ -4,7 +4,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -139,4 +139,80 @@ test('the browser opens without a shell: the URL is one argument, & included', a
     assert.deepEqual([bin, args], [command, [url]]);
     assert.equal(options.shell, undefined);
   }
+});
+
+test('T33 S1 insecure ACL is rejected and logout still revokes', { skip: process.platform !== 'win32' }, async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const file = writeToken({ resource: kairos.url, token: 'test-token' });
+  assert.equal(readStored(kairos.url).token, 'test-token');
+  execFileSync(join(process.env.SystemRoot, 'System32', 'icacls.exe'), [file, '/grant', '*S-1-1-0:R'], { stdio: 'ignore' });
+  assert.throws(() => readStored(kairos.url), { code: 'not_logged_in' });
+  assert.equal((await logout({ url: kairos.url })).revoked, true);
+  assert.equal(existsSync(file), false);
+});
+test('T33 S1 failed protection leaves no token', { skip: process.platform !== 'win32' }, async () => {
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const original = process.env.SystemRoot;
+  try {
+    process.env.SystemRoot = home;
+    assert.throws(() => writeToken({ resource: kairos.url, token: 'unprotected' }), ContractError);
+    assert.equal(existsSync(tokenFile(kairos.url)), false);
+  } finally { process.env.SystemRoot = original; }
+});
+test('T33 S2 exposed token is revoked and removed', { skip: process.platform === 'win32' }, async () => {
+  const { chmodSync } = await import('node:fs');
+  await login({ url: kairos.url, env, browser });
+  const file = tokenFile(kairos.url);
+  chmodSync(file, 0o644);
+  assert.equal((await logout({ url: kairos.url })).revoked, true);
+  assert.equal(existsSync(file), false);
+});
+test('T33 E2 invalid device timers default to 900 and 5 seconds', async () => {
+  let time = 0;
+  const fetcher = async url => url.endsWith('device_authorization')
+    ? Response.json({ expires_in: 'bad', interval: 1.5 })
+    : Response.json({ error: 'authorization_pending' }, { status: 400 });
+  await assert.rejects(login({ url: kairos.url, useDevice: true, fetcher, now: () => time,
+    sleep: async ms => { assert.equal(ms, 5000); time += ms; assert.ok(time <= 900000); } }), { serverCode: 'expired_token' });
+  assert.equal(time, 900000);
+});
+
+test('T33 S1 ACL inspection uses numeric trustees and accepts only privileged groups', { skip: process.platform !== 'win32' }, async t => {
+  const { default: child } = await import('node:child_process');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const { writeToken, readStored } = await import('../lib/tokens.mjs?mock-acl');
+  const commands = [];
+  let extra = '';
+  t.mock.method(child, 'execFileSync', (exe, args) => {
+    commands.push(args);
+    if (exe.endsWith('whoami.exe')) return '"domain\\user","S-1-5-21-123"';
+    if (args[1] === '/inheritance:r') return '';
+    assert.equal(args[1], '/save');
+    writeFileSync(args[2], 'token\r\nD:P(A;;FA;;;S-1-5-21-123)(A;;FA;;;SY)(A;;FA;;;BA)' + extra + '\r\n', 'utf16le');
+  });
+  syncBuiltinESMExports();
+  try {
+    const file = writeToken({ resource: kairos.url, token: 'test' });
+    assert.deepEqual(commands[0], ['/user', '/fo', 'csv', '/nh']);
+    assert.deepEqual(commands[1].slice(1), ['/inheritance:r', '/grant:r', '*S-1-5-21-123:F']);
+    assert.equal(readStored(kairos.url).token, 'test');
+    assert.equal(readStored(kairos.url).token, 'test');
+    assert.equal(commands.length, 4); // one whoami, one grant, two saves (temporary and final)
+    extra = '(A;ID;FR;;;S-1-1-0)';
+    writeFileSync(file, ' ', { flag: 'a' });
+    assert.throws(() => readStored(kairos.url), { code: 'not_logged_in' });
+    assert.throws(() => readStored(kairos.url), { code: 'not_logged_in' });
+    assert.equal(commands.length, 5);
+    extra = '';
+    utimesSync(file, 1000000000, 1000000000);
+    assert.equal(readStored(kairos.url).token, 'test');
+    assert.equal(commands.length, 6);
+    extra = '(A;ID;FR;;;S-1-1-0)';
+    writeFileSync(file, ' ', { flag: 'a' });
+    assert.throws(() => readStored(kairos.url), { code: 'not_logged_in' });
+    assert.equal((await logout({ url: kairos.url })).revoked, true);
+    assert.equal(kairos.oauth.revoked.at(-1), 'test');
+    assert.equal(existsSync(file), false);
+  } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
 });

@@ -57,3 +57,11 @@ test('the validator rejects what the contract forbids', () => {
   assert.notDeepEqual(validate(SCHEMAS.error, { error: { code: 'usage', message: 'x' }, token: 'leak' }), []);
   assert.notDeepEqual(validate(SCHEMAS.error, { error: { code: 'transient', message: 'x', http_status: 99 } }), []);
 });
+
+test('T33 C5 version negotiation is documented', () => {
+  assert.deepEqual(SCHEMAS.version.properties.contracts, { type: 'object', additionalProperties: { type: 'string' } });
+  assert.deepEqual(read('examples/version.ok.json').stdout.contracts, { cli: '1', memory: '1', enricher: '1' });
+});
+test('T33 C13 status describes actual refreshes', () => {
+  assert.doesNotMatch(SCHEMAS.status.description, /after a successful/);
+});

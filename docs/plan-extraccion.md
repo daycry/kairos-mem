@@ -407,7 +407,7 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 
 **F2: T-31 y T-32** hechos el 2026-12-17:
 - `kairos-mem setup` escribe `.kairos/project.json`, con vista previa por defecto y `--yes`. Al enlazar un proyecto, mueve a su partición la memoria local que ya tenía.
-- Con `--client`, sin plugin, registra el MCP remoto: en Codex (`[mcp_servers.kairos] url`) y en OpenCode (`mcp.servers.kairos`, tipo `remote`) con copia de seguridad y sin pisar otro `kairos` salvo con `--replace`. En Claude Code solo indica `claude mcp add --transport http --scope user`, porque nunca edita `~/.claude.json`. Los formatos están comprobados contra la documentación vigente.
+- Con `--client`, sin plugin, registra el MCP remoto: en Codex (`[mcp_servers.kairos] url`) y en OpenCode (tipo `remote`) con copia de seguridad y sin pisar otro `kairos` salvo con `--replace`. En Claude Code solo indica `claude mcp add --transport http --scope user`, porque nunca edita `~/.claude.json`.
 - `kairos-mem doctor [--online] [--json]` diagnostica instalación, proyecto, sesión (avisa 14 días antes de que caduque y dice «token caducado» después), memoria, cola, enriquecedores y servidor, con un remedio por aviso.
 
 **Unión de la captura con la sincronización** hecha el 2026-12-17, con los formatos del código de Kairos (vendorizados de `278eacf`).
@@ -442,6 +442,8 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 - **Job `kairos-it`:** queda definido en la CI y se salta, avisándolo, hasta que se vendoricen `kairos-it.py` (Kairos T-24) y los digests de las imágenes, y se escriba `scripts/kairos-it-stack.mjs` contra su interfaz real.
 - **Release:** `.github/workflows/release.yml` es manual, con aprobación del entorno `release`. Comprueba la versión en los cinco manifiestos, pasa las pruebas, publica en npm con provenance (nunca una prerelease) y crea el tag `kairos-mem--v<versión>`.
 - **Documentos:** guía de actualización en [`upgrade-from-0.4.md`](upgrade-from-0.4.md) y prueba de aceptación (T-80, manual y con el OK del usuario) en [`acceptance.md`](acceptance.md).
+
+**T-33**. La revisión de K8-a detectó 1 Critical, 14 Important y 15 Minor, contando por separado las dos carreras de D10. La [revisión de K8-a](review-k8a.md) recoge las correcciones, los ajustes E1 y E2 y las revisiones posteriores R1–R8, N1–N3 y P1. Un revisor confirmó que las cinco pruebas T33 de login pasan en Windows con la caché de R8, incluida la de ACL real. Quedan pendientes la suite completa y la comprobación de las pruebas exclusivas de POSIX en la CI de Linux y macOS.
 
 Fase 9 del ledger (L + F2): de 108,5 h base (130,2 h con el +20 %) a **206 h base (247,2 h)**. Fase 20 (F3): de 92 h base (110,4 h) a **140 h base (168 h)**. Supuestos: el journal se **porta** a Node, no se copia; las pruebas de custom-agents son la especificación; los esquemas del contrato de memoria se acuerdan antes de L8; y la curación desde el portal (S3) solo necesita leer `validation_status` y `superseded` de Kairos, sin herramientas nuevas en el servidor. La incertidumbre más alta está en L2 (fidelidad del port) y en S3.
 

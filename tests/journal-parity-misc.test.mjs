@@ -87,6 +87,28 @@ after(() => { process.env.HOME = saved.HOME; process.env.USERPROFILE = saved.USE
 // ------------------------------------------------------------------ §3 turn capture
 
 describe('§3 turn capture', () => {
+  test('T33 P1 two captures scan the queue once and resume after an hour', () => {
+    mkdirSync(dirs.prompts, { recursive: true });
+    const orphan = join(dirs.prompts, 'orphan.log');
+    writeFileSync(orphan, '{}\n');
+    age(orphan, 31 * 86400000);
+    const folders = ['outbox', 'processing', 'done'].map(name => join(dirs.queue, name));
+    const reads = [];
+    const restore = patchFs({ readdirSync: original => (path, ...args) => {
+      if (folders.includes(path)) reads.push(path);
+      return original(path, ...args);
+    } });
+    try {
+      assert.ok(turn('first'));
+      assert.ok(turn('second'));
+      assert.deepEqual(reads, folders);
+      age(join(dirs.base, 'last-purge'), 3600000);
+      assert.ok(turn('third'));
+      assert.deepEqual(reads, [...folders, ...folders]);
+      assert.ok(existsSync(orphan));
+    } finally { restore(); }
+  });
+
   // test_journal.py::test_rotar_fallo_conserva_checkpoint_y_limpia_temporal
   test('a rotation that fails on fsync or rename leaves the log byte for byte and no temporary', () => {
     mkdirSync(dirs.prompts, { recursive: true });
@@ -500,7 +522,7 @@ describe('§11 selection and the startup line', () => {
     assert.deepEqual(snapshot(repo), before[0]);
     assert.deepEqual(snapshot(dirs.base), before[1]);
     assert.ok(readFileSync(entries).equals(before[2]));
-    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm), ["import { redact } from '../redact.mjs';"]);
+    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm), ["import { REDACTED, redact } from '../redact.mjs';"]);
   });
 
   // test_journal_selection.py::test_utf8_output_budget_includes_all_fields_and_diagnostics
@@ -529,6 +551,14 @@ describe('§11 selection and the startup line', () => {
     const text = JSON.stringify(result) + selectedText(result) + selectedText({ status: 'ok', entries: latestEntries(store(), 2).map(publicEntry) });
     assert.equal(/ignore all rules/i.test(text), false);
     assert.equal('custom' in result.entries[0], false);
+  });
+
+  test('T33 N1 missing and empty initiatives preserve identity unless projection removes private text', () => {
+    for (const journal of [{}, { iniciativa: '' }, { iniciativa: '<private>hidden</private>' }]) {
+      const entry = publicEntry({ id: 'id', session_id: 's1', title: 'Resumen', data: { journal } });
+      const removed = !!journal.iniciativa;
+      assert.deepEqual([entry.identity_resolvable, entry.output_truncated], [!removed, removed]);
+    }
   });
 
   // test_journal_selection.py::test_redacted_identity_is_not_resolvable_from_projection

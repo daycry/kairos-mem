@@ -66,6 +66,36 @@ describe('the real commands', () => {
     return json;
   };
 
+  const invoke = async (args, input) => {
+    const { run } = await import('../lib/cli.mjs');
+    const { Readable } = await import('node:stream');
+    const result = await run(args, { cwd: repo, env, stdin: Readable.from([Buffer.from(JSON.stringify(input ?? {}))]) });
+    return { code: result.exit, json: result.stdout };
+  };
+  const relation = { predicate: 'toca', subject: 'a', object: 'b', evidence_quote: 'quote' };
+  const sample = { title: 'note', source: { plugin: 'test', id: '1' }, relations: [relation] };
+  for (const [id, input] of [['C1', { body: 42 }], ['C1', { relations: null }], ['C2', { body: 'absent' }]]) {
+    test('T33 ' + id + ' rejects ' + JSON.stringify(input), async () => {
+      expect(await invoke(['memory', 'save', '--json'], { ...sample, ...input }), 'error', 64);
+    });
+  }
+  test('T33 C3 invalid roots and bindings', async () => {
+    mkdirSync(join(repo, '.kairos'));
+    const file = join(repo, '.kairos', 'project.json');
+    writeFileSync(file, JSON.stringify({ schema: 1, project_id: 'p', url: 'ftp://x' }));
+    for (const root of [join(home, 'missing'), file, repo]) {
+      assert.equal(expect(await invoke(['memory', 'status', '--json', '--root', root]), 'error', 4).error.code, 'resource_mismatch');
+    }
+  });
+  for (const args of [['--json=no'], ['--json', '--json']]) test('T33 C10 ' + args, async () => {
+    expect(await invoke(['memory', 'status', ...args]), 'error', 64);
+  });
+  for (const [id, input] of [['C8', { scope: 'server', id: 'abc' }], ['C11', { query: 'x', since: '2026-02-29' }]]) {
+    test('T33 ' + id + ' invalid search', async () => {
+      expect(await invoke(['memory', 'search', '--json'], input), 'error', 64);
+    });
+  }
+
   test('status, save (idempotent by source), search, context, candidates and ack, end to end', async () => {
     const status = expect(await cli(['memory', 'status', '--json']), 'status');
     assert.deepEqual([status.capture, status.store.entries, status.sync], [true, 0, null]);

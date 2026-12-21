@@ -83,3 +83,31 @@ test('as a command: preview, then --yes, then status sees the binding', async ()
   assert.deepEqual([status.json.project_id, status.json.resource, status.json.capture], ['my-project', 'https://kairos.example.com', true]);
   assert.equal((await cli('setup', '--url', 'https://kairos.example.com')).code, 64);
 });
+
+test('T33 D12 setup respects the source lock', () => {
+  const store = openStore(repo, { env });
+  store.ensure();
+  const plan = planSetup(repo, { url: 'https://example.test', project: 'demo' }, { env });
+  store.withLock(() => assert.throws(() => applySetup(plan, { env }), { code: 'transient' }));
+  assert.ok(existsSync(store.file));
+  assert.equal(existsSync(projectFile()), false);
+});
+
+test('T33 D12 retries a busy rename and releases the moved lock', async t => {
+  const { default: fs } = await import('node:fs');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const store = openStore(repo, { env });
+  store.ensure();
+  const plan = planSetup(repo, { url: 'https://example.test', project: 'demo' }, { env });
+  const rename = fs.renameSync;
+  let attempts = 0;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from === store.dir && !attempts++) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    rename(from, to);
+  });
+  syncBuiltinESMExports();
+  try { applySetup(plan, { env }); }
+  finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+  assert.equal(attempts, 2);
+  assert.equal(existsSync(openStore(repo, { env }).lockFile), false);
+});

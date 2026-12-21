@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/status.schema.json",
   "title": "kairos-mem status --json [--root DIR] [--online]",
-  "description": "Successful stdout of `kairos-mem status --json` (exit 0) for the project binding found at --root (default: the current directory). Never contains the token. Without a project binding, `project_id` and `resource` are null; `capture` still says whether kairos-mem captures this project locally (local-first, CA-78). The server fields (`kind`, `permissions`, `features`) come from the last answer of GET /v1/auth/me (Kairos OAuth clients contract, section 9), taken at login, by `doctor --online`, by `--online` or after a successful `call`; `checked_at` says when.",
+  "description": "Successful stdout of `kairos-mem status --json` (exit 0) for the project binding found at --root (default: the current directory). Never contains the token. Without a project binding, `project_id` and `resource` are null; `capture` still says whether kairos-mem captures this project locally (local-first, CA-78). The server fields (`kind`, `permissions`, `features`) come from the last answer of GET /v1/auth/me (Kairos OAuth clients contract, section 9), taken at login, by `doctor --online` or by `--online`; `checked_at` says when.",
   "type": "object",
   "required": ["logged_in", "resource", "project_id", "scopes", "expires_at", "capture", "kind", "permissions", "features", "checked_at"],
   "properties": {

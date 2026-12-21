@@ -282,3 +282,84 @@ describe('automatic sync', () => {
   });
 });
 
+
+test('T33 D1 corrections strip secrets and obsolete evidence', () => {
+  const entry = save('private');
+  const updated = correct(store, entry.id, { title: 'ok <private>hidden', body: 'clave=abcdefgh12' });
+  assert.deepEqual([updated.title, updated.body, updated.relations], ['ok', '', []]);
+  correct(store, entry.id, { title: 'clave=abcdefgh12', body: 'clave=abcdefgh12 <private>hidden</private>' });
+  assert.doesNotMatch(readFileSync(store.file, 'utf8'), /hidden|abcdefgh12/);
+});
+test('T33 D2 metadata and nested data are sanitized on disk', () => {
+  const secret = 'x<private>hidden</private>';
+  save('meta', { area: secret, tags: [secret], files: [secret], category: secret, refs: [{ type: secret, id: secret }],
+    relations: [{ predicate: 'toca', subject: secret, object: secret, evidence_quote: 'T-1' }], data: { nested: [secret, 'clave=abcdefgh12'] } });
+  store.list();
+  for (const file of [store.file, store.indexFile]) assert.doesNotMatch(readFileSync(file, 'utf8'), /hidden|abcdefgh12/);
+});
+test('T33 D3 forget during accepted upload', async () => {
+  const entry = save('race');
+  kairos.state.tool = () => { forget(store, entry.id); return accepted(); };
+  assert.equal((await pass()).sent, 1);
+  kairos.state.tool = accepted;
+  assert.equal((await pass()).deleted, 1);
+});
+test('T33 D4 forget during delete', async () => {
+  const a = save('a'), b = save('b');
+  await pass();
+  forget(store, a.id);
+  kairos.state.tool = () => { forget(store, b.id); return accepted(); };
+  await pass();
+  kairos.state.tool = accepted;
+  assert.equal((await pass()).deleted, 1);
+});
+test('T33 D5 rejected update retains remote version', async () => {
+  const { retryRejected } = await import('../lib/memory/sync.mjs');
+  const entry = save('retry');
+  await pass();
+  correct(store, entry.id, { title: 'new' });
+  store.patch(entry.id, { sync: { ...store.get(entry.id).sync, state: 'rejected', http_status: 403 } });
+  retryRejected(store);
+  await pass();
+  assert.equal(remembered()[1].version, 2);
+});
+test('T33 D6 runtime changes preserve session identity', async () => {
+  const entry = session('runtime', { runtime: 'unknown' });
+  await pass();
+  session('runtime');
+  await pass();
+  assert.equal(remembered()[1].item_id, remembered()[0].item_id);
+  assert.equal(store.get(entry.id).sync.key, keyOf(entry, 'my-project'));
+});
+
+test('T33 R4 forget during uncertain upload deletes the event that was sent', async () => {
+  const entry = save('uncertain-race');
+  kairos.state.tool = () => { forget(store, entry.id); return 'destroy'; };
+  assert.equal((await pass()).uncertain, 1);
+  const sent = remembered()[0];
+  kairos.state.tool = accepted;
+  assert.equal((await pass()).deleted, 1);
+  const deletion = remembered().at(-1);
+  assert.deepEqual([deletion.event_type, deletion.item_id, deletion.version], ['delete', sent.item_id, sent.version + 1]);
+});
+
+test('T33 R6 unreadable tombstones survive sync and are counted in status and doctor', async () => {
+  const { providerStatus } = await import('../lib/memory/provider.mjs');
+  const { doctor } = await import('../lib/doctor.mjs');
+  const entry = save('repair');
+  await pass();
+  forget(store, entry.id);
+  const path = join(store.dir, 'forgotten.jsonl');
+  const broken = '{broken\r\n';
+  writeFileSync(path, broken + readFileSync(path, 'utf8') + 'partial');
+  assert.equal((await pass()).deleted, 1);
+  assert.equal(readFileSync(path, 'utf8'), broken + 'partial');
+  for (const report of [providerStatus(store, repo, env), await doctor(repo, { env })]) {
+    assert.match(report.warnings.join(' '), /forgotten\.jsonl: 2 /);
+  }
+  const next = save('after-partial');
+  await pass();
+  forget(store, next.id);
+  assert.equal((await pass()).deleted, 1);
+  assert.equal(readFileSync(path, 'utf8'), broken + 'partial\n');
+});
