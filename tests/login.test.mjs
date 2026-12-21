@@ -216,3 +216,20 @@ test('T33 S1 ACL inspection uses numeric trustees and accepts only privileged gr
     assert.equal(existsSync(file), false);
   } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
 });
+
+// The GitHub Windows runners log in as the built-in Administrator (RID 500): SDDL writes it as LA.
+test('the built-in Administrator appears as LA in SDDL and is accepted as the user', { skip: process.platform !== 'win32' }, async t => {
+  const { default: child } = await import('node:child_process');
+  const { syncBuiltinESMExports } = await import('node:module');
+  t.mock.method(child, 'execFileSync', (exe, args) => {
+    if (exe.endsWith('whoami.exe')) return '"host\\admin","S-1-5-21-1-2-3-500"\r\n';
+    if (args[1] === '/inheritance:r') return '';
+    writeFileSync(args[2], 'token\r\nD:PAI(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)\r\n', 'utf16le');
+  });
+  syncBuiltinESMExports();
+  try {
+    const fresh = await import(`../lib/tokens.mjs?administrator=${Date.now()}`);
+    fresh.writeToken({ resource: kairos.url, token: 'admin-token' });
+    assert.equal(fresh.readStored(kairos.url).token, 'admin-token');
+  } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+});
