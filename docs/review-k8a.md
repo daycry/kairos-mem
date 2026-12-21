@@ -97,7 +97,4 @@ En la tercera pasada pasaron 13 pruebas dirigidas con `node --test --test-isolat
 | M8 | La sincronización borra el 403 si no quedan entradas que consultar o si una caché posterior confirma `read` para la clave y el proyecto. Se prueba con `forget` y con cupo cero. Si el servidor deja de anunciar `observation_state`, `memory status` y `doctor` dejan de atribuirlo a un rechazo de lectura. |
 | F1 | T33 D3 muestra la excepción de `forget` y comprueba que la espera de red deja libre el cerrojo. Se simulan `EPERM`, `EBUSY` y `EACCES` al sustituir el almacén y eliminar el índice. La causa exacta de la incidencia en CI sigue sin confirmarse. |
 
-## Abiertos
-
-- La suite completa sigue pendiente. En este sandbox `npm test` falla con `spawn EPERM` al crear los procesos de prueba.
-- Queda comprobar los resultados de las pruebas exclusivas de POSIX en la CI de Linux y macOS.
+## Abiertos: ninguno

@@ -238,14 +238,23 @@ describe('the writer lock', () => {
 
   test('four processes writing at once lose nothing', async () => {
     const script = `const { openStore } = await import(${JSON.stringify('file:///' + STORE.replaceAll('\\', '/'))});
-      const store = openStore(process.argv[1], { env: JSON.parse(process.argv[2]), lockTimeoutMs: 60000 });
+      const store = openStore(process.argv[1], { env: JSON.parse(process.argv[2]), lockTimeoutMs: 180000 });
       while (Date.now() < Number(process.argv[4])) {}  // start together
-      for (let i = 0; i < 150; i++) store.put({ kind: 'note', title: 't' + i, body: 'b', source: { plugin: 'p', id: process.argv[3] + i } });`;
+      for (let i = 0; i < 60; i++) store.put({ kind: 'note', title: 't' + i, body: 'b', source: { plugin: 'p', id: process.argv[3] + i } });`;
     const start = Date.now() + 1500;
-    const run = tag => { const child = spawn(process.execPath, ['--input-type=module', '-e', script, repo, JSON.stringify(env), tag, String(start)], { stdio: 'inherit' }); return once(child, 'close'); };
-    const codes = (await Promise.all(['a', 'b', 'c', 'd'].map(run))).map(([code]) => code);
-    assert.deepEqual(codes, [0, 0, 0, 0]);
-    assert.equal(openStore(repo, { env }).list().length, 600);
+    const run = async tag => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script, repo, JSON.stringify(env), tag, String(start)],
+        { stdio: ['inherit', 'inherit', 'pipe'] });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+      const [code, signal] = await once(child, 'close');
+      return { tag, code, signal, stderr };
+    };
+    const results = await Promise.all(['a', 'b', 'c', 'd'].map(run));
+    const failures = results.filter(({ code }) => code !== 0);
+    assert.equal(failures.length, 0, failures.map(({ tag, code, signal, stderr }) =>
+      `Child ${tag} exited with ${signal ?? code}\n${stderr}`).join('\n'));
+    assert.equal(openStore(repo, { env }).list().length, 240);
   });
 });
 

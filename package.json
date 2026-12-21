@@ -1,6 +1,6 @@
 {
   "name": "@daycry/kairos-mem",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
   "type": "module",
   "license": "MIT",
@@ -34,9 +34,12 @@
     ".claude-plugin/",
     ".codex-plugin/",
     "LICENSE",
+    "CHANGELOG.md",
     "README.md"
   ],
   "scripts": {
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "vendor:check": "node scripts/vendor-kairos.mjs --check"
   }
 }

@@ -2,9 +2,9 @@
 
 Plugin de memoria de [Kairos](https://github.com/daycry/kairos) para **Claude Code, Codex y OpenCode**, con o sin [custom-agents](https://github.com/daycry/custom-agents).
 
-> **Estado: esqueleto 1.0 (`1.0.0-alpha.0`).** Ya funcionan los manifiestos del plugin, las skills y la CLI de contrato (`version`, `status`, `call` y `token`), probada contra un Kairos simulado. Todavía no hay `login` ni captura de sesiones: llegan cuando se extraiga el cliente del monorepo de Kairos (`client/`, paquete `@daycry/kairos` 0.4.2), al terminar el hito H1 de la iniciativa `identity-oauth`. Hasta entonces, el cliente vigente sigue en el monorepo.
+La memoria funciona en local sin cuenta. Con `kairos-mem login` puedes sincronizarla con Kairos. Consulta los [cambios de la versión 1.0.0](CHANGELOG.md).
 
-## Contenido previsto (v1.0.0)
+## Funciones de la versión 1.0.0
 
 - **Conexión con un comando:** `kairos-mem login` entra con Google mediante el servidor OAuth de Kairos. Usa PKCE con redirección a loopback o, si no hay navegador, el flujo de dispositivo (RFC 8628). No hay claves que copiar a mano.
 - **Registro del MCP de Kairos** en los tres clientes, con el OAuth nativo de cada uno.

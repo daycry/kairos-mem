@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -41,13 +42,34 @@ jobs:
               codexMarketplace: read(".agents/plugins/marketplace.json").plugins[0].version };
             const wrong = Object.entries(found).filter(([, value]) => value !== v);
             if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) || wrong.length) { console.error("version mismatch", v, found); process.exit(1); }'
-          if git rev-parse -q --verify "refs/tags/kairos-mem--v${VERSION}" >/dev/null; then echo "tag already exists"; exit 1; fi
       - run: npm test
+      - name: Check local and remote tags
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          ref="refs/tags/kairos-mem--v${VERSION}"
+          if git show-ref --verify --quiet "$ref"; then
+            echo "::error::Local tag already exists at $ref"
+            exit 1
+          fi
+          remote=$(git ls-remote --tags origin "$ref")
+          if [ -n "$remote" ]; then
+            echo "::error::Remote tag already exists at $ref"
+            exit 1
+          fi
       - name: Publish to npm with provenance (prereleases are never published)
         if: ${{ !contains(inputs.version, '-') }}
         env:
+          VERSION: ${{ inputs.version }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: |
+          package="@daycry/kairos-mem@${VERSION}"
+          if result=$(npm view "$package" version --json); then
+            echo "::notice::$package already exists on npm, skipping publication"
+          else
+            node -e 'if (JSON.parse(process.argv[1]).error?.code !== "E404") process.exit(1)' "$result"
+            npm publish --provenance --access public
+          fi
       - name: Tag the release
         env:
           GH_TOKEN: ${{ github.token }}

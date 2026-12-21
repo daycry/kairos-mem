@@ -90,20 +90,4 @@ jobs:
         with:
           node-version: '22'
       - name: Pack and install from the tarball with an empty cache
-        run: |
-          set -euo pipefail
-          npm pack --silent
-          tarball="$(ls daycry-kairos-mem-*.tgz)"
-          tar -tzf "$tarball" | sort > packed.txt
-          grep -qx 'package/bin/kairos-mem.mjs' packed.txt
-          grep -qx 'package/contracts/cli/v1/exit-codes.json' packed.txt
-          grep -qx 'package/vendor/kairos/mcp-write-tools.json' packed.txt
-          grep -qx 'package/vendor/kairos/mcp-tool-permissions.json' packed.txt
-          if grep -E '^package/vendor/kairos/kairos-it\.' packed.txt; then echo 'Integration files leaked into the package'; exit 1; fi
-          grep -qx 'package/opencode/kairos-mem.mjs' packed.txt
-          grep -qx 'package/lib/privacy.mjs' packed.txt
-          if grep -E '^package/(tests|docs|\.github)/' packed.txt; then echo 'tests, docs or CI leaked into the package'; exit 1; fi
-          prefix="$(mktemp -d)"
-          npm install --global --prefix "$prefix" --cache "$(mktemp -d)" --offline --no-audit --no-fund "./$tarball"
-          "$prefix/bin/kairos-mem" version --json | tee version.json
-          node -e 'const v=require("./version.json"); if (v.contract !== "1" || v.version !== require("./package.json").version) process.exit(1)'
+        run: npm run release:check

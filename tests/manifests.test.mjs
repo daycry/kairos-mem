@@ -3,8 +3,10 @@
 // (plan-extraccion.md, section 7, jobs plugin-manifests and vendor).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { checkVendor } from '../scripts/vendor-kairos.mjs';
+import { checkContents } from '../scripts/release-check.mjs';
+import { tmpdir } from 'node:os';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -23,13 +25,15 @@ test('npm and release-check exclude integration artifacts and keep runtime maps'
   assert.ok(PACKAGE.files.includes('vendor/'));
   assert.ok(PACKAGE.files.includes('!vendor/kairos/kairos-it.*'));
   const job = readFileSync(path('.github/workflows/ci.yml'), 'utf8').split('  release-check:')[1];
-  const pattern = /if grep -E '([^']*kairos-it[^']*)' packed\.txt; then .*exit 1; fi/.exec(job);
-  assert.ok(pattern);
-  const rejected = new RegExp(pattern[1]);
-  for (const ext of ['py', 'json']) assert.match('package/vendor/kairos/kairos-it.' + ext, rejected);
-  for (const file of ['mcp-tool-permissions.json', 'mcp-write-tools.json']) {
-    assert.doesNotMatch('package/vendor/kairos/' + file, rejected);
-    assert.ok(job.includes("grep -qx 'package/vendor/kairos/" + file + "' packed.txt"));
+  assert.match(job, /run: npm run release:check/);
+  assert.equal(PACKAGE.scripts['release:check'], 'node scripts/release-check.mjs');
+  const files = [PACKAGE.bin['kairos-mem'], 'contracts/cli/v1/exit-codes.json',
+    'vendor/kairos/mcp-tool-permissions.json', 'vendor/kairos/mcp-write-tools.json',
+    'opencode/kairos-mem.mjs', 'lib/privacy.mjs'].map(name => 'package/' + name);
+  checkContents(files);
+  for (const missing of files) assert.throws(() => checkContents(files.filter(file => file !== missing)), /Missing/);
+  for (const leak of ['vendor/kairos/kairos-it.py', 'vendor/kairos/kairos-it.json', 'docs/a', 'tests/a', '.github/a']) {
+    assert.throws(() => checkContents([...files, 'package/' + leak]), assert.AssertionError);
   }
 });
 
@@ -84,17 +88,21 @@ test('the hooks of both runtimes call kairos-mem hook for the same events', () =
 });
 
 test('the vendored Kairos files match SOURCE.json', () => {
-  const source = json('vendor/kairos/SOURCE.json');
-  const listed = Object.keys(source.files).sort();
-  const present = readdirSync(new URL('vendor/kairos/', ROOT), { recursive: true, withFileTypes: true }).filter(item => item.isFile())
-    .map(item => join(item.parentPath ?? item.path, item.name).slice(fileURLToPath(new URL('vendor/kairos/', ROOT)).length).replaceAll('\\', '/'))
-    .filter(name => name !== 'SOURCE.json').sort();
-  assert.deepEqual(present, listed);
-  for (const [name, { sha256, commit }] of Object.entries(source.files)) {
-    assert.match(commit, /^[0-9a-f]{40}$/, `${name}: commit`);
-    const digest = createHash('sha256').update(readFileSync(new URL(`vendor/kairos/${name}`, ROOT))).digest('hex');
-    assert.equal(digest, sha256, name);
-  }
+  assert.equal(PACKAGE.scripts['vendor:check'], 'node scripts/vendor-kairos.mjs --check');
+  checkVendor();
+});
+
+test('vendor check rejects unregistered files and changed bytes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'kairos-vendor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(path('vendor/kairos'), dir, { recursive: true });
+  checkVendor(dir);
+  const extra = join(dir, 'unlisted.json');
+  writeFileSync(extra, '{}');
+  assert.throws(() => checkVendor(dir), /unlisted\.json/);
+  rmSync(extra);
+  writeFileSync(join(dir, 'mcp-write-tools.json'), '{}');
+  assert.throws(() => checkVendor(dir), /mcp-write-tools\.json/);
 });
 
 test('T33 S3m only the tag push gets Git credentials', () => {
