@@ -733,6 +733,7 @@ test('T33 D7 preserve queued and recoverable logs on capture and replay', async 
 test('T33 D9 busy log is not retired', async () => {
   const { retireState } = await import('../lib/journal/materialize.mjs');
   const file = turn('hello');
+  assert.equal(typeof file, 'string', 'the turn must have been captured');
   foreignLock(file + '.lock');
   retireState(file, readJSON(file).id);
   assert.ok(existsSync(file));
