@@ -14,6 +14,10 @@ La encargó el usuario el 2026-12-22: producción, optimización con medidas y f
 | Un envío manual podía coincidir con uno de fondo | Comparten cerrojo: el manual espera hasta 10 s |
 | El almacén solo crecía: cada envío y cada cambio de estado copia la entrada entera | Se reescribe al final de un envío cuando pasa de 1 MB y más de la mitad son versiones antiguas |
 | El contexto con iniciativa citaba sesiones que solo traen un número de turnos | Se omiten, como sin iniciativa |
+| Un `capture` mal escrito (`"Off"`, `"none"`) o un `~/.kairos/config.json` roto se ignoraba y la captura seguía encendida | Queda apagada, y lo dicen el inicio de sesión y `doctor` |
+| `setup --client` añadía los hooks aunque el plugin estuviera activo: cada mensaje contaba dos veces y el contexto se inyectaba dos veces | Detecta el plugin, no los añade y quita los suyos |
+| La memoria de antes de enlazar queda oculta si el enlace llega por `git pull` | `doctor` lo avisa e indica cómo pasarla a mano |
+| `doctor` contaba los conflictos sin decir cuáles eran; `help` acababa en error | Lista los ids; `help` lista los comandos |
 | Nada probaba el plugin en los clientes reales de forma continua | `clients-live`: Claude Code, Codex y OpenCode en Ubuntu y Windows, en cada cambio con versiones fijas y cada lunes con la última |
 
 ### Optimización
@@ -39,11 +43,16 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 
 - **Claude Code:** el hook del prompt es asíncrono para no frenar al usuario. Una sesión que acaba en décimas de segundo puede perder ese turno. Hacerlo síncrono costaría entre 40 y 80 ms en cada mensaje.
 - **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos. Basta relanzarlos.
+- **Memoria oculta tras un `git pull` con el enlace:** hay que pasarla a mano. Unir dos almacenes automáticamente subiría a Kairos entradas que eran solo locales, así que necesita una orden explícita (siguiente versión).
+- **`ai_summary`:** los hooks nunca lo ejecutan; solo actúa con `memory journal replay` a mano (siguiente versión).
+- **`sync` acaba con código 0** aunque Kairos rechace entradas o el envío se detenga: hay que mirar el JSON.
+- **Compactación:** solo al enviar, así que un proyecto sin Kairos no compacta.
+- **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido.
 
 ## Pendiente de otros
 
-- **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` la escribirá cuando Kairos lo anuncie en `/v1/auth/me`.
+- **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` ya la escribe si Kairos lo anuncia en `/v1/auth/me`. Falta que Kairos publique la versión que lo trae.
 - **Duplicados con el conocimiento aprobado de custom-agents:** omitir del contexto las entradas cuyo `id` coincide con un `.md` de `docs/knowledge/approved/`.
 - **Entorno `release` de GitHub sin revisor:** hoy nada pide aprobación antes de publicar. Lo configura el dueño del repo.
 - **T-27 parcial:** decidir si hacen falta el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth como ficheros vendorizados.

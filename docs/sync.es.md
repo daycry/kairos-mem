@@ -122,11 +122,7 @@ Si el servidor lo admite, la sincronización trae la validación, la sustitució
 
 Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
 
-`doctor` dice cuántos hay, pero no cuáles. Para listar sus ids, busca la carpeta del proyecto en la [carpeta de estado](privacy.es.md#dónde-están-los-ficheros) y ejecuta esto. El formato de ese fichero puede cambiar entre versiones:
-
-```sh
-node -e "const m=new Map();for(const l of require('fs').readFileSync(process.argv[1],'utf8').split('\n')){try{const e=JSON.parse(l);if(e.id)m.set(e.id,e)}catch{}}for(const e of m.values())if(e.sync?.conflict)console.log(e.id,e.title)" "<carpeta de estado>/store/<proyecto>/entries.jsonl"
-```
+`kairos-mem doctor` dice cuántos hay y los ids de los cinco primeros.
 
 Mira tu versión:
 
@@ -215,7 +211,7 @@ kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el se
 kairos-mem doctor --online
 ```
 
-Después registra otra vez los clientes. Esto también instala los hooks de kairos-mem: con el plugin en Claude Code o Codex, [cada mensaje contaría como dos](troubleshooting.es.md#cada-mensaje-cuenta-como-dos), así que usa solo los clientes sin el plugin en lugar de `all`.
+Después registra otra vez los clientes. Donde el plugin de kairos-mem está activo, `setup` no añade sus hooks.
 
 ```sh
 kairos-mem setup --client all --yes

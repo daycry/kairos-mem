@@ -2,7 +2,7 @@
 
 # Contrato del proveedor de memoria, versión 1
 
-> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. **Implementado** en kairos-mem (L8): esquemas JSON, ejemplos en [`examples/`](examples/) y prueba de conformidad `tests/contract-memory.test.mjs`, que también ejecuta los comandos reales. Se congela con la 1.0.0. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
+> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. **Implementado** en kairos-mem (L8): esquemas JSON, ejemplos en [`examples/`](examples/) y prueba de conformidad `tests/contract-memory.test.mjs`, que también ejecuta los comandos reales. Se congela con la 1.0.0. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.es.md).
 
 ## Para qué sirve
 
@@ -22,7 +22,7 @@ Sin proveedor, custom-agents sigue funcionando con su ledger y su canon, sin mem
 1. **Local primero.** Las cinco operaciones funcionan sin cuenta y sin red. La sincronización con un servidor es un detalle del proveedor que se refleja en `status.sync`.
 2. **El proveedor es dueño de la captura.** custom-agents no captura sesiones ni guarda journal propio. Lo que custom-agents aporta lo guarda con `save`.
 3. **El canon no lo toca el proveedor.** `candidates` solo **propone**. Decide `knowledge-curator`, que es el único que escribe `docs/knowledge/approved/` (CA-80).
-4. **Mismo transporte que la CLI v1.** Un subcomando por operación, la entrada como un objeto JSON por stdin, la salida como un objeto JSON por stdout, y los errores y códigos de salida de [`contracts/cli/v1/`](../../cli/v1/README.md). Ninguna salida contiene secretos.
+4. **Mismo transporte que la CLI v1.** Un subcomando por operación, la entrada como un objeto JSON por stdin, la salida como un objeto JSON por stdout, y los errores y códigos de salida de [`contracts/cli/v1/`](../../cli/v1/README.es.md). Ninguna salida contiene secretos.
 5. **Aditivo dentro de la versión 1.** Los consumidores ignoran los campos que no conocen.
 
 ## Descubrimiento y versión

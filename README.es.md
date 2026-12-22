@@ -65,7 +65,7 @@ Reinicia OpenCode.
 
 ### El comando `kairos-mem`
 
-Los plugins de Claude Code y Codex no ponen `kairos-mem` en tu `PATH`. Para usar en una terminal los comandos de esta documentación, instala también el paquete con el `npm i -g` anterior. No ejecutes `setup --client claude` ni `setup --client codex` si ya tienes el plugin: cada hook se ejecutaría dos veces.
+Los plugins de Claude Code y Codex no ponen `kairos-mem` en tu `PATH`. Para usar en una terminal los comandos de esta documentación, instala también el paquete con el `npm i -g` anterior.
 
 ## Comprueba que funciona
 

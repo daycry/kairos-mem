@@ -12,13 +12,13 @@ export function releaseNotes(version, changelog) {
   const tag = `kairos-mem--v${version}`;
   return `${body}
 
-## Instalar
+## Install
 
-- **Claude Code:** \`claude plugin marketplace add daycry/kairos-mem\` y \`claude plugin install kairos-mem@kairos-mem\`.
-- **Codex:** \`codex plugin marketplace add daycry/kairos-mem\` y \`codex plugin add kairos-mem@kairos-mem\`. Aprueba sus hooks cuando Codex te lo pida: hasta entonces no captura nada.
-- **OpenCode 2, o la CLI sin plugin:** \`npm i -g https://github.com/daycry/kairos-mem/releases/download/${tag}/daycry-kairos-mem-${version}.tgz\`.
+- **Claude Code:** \`claude plugin marketplace add daycry/kairos-mem\` and \`claude plugin install kairos-mem@kairos-mem\`.
+- **Codex:** \`codex plugin marketplace add daycry/kairos-mem\` and \`codex plugin add kairos-mem@kairos-mem\`. Approve its hooks when Codex asks you: until then it captures nothing.
+- **OpenCode 2, or the CLI without a plugin:** \`npm i -g https://github.com/daycry/kairos-mem/releases/download/${tag}/daycry-kairos-mem-${version}.tgz\`.
 
-\`SHA256SUMS\` trae el sha256 del paquete.
+\`SHA256SUMS\` has the sha256 of the package.
 `;
 }
 

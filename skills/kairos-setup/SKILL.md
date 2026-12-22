@@ -5,9 +5,11 @@ description: Conecta un proyecto con Kairos usando kairos-mem: login, enlace del
 
 # Conectar un proyecto con Kairos
 
+Si `kairos-mem` no está en el PATH (el plugin no lo pone), usa `node "<bin>"` en su lugar, con el `bin` que indica `~/.kairos/install.json`.
+
 1. **Estado.** Ejecuta `kairos-mem status --json`. Te dice si hay sesión (`logged_in`), qué proyecto está enlazado (`project_id`) y si `kairos-mem` captura sus sesiones (`capture`). No muestra el token.
 2. **Login.** Si `logged_in` es `false`, pide al usuario que ejecute `kairos-mem login --url <url de Kairos>` en su terminal. Se abre el navegador y el usuario elige qué proyectos comparte. Tú no haces el login, no ves el código ni el token, y no copias tokens a ningún fichero.
-3. **Enlace.** Si `project_id` es `null`, `kairos-mem setup --project <id>` escribe `.kairos/project.json`. Ese fichero no tiene secretos y se puede versionar. Muéstrale al usuario la vista previa antes de confirmar.
+3. **Enlace.** Si `project_id` es `null`, `kairos-mem setup --url <url de Kairos> --project <id>` muestra lo que escribiría en `.kairos/project.json`, y con `--yes` lo escribe. Ese fichero no tiene secretos y se puede versionar. Muéstrale al usuario la vista previa antes de usar `--yes`.
 4. **Diagnóstico.** `kairos-mem doctor --online` comprueba el token, el acceso al proyecto y la cola de captura.
 
 Errores habituales de `kairos-mem` (exit code):

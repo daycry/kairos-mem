@@ -14,6 +14,9 @@
 - The store no longer grows without limit: at the end of a sync, it drops the old versions of the entries when they are half of the file or more, from 1 MiB.
 - A manual sync waits for the one in the background instead of running at the same time. If a sync was cut, its lock is taken over after 5 minutes at most, and `doctor` warns about a damaged one.
 - `kairos-mem doctor --online` says when the project has capture off in Kairos, which is the default of a new project. Those entries always stay pending and go up when it is turned on.
+- A `capture` value that is not valid, or a settings file that cannot be read, now turns capture off and says so. Until now it was ignored and capture stayed on.
+- `setup --client` does not add the hooks where the plugin is on, and removes the ones it had added: each prompt counted twice.
+- `kairos-mem doctor` lists the ids of the sync conflicts, and says if there is memory from before the project was linked. `kairos-mem help` lists all the commands.
 - The documentation is in English and Spanish, with new pages about configuration, commands, privacy, sync and troubleshooting.
 
 ## 1.0.0

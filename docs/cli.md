@@ -47,7 +47,7 @@ It can also have `http_status`, `server_code` and, in `transient`, `retry_after`
 | [`memory journal …`](#memory-journal) | Captured sessions and their queue |
 | [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contract](../contracts/cli/v1/README.md) for other plugins |
 
-`kairos-mem help` and `kairos-mem` without arguments print a short usage line and end with exit code 64. The `hook` command is internal: the clients call it.
+`kairos-mem help` lists the commands. `kairos-mem` without arguments writes the same list to stderr and ends with exit code 64. The `hook` command is internal: the clients call it.
 
 ## setup
 

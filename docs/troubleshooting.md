@@ -51,7 +51,7 @@ Without a binding, the memory belongs to the path of the repository. With a bind
 |---|---|
 | You moved or renamed the folder of the repository | Move it back, link it with `kairos-mem setup --url … --project … --yes`, and move it again. With the binding, the path no longer matters |
 | It is another clone or another git worktree | Link the project: all the copies share the memory |
-| You wrote `url` and `project_id` by hand, or they arrived with `git pull` | Follow [these steps](#move-the-local-memory-to-a-project-already-linked) |
+| You wrote `url` and `project_id` by hand, or they arrived with `git pull`. `doctor` warns about it | Follow [these steps](#move-the-local-memory-to-a-project-already-linked) |
 | `setup` answers `the project partition … already has memory` | The project already has a store, perhaps an empty one: any search or session creates it. Follow the same steps |
 
 #### Move the local memory to a project already linked
@@ -72,7 +72,7 @@ The plugin does not put the command in the `PATH`. Install the [CLI](getting-sta
 
 ### Each prompt counts as two
 
-The plugin and `setup --client` are both active in the same client. Remove from `~/.claude/settings.json` or `~/.codex/hooks.json` the hooks that contain `kairos-mem.mjs`.
+The plugin and `setup --client` are both active in the same client. Run `kairos-mem setup --client claude --yes` (or `codex`): if it finds the plugin on in your user settings, it removes the hooks it had added. If the plugin is only on in one project, remove from `~/.claude/settings.json` or `~/.codex/hooks.json` the hooks that contain `kairos-mem.mjs`.
 
 ### The last prompt of a session is missing
 

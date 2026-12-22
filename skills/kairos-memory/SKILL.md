@@ -19,7 +19,7 @@ Al citar algo de la memoria, di de dónde sale (id y fecha) y distingue lo que r
 
 ## Sin servidor: la memoria local
 
-Sin sesión con Kairos, o para lo que solo está en este equipo, las mismas tres capas están en la CLI:
+Sin sesión con Kairos, o para lo que solo está en este equipo, las mismas tres capas están en la CLI (si `kairos-mem` no está en el PATH, `node "<bin>"` con el `bin` de `~/.kairos/install.json`):
 
 - `kairos-mem memory search "<consulta>" [--area A] [--file F] [--kind decision,lesson]`: el índice;
 - `kairos-mem memory timeline <id>`: las entradas vecinas;

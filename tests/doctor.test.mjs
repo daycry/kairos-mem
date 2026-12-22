@@ -144,3 +144,49 @@ test('--online tells that the project does not take captures in Kairos', async (
   assert.equal(json.online.capture_mode, 'off');
   assert.ok(json.warnings.some(text => text.includes('captura apagada en Kairos')));
 });
+
+test('a capture that cannot be understood is off, in both files, and says where to look', async () => {
+  const settings = join(repo, '.kairos', 'project.json'), user = join(home, '.kairos', 'config.json');
+  for (const file of [settings, user]) mkdirSync(join(file, '..'), { recursive: true });
+  const project = capture => writeFileSync(settings, JSON.stringify({ schema: 1, capture }));
+  const { projectSettings } = await import('../lib/settings.mjs');
+  const { sessionStartContext } = await import('../lib/journal/context.mjs');
+  const now = () => withHome(() => projectSettings(repo));
+  for (const [value, capture, problem] of [['Off', 'off', false], [false, 'off', false], [' SUMMARY ', 'summary', false], ['none', 'off', true], [0, 'off', true]]) {
+    project(value);
+    const read = await now();
+    assert.deepEqual([read.capture, Boolean(read.capture_problem)], [capture, problem], String(value));
+  }
+  assert.ok(JSON.parse((await doctor('--json')).out).warnings.some(text => text.startsWith('capture de .kairos/project.json')));
+  assert.match(await withHome(() => sessionStartContext({ cwd: repo, session_id: 's1' }, { env })), /la captura queda apagada/);
+  const { journalDirs } = await import('../lib/journal/paths.mjs');
+  const { recover, replay } = await import('../lib/journal/materialize.mjs');
+  const { prompts } = journalDirs(repo, env);
+  mkdirSync(prompts, { recursive: true });
+  await withHome(async () => { await recover(repo, { env }); await replay(repo, { env, conRecover: true }); });
+  assert.ok(existsSync(prompts), 'a mistake in the settings deletes nothing');
+  writeFileSync(user, '{ "capture": "off", }');
+  project('summary');
+  assert.equal((await now()).capture, 'summary', 'the project decides first');
+  project(undefined);
+  assert.equal((await now()).capture, 'off');
+  assert.match((await now()).capture_problem, /config\.json no se puede leer/);
+  writeFileSync(user, '{}');
+  assert.deepEqual([(await now()).capture, (await now()).capture_problem], ['summary', null]);
+});
+
+test('it says that the memory from before the binding is hidden', async () => {
+  const { openStore } = await import('../lib/store.mjs');
+  const local = openStore(repo, { env });
+  local.put({ kind: 'decision', title: 'Antes de enlazar', body: '', source: { plugin: 'kairos-mem', id: 'a' } });
+  assert.equal(JSON.parse((await doctor('--json')).out).warnings.some(text => text.includes('antes de enlazar')), false);
+  bind();
+  assert.ok(JSON.parse((await doctor('--json')).out).warnings.some(text => text.includes('antes de enlazar') && text.includes(local.partition.key)));
+});
+
+test('help lists the commands and ends well', async () => {
+  const { run } = await import('../lib/cli.mjs');
+  const { exit, text } = await run(['help']);
+  assert.equal(exit, 0);
+  for (const command of ['setup', 'login', 'sync', 'doctor', 'memory']) assert.match(text, new RegExp(`\\b${command}\\b`));
+});

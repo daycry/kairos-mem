@@ -134,5 +134,5 @@ test('the release notes are the section of that version, and a missing one stops
   assert.match(notes, /download\/kairos-mem--v1\.1\.0\/daycry-kairos-mem-1\.1\.0\.tgz/);
   assert.throws(() => releaseNotes('2.0.0', changelog), /no section/);
   assert.throws(() => releaseNotes('1.0.0', '## 1.0.0\n\n## 0.9.0\n- x'), /empty/);
-  assert.match(releaseNotes(PACKAGE.version, readFileSync(path('CHANGELOG.md'), 'utf8')), /## Instalar/);
+  assert.match(releaseNotes(PACKAGE.version, readFileSync(path('CHANGELOG.md'), 'utf8')), /## Install/);
 });

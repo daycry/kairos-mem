@@ -14,6 +14,9 @@
 - El almacén ya no crece sin límite: al final de una sincronización descarta las versiones antiguas de las entradas cuando son la mitad del fichero o más, a partir de 1 MiB.
 - Una sincronización manual espera a la que está en segundo plano, en lugar de coincidir con ella. Si una sincronización se cortó, su cerrojo se toma tras 5 minutos como mucho, y `doctor` avisa de uno dañado.
 - `kairos-mem doctor --online` dice si el proyecto tiene la captura apagada en Kairos, que es el valor por defecto de un proyecto nuevo. Esas entradas siempre siguen pendientes y suben cuando se activa.
+- Un valor de `capture` que no es válido, o un fichero de configuración que no se puede leer, ahora apaga la captura y lo dice. Hasta ahora se ignoraba y la captura seguía encendida.
+- `setup --client` no añade los hooks donde el plugin está activo, y quita los que había añadido: cada mensaje contaba dos veces.
+- `kairos-mem doctor` lista los ids de los conflictos de sincronización y dice si hay memoria de antes de enlazar el proyecto. `kairos-mem help` lista todos los comandos.
 - La documentación está en inglés y en español, con páginas nuevas sobre configuración, comandos, privacidad, sincronización y problemas.
 
 ## 1.0.0

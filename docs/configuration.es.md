@@ -13,9 +13,9 @@ kairos-mem funciona sin configurar nada. Dos ficheros opcionales cambian su comp
 
 ## Precedencia
 
-Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuario gana al valor por defecto. Un valor que no está en las tablas siguientes se ignora, y decide la fuente siguiente.
+Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuario gana al valor por defecto. Un valor que no está en las tablas siguientes se ignora, y decide la fuente siguiente, salvo en `capture`.
 
-Los valores distinguen mayúsculas. `"capture": "Off"` no es `"off"`: se ignora y la captura sigue encendida. Comprueba el resultado con `kairos-mem doctor`, cuya segunda línea muestra los valores en vigor.
+**Ante la duda, la captura queda apagada.** Si el primer fichero que tiene `capture` le da un valor que no está en la tabla, no se captura nada, la sesión siguiente se lo dice al agente y `doctor` indica dónde mirar. Lo mismo pasa si un fichero que hay que leer no es un JSON válido o tiene más de 65.536 caracteres. `false` cuenta como `off`, y `Off` y `off` son lo mismo. Comprueba el resultado con `kairos-mem doctor`, cuya segunda línea muestra los valores en vigor.
 
 ## Claves para los dos ficheros
 
@@ -62,7 +62,7 @@ Ejemplo con todo:
 
 **No olvides `"schema": 1`.** Sin ella, o con un JSON inválido, el fichero está roto: kairos-mem no captura nada en ese proyecto, para no mezclar memorias. La sesión siguiente se lo dice al agente, y `kairos-mem doctor` da el detalle.
 
-Un `~/.kairos/config.json` roto no da ningún aviso: cuenta como vacío. Lo mismo pasa con un fichero de más de 65.536 caracteres.
+Un `~/.kairos/config.json` roto apaga la captura en todos los proyectos que no fijan `capture` en su propio fichero.
 
 ## Qué carpeta es el proyecto
 

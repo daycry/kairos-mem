@@ -213,3 +213,27 @@ describe('the short list of tools', () => {
     assert.equal(steps(false).includes('--header'), false);
   });
 });
+
+test('where the plugin is on, setup adds no hooks and removes the ones it had added', () => {
+  const run = client => planRegistration([client], null, { env, bin: BIN });
+  const theirs = { hooks: [{ type: 'command', command: 'other' }] };
+  for (const [client, file, on, off] of [
+    ['claude', join(env.CLAUDE_CONFIG_DIR, 'settings.json')],
+    ['codex', join(env.CODEX_HOME, 'hooks.json'), '[plugins."kairos-mem@kairos-mem"]\nenabled = true\n', '[plugins."kairos-mem@kairos-mem"]\nenabled = false\n[other]\nenabled = true\n'],
+  ]) {
+    mkdirSync(join(file, '..'), { recursive: true });
+    const plugin = enabled => {
+      if (client === 'codex') { writeFileSync(join(env.CODEX_HOME, 'config.toml'), enabled ? on : off); return {}; }
+      return { enabledPlugins: { 'kairos-mem@kairos-mem': enabled } };
+    };
+    const before = mergeHooks(JSON.stringify({ ...plugin(false), hooks: { SessionEnd: [theirs] } }), client, { bin: BIN }).text;
+    writeFileSync(file, before);
+    assert.deepEqual(run(client).changes, [], `${client}: the plugin is off`);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(before), ...plugin(true) }));
+    const [change] = run(client).changes;
+    assert.deepEqual(JSON.parse(change.after).hooks, { SessionEnd: [theirs] }, client);
+    writeFileSync(file, change.after);
+    assert.deepEqual(run(client).changes, [], client);
+    assert.ok(run(client).steps.some(step => step.includes('el plugin kairos-mem está activo')));
+  }
+});

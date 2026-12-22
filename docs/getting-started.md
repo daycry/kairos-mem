@@ -20,7 +20,7 @@ The CI tests kairos-mem on Windows, Linux and macOS with Node 20.12 and 22. It a
 | OpenCode 2 | The CLI, and then `kairos-mem setup --client opencode --yes` |
 | No client, scripts or CI | The CLI alone |
 
-Use one way for each client. The plugin **and** `setup --client` in the same client register the hooks twice, and each prompt counts as two.
+Use one way for each client. If you install the plugin after `setup --client`, the hooks run twice and each prompt counts as two: run `setup --client` again and it removes its own.
 
 ## Claude Code
 

@@ -122,11 +122,7 @@ If the server supports it, the sync brings the validation, replacement and delet
 
 There is a conflict when you change an entry here and it also changed in the portal. That entry stops syncing until you choose; the rest goes on.
 
-`doctor` says how many there are, but not which ones. To list their ids, take the folder of the project in the [state folder](privacy.md#where-the-files-are) and run this. The format of that file can change between versions:
-
-```sh
-node -e "const m=new Map();for(const l of require('fs').readFileSync(process.argv[1],'utf8').split('\n')){try{const e=JSON.parse(l);if(e.id)m.set(e.id,e)}catch{}}for(const e of m.values())if(e.sync?.conflict)console.log(e.id,e.title)" "<state folder>/store/<project>/entries.jsonl"
-```
+`kairos-mem doctor` says how many there are and the ids of the first five.
 
 Look at your version:
 
@@ -215,7 +211,7 @@ kairos-mem asks for it with the header `X-Kairos-Tool-Profile: agent`, only if t
 kairos-mem doctor --online
 ```
 
-Then register the clients again. This also installs the hooks of kairos-mem: with the plugin in Claude Code or Codex, [each prompt would count as two](troubleshooting.md#each-prompt-counts-as-two), so use only the clients without the plugin instead of `all`.
+Then register the clients again. Where the kairos-mem plugin is on, `setup` does not add its hooks.
 
 ```sh
 kairos-mem setup --client all --yes

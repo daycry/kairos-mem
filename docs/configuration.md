@@ -13,9 +13,9 @@ kairos-mem works without configuration. Two optional files change its behaviour,
 
 ## Precedence
 
-For each key: the project file wins over your user file, and your user file wins over the default. A value that is not in the tables below is ignored, and the next source decides.
+For each key: the project file wins over your user file, and your user file wins over the default. A value that is not in the tables below is ignored, and the next source decides, except for `capture`.
 
-The values are case-sensitive. `"capture": "Off"` is not `"off"`: it is ignored and capture stays on. Check the result with `kairos-mem doctor`, whose second line shows the values in force.
+**In doubt, capture is off.** If the first file that has `capture` gives it a value that is not in the table, nothing is captured, the next session tells the agent and `doctor` says where to look. The same happens if a file that has to be read is not valid JSON or has more than 65,536 characters. `false` counts as `off`, and `Off` and `off` are the same. Check the result with `kairos-mem doctor`, whose second line shows the values in force.
 
 ## Keys for both files
 
@@ -62,7 +62,7 @@ Example with everything:
 
 **Do not leave out `"schema": 1`.** Without it, or with invalid JSON, the file is broken: kairos-mem captures nothing in that project, so as not to mix memories. The next session tells the agent, and `kairos-mem doctor` gives the detail.
 
-A broken `~/.kairos/config.json` gives no warning: it counts as empty. The same happens with a file of more than 65,536 characters.
+A broken `~/.kairos/config.json` turns capture off in every project that does not set `capture` in its own file.
 
 ## Which folder is the project
 

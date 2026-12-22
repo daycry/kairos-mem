@@ -36,6 +36,7 @@
     ".codex-plugin/",
     "LICENSE",
     "CHANGELOG.md",
+    "CHANGELOG.es.md",
     "README.md"
   ],
   "scripts": {

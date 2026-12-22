@@ -51,7 +51,7 @@ Sin enlace, la memoria pertenece a la ruta del repositorio. Con enlace, al servi
 |---|---|
 | Moviste o renombraste la carpeta del repositorio | Devuélvela a su sitio, enlázala con `kairos-mem setup --url … --project … --yes` y muévela otra vez. Con el enlace, la ruta ya no importa |
 | Es otro clon u otro worktree de git | Enlaza el proyecto: todas las copias comparten la memoria |
-| Escribiste `url` y `project_id` a mano, o llegaron con `git pull` | Sigue [estos pasos](#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
+| Escribiste `url` y `project_id` a mano, o llegaron con `git pull`. `doctor` lo avisa | Sigue [estos pasos](#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
 | `setup` responde `the project partition … already has memory` | El proyecto ya tiene un almacén, quizá vacío: lo crea cualquier búsqueda o sesión. Sigue los mismos pasos |
 
 #### Pasar la memoria local a un proyecto ya enlazado
@@ -72,7 +72,7 @@ El plugin no pone el comando en el `PATH`. Instala la [CLI](getting-started.es.m
 
 ### Cada mensaje cuenta como dos
 
-El plugin y `setup --client` están activos a la vez en el mismo cliente. Quita de `~/.claude/settings.json` o de `~/.codex/hooks.json` los hooks que contienen `kairos-mem.mjs`.
+El plugin y `setup --client` están activos a la vez en el mismo cliente. Ejecuta `kairos-mem setup --client claude --yes` (o `codex`): si encuentra el plugin activo en tu configuración de usuario, quita los hooks que había añadido. Si el plugin solo está activo en un proyecto, quita de `~/.claude/settings.json` o de `~/.codex/hooks.json` los hooks que contienen `kairos-mem.mjs`.
 
 ### Falta el último mensaje de una sesión
 
