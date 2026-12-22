@@ -164,10 +164,10 @@ describe('where it captures (U-5) and the opt-outs', () => {
     assert.equal(capture('Decidimos x.'), null);
   });
 
-  test('a broken user config falls back to the defaults', () => {
+  test('a broken user config captures nothing: it may have said off', () => {
     mkdirSync(join(home, '.kairos'));
     writeFileSync(join(home, '.kairos', 'config.json'), '{broken');
-    assert.ok(capture('Decidimos x.'));
+    assert.equal(capture('Decidimos x.'), null);
   });
 });
 
