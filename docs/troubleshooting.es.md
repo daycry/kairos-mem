@@ -52,19 +52,25 @@ Sin enlace, la memoria pertenece a la ruta del repositorio. Con enlace, al servi
 | Moviste o renombraste la carpeta del repositorio | Devuélvela a su sitio, enlázala con `kairos-mem setup --url … --project … --yes` y muévela otra vez. Con el enlace, la ruta ya no importa |
 | Es otro clon u otro worktree de git | Enlaza el proyecto: todas las copias comparten la memoria |
 | Escribiste `url` y `project_id` a mano, o llegaron con `git pull`. `doctor` lo avisa | Sigue [estos pasos](#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
-| `setup` responde `the project partition … already has memory` o `… already has a queue of sessions` | El proyecto ya tiene un almacén, quizá vacío: lo crea cualquier búsqueda o sesión. Sigue los mismos pasos |
+| `setup` responde `the project partition … already has memory` o `… already has a queue of sessions` | El proyecto ya tiene un almacén, quizá vacío: lo crea cualquier búsqueda o sesión. Añade `--join` al mismo comando |
 
 #### Pasar la memoria local a un proyecto ya enlazado
 
 1. Cierra las sesiones abiertas en ese proyecto.
-2. Si `.kairos/project.json` no tiene `url` y `project_id`, escríbelos a mano. Con ellos puestos, ejecuta `kairos-mem memory journal replay`, para que no quede ninguna sesión cerrada en la cola, y después `kairos-mem doctor`. Si la línea `memoria:` no dice `0 entrada(s)`, no sigas: hay memoria en los dos sitios y kairos-mem no puede juntarlas.
-3. La [carpeta de estado](privacy.es.md#dónde-están-los-ficheros) tiene una carpeta `<project_id>--<código>` en `store/` y otra en `journal/`. Mueve **las dos** a otro sitio. No toques las que se llaman `local-<código>`.
-4. Quita `url` y `project_id` de `.kairos/project.json`.
-5. Ejecuta `setup`. Vuelve a poner las dos claves y mueve la memoria:
+2. Mira qué entraría. Esto no cambia nada:
 
    ```sh
-   kairos-mem setup --url https://kairos.example.com --project my-project --yes
+   kairos-mem setup --join
    ```
+
+   El cambio `join` dice cuántas entradas hay y cuántas sesiones siguen en la cola.
+3. Tráelas. **Desde ese momento, la siguiente sincronización las envía a Kairos.** Si no quieres subirlo todo, antes [desenlaza el proyecto](sync.es.md#desenlazar-el-proyecto), revísalo y borra entradas.
+
+   ```sh
+   kairos-mem setup --join --yes
+   ```
+
+Las entradas conservan su id, sus fechas y su curación. Lo que el proyecto ya tenía queda como estaba. Si hay una parte de la misma sesión en cada sitio, quedan dos entradas. La carpeta local se borra al final, salvo que tenga una línea dañada. Entonces se queda, y `doctor` sigue avisando.
 
 ### No se encuentra `kairos-mem`
 

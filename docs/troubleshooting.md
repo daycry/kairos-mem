@@ -52,19 +52,25 @@ Without a binding, the memory belongs to the path of the repository. With a bind
 | You moved or renamed the folder of the repository | Move it back, link it with `kairos-mem setup --url … --project … --yes`, and move it again. With the binding, the path no longer matters |
 | It is another clone or another git worktree | Link the project: all the copies share the memory |
 | You wrote `url` and `project_id` by hand, or they arrived with `git pull`. `doctor` warns about it | Follow [these steps](#move-the-local-memory-to-a-project-already-linked) |
-| `setup` answers `the project partition … already has memory` or `… already has a queue of sessions` | The project already has a store, perhaps an empty one: any search or session creates it. Follow the same steps |
+| `setup` answers `the project partition … already has memory` or `… already has a queue of sessions` | The project already has a store, perhaps an empty one: any search or session creates it. Add `--join` to the same command |
 
 #### Move the local memory to a project already linked
 
 1. Close the sessions that are open in that project.
-2. If `.kairos/project.json` does not have `url` and `project_id`, write them by hand. With them in place, run `kairos-mem memory journal replay`, so that no closed session is left in the queue, and then `kairos-mem doctor`. If the line `memoria:` does not say `0 entrada(s)`, stop: there is memory in both places and kairos-mem cannot join them.
-3. The [state folder](privacy.md#where-the-files-are) has a folder `<project_id>--<code>` in `store/` and another one in `journal/`. Move **both** to another place. Do not touch the ones called `local-<code>`.
-4. Remove `url` and `project_id` from `.kairos/project.json`.
-5. Run `setup`. It puts the two keys back and moves the memory:
+2. See what would come in. This changes nothing:
 
    ```sh
-   kairos-mem setup --url https://kairos.example.com --project my-project --yes
+   kairos-mem setup --join
    ```
+
+   The change `join` says how many entries there are and how many sessions are still in the queue.
+3. Bring them in. **From then on, the next sync sends them to Kairos.** If you do not want to upload all of it, [unlink the project](sync.md#unlink-the-project) first, review it and delete entries.
+
+   ```sh
+   kairos-mem setup --join --yes
+   ```
+
+The entries keep their id, dates and curation. What the project already had stays as it was. If both places have a part of the same session, there are two entries. The local folder is removed at the end, unless it has a damaged line. Then it stays, and `doctor` still warns about it.
 
 ### `kairos-mem` is not found
 

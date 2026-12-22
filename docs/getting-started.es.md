@@ -224,7 +224,7 @@ Para ver la cola y las sesiones descartadas, con el motivo:
 kairos-mem memory journal status
 ```
 
-Una sesión con un mensaje como mucho, sin ficheros cambiados y sin decisiones ni pendientes no deja entrada. No es un fallo: no tenía nada que recordar.
+Una sesión con un mensaje como mucho, sin ficheros cambiados, sin commits y sin decisiones ni pendientes no deja entrada. No es un fallo: no tenía nada que recordar.
 
 Para una comprobación completa:
 

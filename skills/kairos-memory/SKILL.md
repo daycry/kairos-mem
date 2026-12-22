@@ -25,6 +25,8 @@ Sin sesión con Kairos, o para lo que solo está en este equipo, las mismas tres
 - `kairos-mem memory timeline <id>`: las entradas vecinas;
 - `kairos-mem memory show <id>`: el detalle.
 
+Antes de cambiar un fichero que no conoces, mira qué se decidió sobre él: `kairos-mem memory search --file <ruta>`. Da primero las decisiones y lecciones que lo nombran, y después las sesiones que lo tocaron.
+
 Con `--scope all`, la búsqueda añade los resultados de Kairos si hay sesión.
 
 ## Contexto al empezar

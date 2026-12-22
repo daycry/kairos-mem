@@ -10,7 +10,8 @@ kairos-mem trabaja en tu equipo. No tiene telemetría. Solo habla con el servido
 |---|---|
 | Frases de tus mensajes con una decisión o un pendiente: hasta 8 de cada por sesión, de 200 caracteres | El resto de tus mensajes |
 | Número de mensajes, fecha, cliente e id de la sesión | Las respuestas del modelo |
-| Rutas de hasta 10 ficheros con cambios sin confirmar | El contenido de tus ficheros |
+| Rutas de hasta 10 ficheros, cambiados o confirmados | El contenido de tus ficheros |
+| Asunto e id corto de hasta 10 commits hechos en el repositorio con la sesión abierta | El resto del mensaje del commit y sus cambios |
 | Ruta de la carpeta de trabajo y de la transcripción del cliente | El contenido de la transcripción: nunca se abre |
 | Lo que guardas con `memory save` | Lo que hacen las herramientas del agente |
 | | Los mensajes que el modelo escribe a sus subagentes |
@@ -70,7 +71,7 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 
 | Qué | Cuándo |
 |---|---|
-| Entradas de sesión: decisiones, pendientes, rutas de ficheros, fechas, cliente, id de la sesión y avisos | Al empezar y terminar una sesión, o con `kairos-mem sync` |
+| Entradas de sesión: decisiones, pendientes, asuntos de los commits, rutas de ficheros, fechas, cliente, id de la sesión y avisos | Al empezar y terminar una sesión, o con `kairos-mem sync` |
 | Entradas de `memory save`: título, cuerpo, categoría, etiquetas, referencias y relaciones | Igual |
 | Borrado de una entrada ya subida, sin su texto | Igual |
 | Identificadores de entradas, para preguntar por su estado | Igual |
@@ -86,6 +87,10 @@ La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revís
 **El resumen con IA no va a Kairos, sino a Anthropic.** Con `journal.ai_summary` encendido, `kairos-mem memory journal replay` le da a `claude` las decisiones y los pendientes de cada sesión, también sin un proyecto enlazado.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
+
+## Copiar la memoria a un fichero
+
+`kairos-mem memory export --out <fichero>` escribe toda la memoria del proyecto **sin cifrar**. Guárdalo como guardarías el almacén. Lo que borres después sigue en la copia, y al importarla vuelve.
 
 ## Borrar una entrada
 

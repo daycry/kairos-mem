@@ -119,7 +119,7 @@ A new Kairos project has capture off by default. `doctor --online` says so, and 
 
 ## Privacy in five lines
 
-1. Only sentences with a decision or a pending item are kept, up to 200 characters each, plus the paths of changed files and session data.
+1. Only sentences with a decision or a pending item are kept, up to 200 characters each, plus the paths of changed files, the subjects of the commits made meanwhile and session data.
 2. Known secret formats are redacted before writing to disk. It is a safety net, not a permission to paste secrets.
 3. A prompt that contains `<private>` is not captured at all.
 4. Nothing leaves your computer without a linked project and a login, unless you turn on the [AI summary](docs/configuration.md#ai-summary).

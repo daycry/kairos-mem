@@ -83,7 +83,7 @@ stdout: `{"id": "km_01J…", "created": true, "replaced": false, "synced": false
 
 ### `memory search --json [--root DIR]`
 
-stdin: `{"query": "migración de tokens", "area": "auth", "id": "km_01J…", "file": "lib/tokens.mjs", "kind": ["decision", "lesson"], "since": "2026-11-01", "limit": 10, "scope": "local"}`. Todos los campos son opcionales, pero tiene que haber al menos uno de `query`, `area`, `id` o `file`. `limit` va de 1 a 50, y es 10 por defecto.
+stdin: `{"query": "migración de tokens", "area": "auth", "id": "km_01J…", "file": "lib/tokens.mjs", "kind": ["decision", "lesson"], "since": "2026-11-01", "limit": 10, "scope": "local"}`. Todos los campos son opcionales, pero tiene que haber al menos uno de `query`, `area`, `id` o `file`. `limit` va de 1 a 50, y es 10 por defecto. `file` encuentra las entradas que tienen ese fichero en su lista o lo nombran en su texto; puede ser una ruta absoluta del proyecto.
 
 - `scope`: `local` (por defecto) busca solo en este disco. `all` añade el servidor si hay sesión, y si no la hay se degrada a local con `partial: true`. `server` solo busca en el servidor, y si no hay sesión falla con `not_logged_in`.
 

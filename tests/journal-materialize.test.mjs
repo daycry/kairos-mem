@@ -11,7 +11,7 @@ import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { recover, replay, retireState, validateEnvelope } from '../lib/journal/materialize.mjs';
-import { deterministicSummary, localDate, renderBody, sessionSource } from '../lib/journal/entry.mjs';
+import { deterministicSummary, localDate, renderBody, sessionCommits, sessionSource } from '../lib/journal/entry.mjs';
 import { openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
 
@@ -271,6 +271,40 @@ describe('the pieces', () => {
       'Sesión sin iniciativa: 2 turno(s), ficheros tocados: src/a.py, src/b.py, src/c.py (+2 más)');
     assert.equal(deterministicSummary({ ...none, iniciativa: 'n/a', turnos: 1, ficheros: [{ path: '.claude/session-prompts-x.log', change: '??' }] }),
       'Sesión sin iniciativa: 1 turno(s)');
+  });
+
+  test('the commits of the session are in its summary, its lists and its files', async () => {
+    const commit = (file, message, ...extra) => { writeFileSync(join(repo, file), message); git('add', '.'); return git('commit', '-q', '-m', message, ...extra); };
+    commit('before.txt', 'Before the session');
+    const start = Date.now() - 3600000;
+    const log = capturePrompt({ session_id: 's1', prompt: 'Haz el cambio.' }, { root: repo, env, now: () => start });
+    // The commit from before is dated before the first turn.
+    const reflog = join(repo, '.git', 'logs', 'HEAD');
+    writeFileSync(reflog, readFileSync(reflog, 'utf8').replace(/> \d+ /g, `> ${Math.floor(start / 1000) - 60} `));
+    commit('src-ñ.js', 'Add the parser');
+    commit('src-ñ.js', 'Add the parser of dates', '--amend');
+    commit('b.js', 'Fix the edge — of a day');
+    assert.ok(existsSync(log));
+    close();
+    await run();
+    const entry = entryOf(), journal = entry.data.journal;
+    assert.deepEqual(journal.commits.map(item => item.titulo), ['Add the parser of dates', 'Fix the edge — of a day']);
+    assert.match(journal.commits[0].hash, /^[0-9a-f]{7,}$/);
+    assert.equal(entry.title, 'Sesión sin iniciativa: 1 turno(s), commits: Add the parser of dates; Fix the edge — of a day');
+    assert.deepEqual([...entry.files].sort(), ['b.js', 'src-ñ.js']);  // the tree is clean: they come from the commits
+    assert.match(entry.body, /## Commits\n- `[0-9a-f]+` Add the parser of dates\n/);
+  });
+
+  test('the commits read are only those of its time, without merges', () => {
+    const now = Date.now();
+    assert.deepEqual(sessionCommits(repo, { since: now + 60000, until: now + 120000 }), { commits: [], files: [] });
+    assert.deepEqual(sessionCommits(repo, { since: NaN, until: now }), { commits: [], files: [] });
+    assert.deepEqual(sessionCommits(repo, { since: now - 60000, until: now + 1000 }).commits.map(item => item.titulo), ['init']);
+    git('checkout', '-q', '-b', 'side'); writeFileSync(join(repo, 'side.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'Side');
+    git('checkout', '-q', '-'); writeFileSync(join(repo, 'main.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'Main');
+    git('merge', '-q', '--no-ff', '--no-commit', 'side'); git('commit', '-q', '-m', 'Merge side');
+    assert.deepEqual(sessionCommits(repo, { since: now - 60000, until: Date.now() + 1000 }).commits.map(item => item.titulo), ['init', 'Side', 'Main']);
+    assert.deepEqual(sessionCommits(home, { since: now - 60000, until: now }), { commits: [], files: [] });  // not a repository
   });
 
   test('the date is the local date of captured_at', () => {

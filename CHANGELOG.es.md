@@ -2,6 +2,15 @@
 
 # Historial de cambios
 
+## 1.2.0 (sin publicar)
+
+- El resumen de una sesión nombra sus commits. Hasta ahora, una sesión que había confirmado todo su trabajo parecía vacía y se podía descartar. Sus ficheros incluyen ahora los de los commits.
+- `memory search --file` encuentra también las entradas que nombran el fichero en su texto, con las decisiones primero. Acepta rutas absolutas.
+- El extracto de una sesión en una búsqueda muestra sus decisiones, no un encabezado común a todas.
+- `setup --join` trae a un proyecto enlazado la memoria de antes del enlace, también cuando el proyecto ya tiene la suya.
+- `memory export` y `memory import` copian la memoria de un proyecto a un fichero y la recuperan, sin cuenta de Kairos.
+- Los ficheros con tildes en el nombre se guardan con su nombre real.
+
 ## 1.1.0
 
 - El contexto inicial elige mejor cuando hay ficheros sin confirmar. Hasta ahora toda sesión tenía ficheros tocados, incluso una vacía, y solo se citaba la más nueva de cada día. Después de la más nueva, ahora prefiere las de los 7 días anteriores que tienen decisiones, pendientes, tareas o un resumen escrito, también del mismo día.

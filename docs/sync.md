@@ -26,7 +26,7 @@ kairos-mem setup --url https://kairos.example.com --project my-project --yes
 
 It writes `.kairos/project.json`, without secrets, and moves the memory the repository already had to the project. You can commit that file.
 
-**Use `setup`, do not write `url` and `project_id` by hand.** Only `setup` moves the previous memory. If the file already arrived with the binding, for example with a `git pull`, see [The previous memory does not appear](troubleshooting.md#the-previous-memory-does-not-appear).
+**Use `setup`, do not write `url` and `project_id` by hand.** Only `setup` moves the previous memory. If the file already arrived with the binding, for example with a `git pull`, bring your memory in with [`kairos-mem setup --join`](troubleshooting.md#move-the-local-memory-to-a-project-already-linked).
 
 ## 2. Log in
 
@@ -229,4 +229,4 @@ claude mcp add --transport http --scope user kairos https://kairos.example.com/m
 
 ## Unlink the project
 
-Remove `url` and `project_id` from `.kairos/project.json`. The project goes back to local memory, with an empty store: the previous one stays in its folder and comes back if you link the project again to the same server and id. To link it again, put the two keys back by hand: `setup` refuses if there is already new local memory, and that memory stays apart.
+Remove `url` and `project_id` from `.kairos/project.json`. The project goes back to local memory, with an empty store: the previous one stays in its folder and comes back if you link the project again to the same server and id. To link it again, use `setup` with `--url`, `--project` and `--join`: the new local memory goes into the project too.

@@ -26,7 +26,7 @@ kairos-mem setup --url https://kairos.example.com --project my-project --yes
 
 Escribe `.kairos/project.json`, sin secretos, y pasa al proyecto la memoria que ya tenía el repositorio. Puedes versionar ese fichero.
 
-**Usa `setup`, no escribas `url` y `project_id` a mano.** Solo `setup` mueve la memoria anterior. Si el fichero ya llegó con el enlace, por ejemplo con un `git pull`, consulta [No aparece la memoria anterior](troubleshooting.es.md#no-aparece-la-memoria-anterior).
+**Usa `setup`, no escribas `url` y `project_id` a mano.** Solo `setup` mueve la memoria anterior. Si el fichero ya llegó con el enlace, por ejemplo con un `git pull`, trae tu memoria con [`kairos-mem setup --join`](troubleshooting.es.md#pasar-la-memoria-local-a-un-proyecto-ya-enlazado).
 
 ## 2. Inicia sesión
 
@@ -229,4 +229,4 @@ claude mcp add --transport http --scope user kairos https://kairos.example.com/m
 
 ## Desenlazar el proyecto
 
-Quita `url` y `project_id` de `.kairos/project.json`. El proyecto vuelve a la memoria local, con un almacén vacío: el anterior se queda en su carpeta y reaparece si enlazas otra vez el proyecto con el mismo servidor y el mismo id. Para volver a enlazarlo, pon las dos claves a mano: `setup` se niega si ya hay memoria local nueva, y esa memoria se queda aparte.
+Quita `url` y `project_id` de `.kairos/project.json`. El proyecto vuelve a la memoria local, con un almacén vacío: el anterior se queda en su carpeta y reaparece si enlazas otra vez el proyecto con el mismo servidor y el mismo id. Para volver a enlazarlo, usa `setup` con `--url`, `--project` y `--join`: la memoria local nueva pasa también al proyecto.

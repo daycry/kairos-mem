@@ -60,6 +60,7 @@ Escribe `.kairos/project.json` y registra clientes. **Sin `--yes` solo muestra l
 | `--capture` | `off`, `summary`, `full` | [Captura](configuration.es.md#claves-para-los-dos-ficheros) del proyecto |
 | `--context` | `off`, `auto` | Contexto del proyecto |
 | `--client` | `claude`, `codex`, `opencode`, una lista con comas, o `all` | Registra kairos-mem [en el cliente sin el plugin](getting-started.es.md#claude-code-y-codex-sin-el-plugin) |
+| `--join` | — | Trae al proyecto enlazado [la memoria de antes del enlace](troubleshooting.es.md#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
 | `--replace` | — | Sustituye un servidor MCP existente llamado `kairos` que tiene otros ajustes |
 | `--yes` | — | Aplica los cambios |
 | `--root` | carpeta | Proyecto |
@@ -177,7 +178,7 @@ Necesita un texto entre comillas, `--area` o `--file`.
 | Opción | Valor | Qué hace |
 |---|---|---|
 | `--area` | texto | Solo esa área. Basta el principio de cada palabra |
-| `--file` | ruta | Solo entradas que nombran ese fichero, o una ruta que termina en él |
+| `--file` | ruta | Solo entradas sobre ese fichero: las que lo tienen en su lista o lo nombran en su texto. Las decisiones van antes que las sesiones |
 | `--kind` | lista con comas | `session`, `decision`, `lesson`, `milestone`, `relation`, `note`, `summary` |
 | `--since` | `AAAA-MM-DD` | Creadas en esa fecha o después |
 | `--limit` | 1 a 50 | Resultados. Por defecto, 10 |
@@ -310,6 +311,25 @@ km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
 ```
 
 Si estaba en Kairos, la siguiente [sincronización](#sync) la borra allí.
+
+### memory export, import
+
+Copia la memoria del proyecto a un fichero, y la recupera en este equipo o en otro. No hace falta cuenta de Kairos.
+
+```sh
+kairos-mem memory export --out memory.jsonl
+kairos-mem memory import memory.jsonl
+```
+
+```text
+12 entrada(s) en /home/ana/shop/memory.jsonl
+12 entrada(s) importada(s); 0 ya estaban
+```
+
+- Sin `--out`, `export` escribe en la salida estándar. Nunca sustituye un fichero. No lo versiones: [no está cifrado](privacy.es.md#copiar-la-memoria-a-un-fichero).
+- `import` aplica el cambio al momento. Conserva ids, fechas y curación, deja como está lo que ya había, y no añade nada si el fichero está dañado o incompleto.
+- Las sesiones que siguen en la cola no están en el fichero. Ejecuta antes `kairos-mem memory journal replay`.
+- Lo que ya estaba en Kairos no se vuelve a enviar si los dos equipos usan el mismo proyecto. En otro proyecto, todo sube como nuevo.
 
 ### memory candidates
 

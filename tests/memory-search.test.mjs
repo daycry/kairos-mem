@@ -54,6 +54,24 @@ describe('layer 1: the index', () => {
     assert.match(hit.excerpt, /asunto/);
   });
 
+  test('a file finds what lists it and what names it, decisions before sessions', async () => {
+    const ids = async file => (await search(store, { file })).items.map(item => item.source.id);
+    put('session', { kind: 'session', title: 'Sesión sin iniciativa: 1 turno(s)', body: '# Journal\n\n> aviso\n\n## Resumen\n\nSesión\n\n## Decisiones\n- Usaremos JSONL', files: ['lib/store.mjs'] });
+    put('named', { kind: 'decision', body: `${'Relleno del texto. '.repeat(30)}El índice de \`store.mjs\` se rehace solo.` });
+    put('listed', { kind: 'decision', body: 'Sin nombrarlo.', files: ['lib/store.mjs'] });
+    put('other', { kind: 'decision', body: 'Es de otra carpeta: app/store.mjs, store.mjs.map y mystore.mjs.' });
+    put('path', { kind: 'lesson', body: 'Lee lib\\store.mjs.' });
+    assert.deepEqual((await ids('lib/store.mjs')).slice(0, 1), ['listed']);
+    assert.deepEqual((await ids('lib/store.mjs')).slice(1, 3).sort(), ['named', 'path']);
+    assert.deepEqual((await ids('lib/store.mjs')).slice(3), ['session']);
+    assert.equal((await ids(join(store.partition.root, 'lib', 'store.mjs'))).length, 4);  // as the clients give it
+    assert.deepEqual(await ids('src/store.mjs'), ['named']);  // without a folder it may be any; with another, no
+    const items = (await search(store, { file: 'lib/store.mjs' })).items;
+    assert.match(items.find(item => item.source.id === 'named').excerpt, /El índice de `store\.mjs` se rehace solo\./);
+    assert.equal(items.find(item => item.source.id === 'session').excerpt, '## Decisiones - Usaremos JSONL');
+    assert.deepEqual((await search(store, { file: 'lib/store.mjs', query: 'JSONL' })).items.map(item => item.source.id), ['session']);
+  });
+
   test('area by normalized token prefix, file by path suffix, kind and since', async () => {
     put('a', { area: 'Estimación / calibración', files: ['lib/store.mjs'] });
     put('b', { area: 'auth', kind: 'lesson', files: ['src/lib/tokens.mjs'] });

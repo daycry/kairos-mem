@@ -2,6 +2,15 @@
 
 # Changelog
 
+## 1.2.0 (not released)
+
+- The summary of a session names its commits. A session that committed all its work looked empty until now, and could be discarded. Its files now include those of the commits.
+- `memory search --file` also finds the entries that name the file in their text, with the decisions first. It accepts absolute paths.
+- The excerpt of a session in a search shows its decisions, not a heading that all sessions share.
+- `setup --join` brings into a linked project the memory from before the binding, also when the project already has some.
+- `memory export` and `memory import` copy the memory of a project to a file and back, without a Kairos account.
+- Files with accents in their name are kept with their real name.
+
 ## 1.1.0
 
 - The context at the start chooses better with uncommitted files. Until now every session had touched files, even an empty one, and only the newest session of each day was quoted. After the newest one, it now prefers those of the last 7 days with decisions, pending items, tasks or a written summary, also of the same day.

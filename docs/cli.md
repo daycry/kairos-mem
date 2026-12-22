@@ -60,6 +60,7 @@ Writes `.kairos/project.json` and registers clients. **Without `--yes` it only s
 | `--capture` | `off`, `summary`, `full` | [Capture](configuration.md#keys-for-both-files) of the project |
 | `--context` | `off`, `auto` | Context of the project |
 | `--client` | `claude`, `codex`, `opencode`, a list with commas, or `all` | Registers kairos-mem [in the client without the plugin](getting-started.md#claude-code-and-codex-without-the-plugin) |
+| `--join` | — | Brings into the linked project [the memory from before the binding](troubleshooting.md#move-the-local-memory-to-a-project-already-linked) |
 | `--replace` | — | Replaces an existing MCP server named `kairos` that has other settings |
 | `--yes` | — | Applies the changes |
 | `--root` | folder | Project |
@@ -177,7 +178,7 @@ It needs a text in quotes, `--area` or `--file`.
 | Option | Value | What it does |
 |---|---|---|
 | `--area` | text | Only that area. The start of each word is enough |
-| `--file` | path | Only entries that name that file, or a path that ends in it |
+| `--file` | path | Only entries about that file: those that list it or name it in their text. Decisions come before sessions |
 | `--kind` | list with commas | `session`, `decision`, `lesson`, `milestone`, `relation`, `note`, `summary` |
 | `--since` | `YYYY-MM-DD` | Created on that date or later |
 | `--limit` | 1 to 50 | Results. By default, 10 |
@@ -310,6 +311,25 @@ km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
 ```
 
 If it was in Kairos, the next [sync](#sync) deletes it there.
+
+### memory export, import
+
+Copies the memory of the project to a file, and brings it back in this or another computer. No Kairos account is needed.
+
+```sh
+kairos-mem memory export --out memory.jsonl
+kairos-mem memory import memory.jsonl
+```
+
+```text
+12 entrada(s) en /home/ana/shop/memory.jsonl
+12 entrada(s) importada(s); 0 ya estaban
+```
+
+- Without `--out`, `export` writes to stdout. It never replaces a file. Do not commit it: [it is not encrypted](privacy.md#copy-the-memory-to-a-file).
+- `import` applies the change at once. It keeps ids, dates and curation, leaves what is already there as it is, and adds nothing if the file is damaged or incomplete.
+- The sessions still in the queue are not in the file. Run `kairos-mem memory journal replay` before.
+- What was already in Kairos is not sent again if both computers use the same project. In another project, everything goes up as new.
 
 ### memory candidates
 

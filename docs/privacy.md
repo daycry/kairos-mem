@@ -10,7 +10,8 @@ kairos-mem works on your computer. It has no telemetry. It only talks to the Kai
 |---|---|
 | Sentences of your prompts with a decision or a pending item: up to 8 of each for a session, of 200 characters | The rest of your prompts |
 | Number of prompts, date, client and session id | The answers of the model |
-| Paths of up to 10 files with uncommitted changes | The content of your files |
+| Paths of up to 10 files, changed or committed | The content of your files |
+| Subject and short id of up to 10 commits made in the repository while the session was open | The rest of the commit message and its changes |
 | Path of the working folder and of the transcript of the client | The content of the transcript: it is never opened |
 | What you save with `memory save` | What the tools of the agent do |
 | | The prompts that the model writes to its subagents |
@@ -70,7 +71,7 @@ It needs three things: a `url` and a `project_id` in `.kairos/project.json`, and
 
 | What | When |
 |---|---|
-| Session entries: decisions, pending items, file paths, dates, client, session id and warnings | At the start and end of a session, or with `kairos-mem sync` |
+| Session entries: decisions, pending items, subjects of commits, file paths, dates, client, session id and warnings | At the start and end of a session, or with `kairos-mem sync` |
 | Entries of `memory save`: title, body, category, tags, references and relations | The same |
 | Deletion of an entry already uploaded, without its text | The same |
 | Identifiers of entries, to ask for their state | The same |
@@ -86,6 +87,10 @@ The memory that you already had goes up too, once you link the project. Review i
 **The AI summary does not go to Kairos, but to Anthropic.** With `journal.ai_summary` on, `kairos-mem memory journal replay` gives `claude` the decisions and pending items of each session, also without a linked project.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
+
+## Copy the memory to a file
+
+`kairos-mem memory export --out <file>` writes the whole memory of the project **without encryption**. Keep it as you would keep the store. What you delete later stays in the copy, and importing that copy brings it back.
 
 ## Delete one entry
 

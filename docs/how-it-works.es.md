@@ -77,12 +77,13 @@ Cada sesión tiene una entrada. Si reanudas una sesión, su entrada crece. Conti
 - la fecha, el cliente, el id de la sesión y el motivo del cierre;
 - el número de mensajes;
 - las decisiones y los pendientes;
-- hasta 10 rutas de ficheros con cambios sin confirmar, de `git status`. Son los del árbol de trabajo cuando se procesa el cierre, aunque los haya cambiado otra sesión;
+- el asunto y el id corto de hasta 10 commits, del reflog de la carpeta de trabajo. Son los hechos allí entre el primer mensaje y el cierre, aunque los haya hecho otra sesión. Lo que trae un `git pull` no cuenta;
+- hasta 10 rutas de ficheros: primero las de los commits, y después las que tienen cambios sin confirmar, de `git status`. Estas últimas son las del árbol de trabajo cuando se procesa el cierre, aunque las haya cambiado otra sesión;
 - datos que otro plugin añade con un [enriquecedor](../contracts/memory/v1/README.es.md#extensión-enriquecedores-enricher-1), como las tareas que cambiaron.
 
 ### Qué sesiones no dejan entrada
 
-Una sesión se descarta si se cumple **todo** esto: un mensaje como mucho, sin ficheros cambiados, sin decisiones, sin pendientes y sin datos de un enriquecedor. Se conserva si git no respondió, porque entonces no se sabe si había cambios.
+Una sesión se descarta si se cumple **todo** esto: un mensaje como mucho, sin ficheros cambiados, sin commits, sin decisiones, sin pendientes y sin datos de un enriquecedor. Se conserva si git no respondió, porque entonces no se sabe si había cambios.
 
 `kairos-mem memory journal status` muestra las últimas descartadas y el porqué.
 
@@ -92,7 +93,7 @@ El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesió
 
 | Orden | Bloque | Qué lleva | Límite |
 |---:|---|---|---|
-| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con decisiones, pendientes, tareas o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
+| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con decisiones, pendientes, tareas, commits o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
 | 2 | Memoria validada | Primero las entradas que promoviste a regla o flujo, después las validadas | 8 |
 | 3 | Pendientes | Los de las sesiones anteriores, después los de las 3 últimas | 6 |
 

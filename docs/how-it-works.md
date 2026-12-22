@@ -77,12 +77,13 @@ Each session has one entry. If you resume a session, its entry grows. It contain
 - the date, the client, the session id and the reason of the close;
 - the number of prompts;
 - the decisions and pending items;
-- up to 10 paths of files with uncommitted changes, from `git status`. They are those of the working tree when the close is processed, also if another session changed them;
+- the subject and the short id of up to 10 commits, from the reflog of the working folder. They are those made there between the first prompt and the close, also if another session made them. What a `git pull` brings does not count;
+- up to 10 paths of files: first those of the commits, and then those with uncommitted changes, from `git status`. The latter are those of the working tree when the close is processed, also if another session changed them;
 - data that another plugin adds with an [enricher](../contracts/memory/v1/README.md#extension-enrichers-enricher-1), such as the tasks that changed.
 
 ### Which sessions leave no entry
 
-A session is discarded if **all** of this is true: one prompt at most, no changed files, no decisions, no pending items and no data from an enricher. It is kept if git did not answer, because then it is not known whether there were changes.
+A session is discarded if **all** of this is true: one prompt at most, no changed files, no commits, no decisions, no pending items and no data from an enricher. It is kept if git did not answer, because then it is not known whether there were changes.
 
 `kairos-mem memory journal status` shows the last discarded ones and why.
 
@@ -92,7 +93,7 @@ The limit is **4,000 characters**. It is given on starting and on resuming a ses
 
 | Order | Block | What it has | Limit |
 |---:|---|---|---|
-| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items, tasks or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
+| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items, tasks, commits or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
 | 2 | Validated memory | Entries you promoted to rule or workflow first, then the validated ones | 8 |
 | 3 | Pending items | Those of the sessions above, then those of the latest 3 | 6 |
 

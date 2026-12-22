@@ -119,7 +119,7 @@ Un proyecto nuevo de Kairos tiene la captura apagada por defecto. `doctor --onli
 
 ## La privacidad en cinco líneas
 
-1. Solo se guardan las frases con una decisión o un pendiente, hasta 200 caracteres cada una, más las rutas de los ficheros cambiados y los datos de la sesión.
+1. Solo se guardan las frases con una decisión o un pendiente, hasta 200 caracteres cada una, más las rutas de los ficheros cambiados, los asuntos de los commits hechos mientras tanto y los datos de la sesión.
 2. Los formatos de secreto conocidos se redactan antes de escribir en el disco. Es una red de seguridad, no un permiso para pegar secretos.
 3. Un mensaje que contiene `<private>` no se captura en absoluto.
 4. Nada sale de tu equipo sin un proyecto enlazado y una sesión iniciada, salvo que enciendas el [resumen con IA](docs/configuration.es.md#resumen-con-ia).

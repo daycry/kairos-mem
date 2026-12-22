@@ -224,7 +224,7 @@ To see the queue and the sessions that were discarded, with the reason:
 kairos-mem memory journal status
 ```
 
-A session with one prompt at most, no changed files and no decision or pending item leaves no entry. It is not a failure: it had nothing to remember.
+A session with one prompt at most, no changed files, no commits and no decision or pending item leaves no entry. It is not a failure: it had nothing to remember.
 
 For a full check:
 
