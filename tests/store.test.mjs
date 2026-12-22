@@ -166,7 +166,7 @@ describe('durability and the index', () => {
     for (const id of ['a', 'b', 'c']) store.put(note(id));
     const before = store.list();
     rmSync(store.indexFile);
-    assert.deepEqual(store.list(), before);
+    assert.deepEqual(openStore(repo, { env }).list(), before);  // as a new process: this one keeps it in memory
     assert.ok(existsSync(store.indexFile));
   });
 
@@ -360,4 +360,21 @@ test('T33 R2 local live PID survives a blocked timer but expires after 24 hours'
     child.kill();
     await closed;
   }
+});
+
+test('a store kept open sees what another process saved, forgot or rewrote', () => {
+  const home = mkdtempSync(join(tmpdir(), 'kairos-mem-memo-')), root = join(home, 'repo');
+  mkdirSync(join(root, '.git'), { recursive: true });
+  const env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  const note = id => ({ kind: 'note', title: `Nota ${id}`, body: 'b', source: { plugin: 'p', id } });
+  const mine = openStore(root, { env }), other = openStore(root, { env });
+  const first = mine.put(note('1')).entry;
+  assert.equal(mine.list().length, 1);
+  const second = other.put(note('2')).entry;
+  assert.equal(mine.get(second.id).title, 'Nota 2');
+  other.patch(first.id, { validation_status: 'validated' });
+  assert.equal(mine.get(first.id).validation_status, 'validated');
+  other.forget(first.id);
+  assert.equal(mine.get(first.id), null);
+  assert.deepEqual(mine.list().map(record => record.id), [second.id]);
 });
