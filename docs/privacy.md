@@ -1,0 +1,129 @@
+[Español](privacy.es.md)
+
+# Privacy
+
+kairos-mem works on your computer. It has no telemetry. It only talks to the Kairos server you configure, and only if you link the project and log in.
+
+## What is captured and what is not
+
+| Kept | Not kept |
+|---|---|
+| Sentences of your prompts with a decision or a pending item: up to 8 of each for a session, of 200 characters | The rest of your prompts |
+| Number of prompts, date, client and session id | The answers of the model |
+| Paths of up to 10 files with uncommitted changes | The content of your files |
+| Path of the working folder and of the transcript of the client | The content of the transcript: it is never opened |
+| What you save with `memory save` | What the tools of the agent do |
+| | The prompts that the model writes to its subagents |
+
+The sentences are **literal quotes** of what you wrote. They are in the local store, and they go to Kairos if you sync.
+
+## Redaction
+
+Before writing to disk, the text goes through a filter that replaces secrets with `[REDACTED]`. It looks for known formats, for example:
+
+- values with a secret name: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
+- access tokens and random-looking strings;
+- private keys, credentials in addresses and in commands such as `curl`, `mysql` or `docker login`.
+
+It is applied again before sending to Kairos, and on showing results. If the filter cannot analyse a text, it replaces the whole of it.
+
+**No filter detects everything.** A password in an ordinary sentence can pass. Do not write secrets in a prompt. If one is kept, [forget the entry](#delete-one-entry) and change the secret.
+
+## The `<private>` tag
+
+| Where you write it | What happens |
+|---|---|
+| In a prompt | The **whole** prompt is not captured. The rest of the session is |
+| In `memory save` or `memory correct` | The block is removed. Without a closing tag, everything after it is removed |
+
+```text
+<private>The client is Example Ltd.</private> We decided to use SQLite.
+```
+
+Nothing of this prompt is captured. The tag only affects kairos-mem: the client and the model still receive the text.
+
+## Where the files are
+
+State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-mem` or `~/.local/state/kairos-mem` on Linux and macOS.
+
+| Place | What it has |
+|---|---|
+| `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync |
+| `journal/<project>/` | Session logs, pending closes and the queue |
+| `sessions/` | Empty files whose name is a hash of the session id |
+| `auth-me/` | Permissions of your token in Kairos. Not the token or your name |
+| `~/.kairos/tokens/` | The token of `kairos-mem login` |
+| `~/.kairos/install.json` | Where kairos-mem is installed |
+| `~/.kairos/config.json` | Your settings, if you created it |
+
+`<project>` is `<project_id>--<code>` with a binding, or `local-<code>` without one. `meta.json` in each folder of `store/` says which project it is.
+
+### Permissions
+
+On Linux and macOS, the files of memory, the queue and the token are only for your user (`0600`). On Windows, the token file gets a permission only for your user; the others inherit those of your profile folder. If other users can read the token, kairos-mem does not use it and asks for a new login.
+
+The files are **not encrypted**. Whoever can read your user files can read the memory. If the state folder or `~/.kairos/tokens` is in a synced folder, such as OneDrive or Dropbox, `doctor` warns you.
+
+## What goes to Kairos, and when
+
+It needs three things: a `url` and a `project_id` in `.kairos/project.json`, and a login (or a CI credential). Then:
+
+| What | When |
+|---|---|
+| Session entries: decisions, pending items, file paths, dates, client, session id and warnings | At the start and end of a session, or with `kairos-mem sync` |
+| Entries of `memory save`: title, body, category, tags, references and relations | The same |
+| Deletion of an entry already uploaded, without its text | The same |
+| Identifiers of entries, to ask for their state | The same |
+| Text of a search | Only with `--scope all` or `--scope server` |
+| What you pass to `kairos-mem call` | When you run it. **It is sent as it is, without redaction** |
+
+It uses HTTPS if your `url` starts with `https://`. With `http://`, the token and the memory travel unencrypted: use it only on your own computer.
+
+The memory that you already had goes up too, once you link the project. Review it before with `kairos-mem memory search`.
+
+These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
+
+## Delete one entry
+
+```sh
+kairos-mem memory forget <id> --confirm
+```
+
+It rewrites the store without any version of its text. If the entry was in Kairos, the next sync deletes it there. To do it now:
+
+```sh
+kairos-mem sync
+```
+
+If the session is still in progress, its next prompts create a new entry.
+
+## Delete everything
+
+Follow the order: the token is needed to delete in Kairos.
+
+1. **In Kairos**, if you synced. Forget the entries one by one and run `kairos-mem sync`, or delete them in the portal. Deleting the local folders does not delete anything on the server.
+2. Close the session with Kairos. It revokes the token and deletes it from the computer:
+
+   ```sh
+   kairos-mem logout
+   ```
+
+3. [Uninstall](getting-started.md) the plugin, or remove the hooks from the client.
+4. Delete the state folder.
+
+   Linux and macOS:
+
+   ```sh
+   rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/kairos-mem"
+   ```
+
+   Windows, in PowerShell:
+
+   ```powershell
+   Remove-Item -Recurse -Force "$env:LOCALAPPDATA\kairos-mem"
+   ```
+
+5. Delete `~/.kairos`. Other plugins may have registered enrichers in `~/.kairos/enrichers`.
+6. Delete `.kairos/project.json` in each project, and the copies `*.kairos-mem-*.bak` next to the configuration of your clients.
+
+To delete only one project, find its folder with `meta.json`, and delete it in `store/` and in `journal/`.

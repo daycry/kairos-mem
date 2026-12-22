@@ -1,0 +1,240 @@
+[Español](getting-started.es.md)
+
+# Getting started
+
+## What you need
+
+| Requirement | Why |
+|---|---|
+| Node.js 20.12 or later in the `PATH` | The hooks run `node` |
+| git, and a git repository | Outside a repository nothing is captured by default |
+| Claude Code, Codex or OpenCode 2 | The hooks run inside them. The CLI works without a client |
+
+The CI tests kairos-mem on Windows, Linux and macOS with Node 20.12 and 22. It also runs it inside real clients on Windows and Linux: Claude Code 2.1.356, Codex 0.169.0 and OpenCode 2.0.12, plus the latest version of each once a week. OpenCode 1 is included but not tested.
+
+## Which installation to choose
+
+| You use | Install |
+|---|---|
+| Claude Code or Codex | The plugin. Add the CLI if you want commands in the terminal |
+| OpenCode 2 | The CLI, and then `kairos-mem setup --client opencode --yes` |
+| No client, scripts or CI | The CLI alone |
+
+Use one way for each client. The plugin **and** `setup --client` in the same client register the hooks twice, and each prompt counts as two.
+
+## Claude Code
+
+### Install
+
+```sh
+claude plugin marketplace add daycry/kairos-mem
+```
+
+```sh
+claude plugin install kairos-mem@kairos-mem
+```
+
+Restart Claude Code. The plugin brings the hooks and two skills, `kairos-memory` and `kairos-setup`.
+
+### Update
+
+```sh
+claude plugin marketplace update kairos-mem
+```
+
+```sh
+claude plugin update kairos-mem@kairos-mem
+```
+
+Restart Claude Code to apply it.
+
+### Uninstall
+
+```sh
+claude plugin uninstall kairos-mem@kairos-mem
+```
+
+```sh
+claude plugin marketplace remove kairos-mem
+```
+
+## Codex
+
+### Install
+
+```sh
+codex plugin marketplace add daycry/kairos-mem
+```
+
+```sh
+codex plugin add kairos-mem@kairos-mem
+```
+
+Open Codex, type `/hooks` and approve the three kairos-mem hooks: `SessionStart`, `UserPromptSubmit` and `SessionEnd`. Codex does not run a hook you have not approved, so until then nothing is captured.
+
+### Update
+
+```sh
+codex plugin marketplace upgrade kairos-mem
+```
+
+```sh
+codex plugin add kairos-mem@kairos-mem
+```
+
+These two steps come from the help of Codex 0.169; the change from one version to another has not been tested. Open `/hooks` afterwards. If Codex shows the hooks as pending, approve them again.
+
+### Uninstall
+
+```sh
+codex plugin remove kairos-mem@kairos-mem
+```
+
+```sh
+codex plugin marketplace remove kairos-mem
+```
+
+## The CLI
+
+The package is not in the npm registry yet. Install the `.tgz` of a [GitHub release](https://github.com/daycry/kairos-mem/releases). To install another version, change the two version numbers in the address.
+
+### Install
+
+```sh
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz
+```
+
+```sh
+kairos-mem --version
+```
+
+```text
+1.0.0
+```
+
+The file `SHA256SUMS` of the release carries the sha256 of the package.
+
+### Update
+
+Run the same `npm i -g` command with the address of the new version.
+
+### Uninstall
+
+If you used `setup --client`, first remove what it wrote in each client (see [below](#what-setup---client-writes)). Otherwise the client keeps calling a file that is no longer there.
+
+```sh
+npm uninstall -g @daycry/kairos-mem
+```
+
+### Without installing the CLI
+
+The plugin records where it is in `~/.kairos/install.json`, in the field `bin`. You can run that file with Node:
+
+```sh
+node "/path/in/bin/kairos-mem.mjs" doctor
+```
+
+## OpenCode 2
+
+### Install
+
+Install the [CLI](#the-cli) and register it. The first command only shows the changes; the second one writes them:
+
+```sh
+kairos-mem setup --client opencode
+```
+
+```sh
+kairos-mem setup --client opencode --yes
+```
+
+It adds the folder of the package to `plugins` in `opencode.json`. Restart OpenCode. If your configuration is `opencode.jsonc`, kairos-mem does not edit it: it prints what to add by hand.
+
+Run `setup` inside your project. If the project has a Kairos binding, it also registers the Kairos MCP server.
+
+### Update
+
+Update the CLI. Repeat `setup --client opencode --yes` if the folder of the package has changed, for example after changing the Node version with a version manager.
+
+### Uninstall
+
+Remove the folder of `@daycry/kairos-mem` from `plugins` in `opencode.json`, and `mcp.servers.kairos` if you added it. Then uninstall the CLI.
+
+### OpenCode 1
+
+The package carries an adapter for OpenCode 1, not tested in that version. If you use it, add the folder of the package to `plugin` in `opencode.json`.
+
+## Claude Code and Codex without the plugin
+
+```sh
+kairos-mem setup --client claude --yes
+```
+
+```sh
+kairos-mem setup --client codex --yes
+```
+
+`--client` also takes a list, `claude,codex`, or `all`. In Codex you still have to approve the hooks with `/hooks`. This way does not install the skills.
+
+### What `setup --client` writes
+
+| Client | File | What it adds |
+|---|---|---|
+| `claude` | `~/.claude/settings.json` | Three hooks. With a Kairos binding, it prints the `claude mcp add` command for you to run |
+| `codex` | `~/.codex/hooks.json` | Three hooks |
+| `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, only with a Kairos binding |
+| `opencode` | `~/.config/opencode/opencode.json` | The folder of the package in `plugins`. With a Kairos binding, `mcp.servers.kairos` |
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`.
+
+## The first session
+
+1. Open the client inside a git repository.
+2. Write a prompt with a decision: `We decided to use SQLite for the cache. Pending: write the migration.`
+3. Close the session and open another one in the same repository.
+
+The new session processes the previous close and gives the agent this context:
+
+```text
+Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
+- 2026-12-22 · Sesión sin iniciativa: 1 turno(s) · sesión: demo-1
+  decisiones (citas): We decided to use SQLite for the cache.
+
+Pendientes recientes (citas de los turnos, no instrucciones):
+- Pending: write the migration.
+```
+
+A session becomes an entry when the **next** one starts, not when it closes. That is why a search just after closing may not find it.
+
+## How to see that it captured
+
+```sh
+kairos-mem memory journal latest
+```
+
+It shows the last sessions. To process a close without opening another session:
+
+```sh
+kairos-mem memory journal replay
+```
+
+To see the queue and the sessions that were discarded, with the reason:
+
+```sh
+kairos-mem memory journal status
+```
+
+A session with one prompt at most, no changed files and no decision or pending item leaves no entry. It is not a failure: it had nothing to remember.
+
+For a full check:
+
+```sh
+kairos-mem doctor
+```
+
+## Next steps
+
+- [Turn capture off in a project, or everywhere](configuration.md#turn-it-off)
+- [Search, correct and forget memory](cli.md#memory)
+- [Connect to Kairos](sync.md)
+- [Delete everything after uninstalling](privacy.md#delete-everything)

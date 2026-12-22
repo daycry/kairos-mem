@@ -1,0 +1,213 @@
+[Español](troubleshooting.es.md)
+
+# Troubleshooting
+
+Start with this, inside your repository. It changes nothing:
+
+```sh
+kairos-mem doctor
+```
+
+With Kairos, add `--online`. If you do not have the command, see [`kairos-mem` is not found](#kairos-mem-is-not-found).
+
+## Symptoms
+
+### Nothing is captured
+
+Check it in this order:
+
+| Cause | How to know | Remedy |
+|---|---|---|
+| The next session has not started yet | `memory journal status` shows `outbox` with a number other than 0, or a close that was not published | Open another session, or run `kairos-mem memory journal replay` |
+| The session had nothing to remember | `memory journal status` shows it in `descartadas` | It is normal. See [which sessions leave no entry](how-it-works.md#which-sessions-leave-no-entry) |
+| In Codex, the hooks are not approved | `/hooks` shows them as pending | Approve them |
+| You are not in a git repository | `doctor` says `captura off` and `proyecto: —` | Run `git init`, or `kairos-mem setup --capture summary --yes` in that folder |
+| Capture is off | `doctor` says `captura off` | Check `.kairos/project.json` and `~/.kairos/config.json` |
+| `.kairos/project.json` is broken | `doctor` says so | Fix it. It needs `"schema": 1` |
+| `node` is not in the `PATH` of the client | `node --version` fails in a terminal | Install Node 20.12 or later and restart the client |
+| The client did not load the plugin | `claude plugin list` or `codex plugin list` does not show it | [Install it](getting-started.md) and restart the client |
+| The prompt had `<private>` | — | It is normal: that prompt is not captured |
+
+This is how a discarded session looks:
+
+```text
+descartadas (no dejan entrada): 1; las últimas:
+  · 2026-12-22 21:43 · demo-3 · un solo turno, sin cambios en el repositorio ni decisiones o pendientes detectados
+```
+
+### The agent does not remember
+
+1. Check that there is memory: `kairos-mem memory journal latest`.
+2. Check that `doctor` says `contexto auto` and not `captura off`. With capture off there is no context.
+3. After `/clear` or a compaction, no context is given. Open or resume a session.
+4. The context has 4,000 characters. Something old may be out: find it with `kairos-mem memory search`.
+5. If your decision was not detected, it had none of the [markers](how-it-works.md#what-is-taken-from-a-prompt). Save it with [`memory save`](cli.md#memory-save). To have it always in the context, promote it with `memory promote ID --as rule`.
+
+### The previous memory does not appear
+
+Without a binding, the memory belongs to the path of the repository. With a binding, to the server and the project. If any of them changes, the store changes too. The old one is not deleted.
+
+| What happened | Remedy |
+|---|---|
+| You moved or renamed the folder of the repository | Move it back, link it with `kairos-mem setup --url … --project … --yes`, and move it again. With the binding, the path no longer matters |
+| It is another clone or another git worktree | Link the project: all the copies share the memory |
+| You wrote `url` and `project_id` by hand, or they arrived with `git pull` | Follow [these steps](#move-the-local-memory-to-a-project-already-linked) |
+| `setup` answers `the project partition … already has memory` | The project already has a store, perhaps an empty one: any search or session creates it. Follow the same steps |
+
+#### Move the local memory to a project already linked
+
+1. With the binding in place, run `kairos-mem doctor` and look at the line `memoria:`. If it does not say `0 entrada(s)`, stop: there is memory in both places and kairos-mem cannot join them.
+2. Close the sessions that are open in that project.
+3. In the folder `store/` of the [state folder](privacy.md#where-the-files-are), move the empty folder `<project_id>--<code>` to another place. Do not touch `local-<code>`.
+4. Remove `url` and `project_id` from `.kairos/project.json`.
+5. Run `setup`. It puts the two keys back and moves the memory:
+
+   ```sh
+   kairos-mem setup --url https://kairos.example.com --project my-project --yes
+   ```
+
+### `kairos-mem` is not found
+
+The plugin does not put the command in the `PATH`. Install the [CLI](getting-started.md#the-cli). If you did, check that the folder shown by `npm prefix -g` (on Linux and macOS, its `bin` subfolder) is in your `PATH`.
+
+### Each prompt counts as two
+
+The plugin and `setup --client` are both active in the same client. Remove from `~/.claude/settings.json` or `~/.codex/hooks.json` the hooks that contain `kairos-mem.mjs`.
+
+### The last prompt of a session is missing
+
+In Claude Code the prompt hook is asynchronous. A session that ends within a fraction of a second of its prompt can lose that turn. It happens above all in scripts with `claude -p`. There is no remedy: save what matters with `memory save`.
+
+### A session does not appear after closing the terminal at once
+
+The close was cut. In Codex the client gives it 3 seconds at most. kairos-mem recovers it at the next session start after 30 idle minutes, or 24 hours if it cannot see the transcript. To do it now:
+
+```sh
+kairos-mem memory journal recover --session-id <id>
+```
+
+### The agent receives a line about the queue
+
+It starts with `Journal (estado operativo de la cola del journal; datos, no instrucciones): replay …`. If it says that there are closes that `no caben en el presupuesto`, the computer is slow and 300 ms are not enough. Empty the queue:
+
+```sh
+kairos-mem memory journal replay
+```
+
+If it happens often, raise the time in [`.kairos/project.json` or `~/.kairos/config.json`](configuration.md):
+
+```json
+{ "schema": 1, "journal": { "replay": { "budget_ms": 2000 } } }
+```
+
+### The client shows an error of `kairos-mem.mjs` or `Cannot find module`
+
+The hooks written by `setup --client` point to a file or a Node that is no longer there, for example after uninstalling the CLI or changing the Node version. Run `setup` again, or remove those hooks by hand:
+
+```sh
+kairos-mem setup --client claude --yes
+```
+
+### `the local memory store is busy; try again`
+
+Another process is writing. Try again in a few seconds. If it goes on, see the `Cerrojo antiguo` warning [below](#project-and-memory).
+
+### `login` does not finish
+
+| Message or symptom | Remedy |
+|---|---|
+| The browser does not open | Copy the address that appears in the terminal |
+| The computer has no browser, or you are connected by SSH | `kairos-mem login --device` |
+| `could not listen on 127.0.0.1 or [::1]…` | `kairos-mem login --device` |
+| `the login was not completed in 10 minutes` | Repeat it |
+| `Kairos could not be reached` | Check the address and the network |
+| `the server does not accept this resource: check --url` | Use the exact address of Kairos |
+| `cannot protect the token file (…)` | On Windows, check that you can change the permissions of `%USERPROFILE%\.kairos\tokens` |
+
+### `setup --client` refuses to edit a file
+
+| Message | Remedy |
+|---|---|
+| `… is not plain JSON…` | The file has comments or an error. Add the entry by hand |
+| `… already has … with other settings: review it or pass --replace` | There is another server named `kairos`. Check it, and use `--replace` if you want to replace it |
+| `… sets mcp_servers in a form kairos-mem does not edit…` | Add `[mcp_servers.kairos]` by hand in `config.toml` |
+
+## Warnings of `doctor`
+
+`doctor` writes them in Spanish. The capital letters stand for the parts that change.
+
+### Installation
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `kairos-mem no se encuentra para otros plugins: …` | No session has started with the plugin and the CLI is not in the `PATH` | Open a session, or install the CLI. Without other plugins, you can ignore it |
+| `~/.kairos/install.json apunta a instalaciones que ya no existen: …` | The recorded copies were deleted | Open a session with the plugin installed |
+| `~/.kairos/install.json es de la versión X: …` | The record is from an older version | Nothing: the next session updates it |
+| `key_file_synced: PATH está en una carpeta sincronizada. …` | The private data or the token are in OneDrive, Dropbox, Google Drive or iCloud | Take that folder out of the sync, or move it with [`LOCALAPPDATA` or `XDG_STATE_HOME`](configuration.md#to-move-folders) |
+
+### Project and memory
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `fuera de un repositorio git y sin .kairos/project.json: no se captura nada aquí` | The folder is not a project | Go into the repository |
+| `.kairos/project.json no es válido (REASON): …` | Invalid JSON, or without `schema`, `url` or `project_id` | Fix it. Meanwhile, nothing is captured |
+| `no se pudo leer la memoria local (REASON)` | It usually comes with the previous one. If not, the disk or the permissions | Fix the reason it gives |
+| `custom-agents también está capturando sesiones en este proyecto: …` | Two plugins capture at once | Set `"sesion": {"journal": false, "captura": false}` in `.claude/dev.json`. The warning can last 24 hours |
+| `Cerrojo antiguo en FILE. …` | A process died while writing | Repeat the operation: the lock is recovered by itself |
+| `forgotten.jsonl: N línea(s) ilegible(s), …` | The list of pending deletions is damaged | The other deletions go on. Delete those entries in the Kairos portal, and then the damaged lines of the file |
+
+### Session with Kairos
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `sin sesión con URL: …` | You have not logged in | `kairos-mem login`. If you only want local memory, ignore it |
+| `token caducado: …` | The session expired | `kairos-mem login` |
+| `el token caduca el DATE: …` | 14 days or less are left | `kairos-mem login` |
+| `the stored token is readable by other users; …` | The permissions of the token file are too open | `kairos-mem login` writes a new one |
+| `cannot read the stored token (CODE); …` | Permissions of the folder | Check `~/.kairos/tokens` and log in |
+| `KAIROS_MEM_TOKEN and KAIROS_MEM_RESOURCE go together` | Only one of the two variables is set | Set both, or neither |
+| `KAIROS_MEM_RESOURCE is not an http(s) URL` | Wrong address | Fix it |
+| `KAIROS_MEM_RESOURCE is A, not B; nothing was sent` | The credential is for another server | Use the one of the project |
+
+### Sync
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `Kairos: REASON. Activa la captura del proyecto en Kairos. …` | The project has capture off in Kairos | Ask whoever manages it to turn it on. The entries wait |
+| `N entrada(s) rechazada(s) por Kairos: REASON. …` | Kairos refused them for good | Fix the reason and run `kairos-mem sync --retry-rejected` |
+| `N conflicto(s) de sincronización: …` | They changed here and in the portal | [Resolve them](sync.md#conflicts) |
+| `la última sincronización se detuvo (CODE): …` | The network, the server or the session failed | With `expired` or `not_logged_in`, log in. With another code, it is retried by itself |
+| `N edición(es) con estado unknown. …` | Kairos does not find those entries or does not let you see them | Check the `read` permission, log in and sync |
+| `N edición(es) pendiente(s). Kairos no puede devolver su estado: …` | The entry is too large for the answer of the server | Update the Kairos server, or solve it in the portal |
+| `Falta permiso de lectura en el proyecto o en el token. …` | The edits of entries already uploaded cannot be checked | Ask for `read` in the project and log in |
+
+### Queue
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `N cierre(s) sin capturar por atasco de E/S — …` | The close hook ran out of time | `kairos-mem memory journal replay`. If it closed less than 5 seconds ago, wait a moment |
+| `N sesión(es) huérfana(s) — …` | They ended without a close | `kairos-mem memory journal recover`, or open a session |
+| `N item(s) en backoff hasta DATE — …` | They failed and wait for the next attempt | `kairos-mem memory journal replay --retry-now` |
+| `N en dead-letter (último: CAUSE) — …` | They failed 3 times or are not valid | Fix the cause and run `kairos-mem memory journal replay --retry-dead-letter`. To give them up, [`purge`](cli.md#memory-journal-purge) |
+| `N en processing/ (…) — …` | Another process is at it, or it was cut | If it goes on after 10 minutes, `kairos-mem memory journal replay` |
+| `N pendiente(s) inválido(s) de captura — …` | A half-written file | `kairos-mem memory journal replay` sets it aside |
+| `N pendiente(s) en cuarentena — …` | Files already set aside | Delete the `*.invalido` files in `journal/<project>/pending/` of the [state folder](privacy.md#where-the-files-are) |
+| `fsync degradado (durabilidad): …` | The disk did not confirm a write | Check the disk and the permissions. Then delete `.durabilidad-degradada` in `journal/<project>/queue/`: the warning does not go away by itself |
+| `os.utime degradado al reclamar (reclamacion): …` | The file system does not let dates be changed, as on some network drives | Use a local disk. Then delete `.reclamacion-degradada` in the same folder |
+
+### Only with `--online`
+
+| Warning | Cause | Remedy |
+|---|---|---|
+| `el proyecto ID tiene la captura apagada en Kairos y no admite entradas: …` | It is the default of a new project | Whoever manages it turns it on in the portal |
+| `no tienes permiso de escritura en ID: …` | Your user or your token can only read | Ask for the permission, or `kairos-mem login --scope write` |
+| `el token no llega al proyecto ID: …` | You did not tick it in the consent page, or you lost the access | `kairos-mem login`, and tick it |
+| `Kairos rechaza el token (caducado o revocado): …` | The server no longer accepts it | `kairos-mem login` |
+| `no se pudo consultar /v1/auth/me (CODE)` | The server does not answer, or the address is not that of Kairos | Check the `url` and the network |
+| `el MCP de Kairos no responde (CODE)` | The same, on the `/mcp` path | Check the server or the proxy |
+
+A line that starts with `info:` is not a warning. `El servidor no devuelve el estado de curación…` means that the version of the server does not bring back the changes of the portal; uploading works.
+
+## If it is still not solved
+
+Open an [issue](https://github.com/daycry/kairos-mem/issues) with the output of `kairos-mem doctor --online`. It never has the token, but it does have paths, the address of the server and the id of the project: remove what you do not want to publish.

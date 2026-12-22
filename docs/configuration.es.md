@@ -1,0 +1,175 @@
+[English](configuration.md)
+
+# Configuración
+
+kairos-mem funciona sin configurar nada. Dos ficheros opcionales cambian su comportamiento, y ninguno lleva secretos.
+
+| Fichero | Alcance | Quién lo escribe |
+|---|---|---|
+| `.kairos/project.json`, en la raíz del repositorio | Un proyecto. Puedes versionarlo, y entonces vale para todo el equipo | `kairos-mem setup`, o tú |
+| `~/.kairos/config.json` | Todos los proyectos de tu usuario | Tú. Ningún comando lo escribe |
+
+`~` es tu carpeta personal; en Windows, `%USERPROFILE%`.
+
+## Precedencia
+
+Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuario gana al valor por defecto. Un valor que no está en las tablas siguientes se ignora, y decide la fuente siguiente.
+
+Los valores distinguen mayúsculas. `"capture": "Off"` no es `"off"`: se ignora y la captura sigue encendida. Comprueba el resultado con `kairos-mem doctor`, cuya segunda línea muestra los valores en vigor.
+
+## Claves para los dos ficheros
+
+| Clave | Tipo | Valores o rango | Por defecto | Qué hace |
+|---|---|---|---|---|
+| `capture` | texto | `off`, `summary`, `full` | `summary` en un repositorio git o en una carpeta con `.kairos/project.json`; siempre `off` fuera de ahí | Captura las sesiones. `full` hace hoy lo mismo que `summary` |
+| `context` | texto | `off`, `auto` | `auto` | Da contexto al agente al empezar una sesión |
+| `journal.turns` | booleano | `true`, `false` | `true` | Con `false` no se leen los mensajes: una sesión guarda solo sus datos y los ficheros cambiados, y no se aplica el filtro de sesiones vacías |
+| `journal.ai_summary` | booleano | `true`, `false` | `false` | Pide un resumen a `claude`. Consulta [Resumen con IA](#resumen-con-ia) |
+| `journal.orphan_window_min` | entero | 1 a 525600 minutos | `1440` | Tiempo sin actividad tras el que se recupera una sesión que nunca se cerró |
+| `journal.inactivity_window_min` | entero | 1 a 525600 minutos | `30` | Lo mismo, cuando kairos-mem puede ver que la transcripción del cliente tampoco tiene actividad |
+| `journal.replay.budget_ms` | entero | 0 a 5000 ms | `300` | Tiempo para procesar cierres pendientes al empezar una sesión |
+| `journal.replay.max` | entero | 0 a 50 | `3` | Cierres pendientes que se procesan al empezar una sesión |
+
+- Un entero fuera de su rango pasa al límite más cercano. Algo que no es un entero se ignora.
+- Cada clave de `journal` se toma por separado del proyecto o de tu fichero de usuario. `journal.replay` se toma entera: si el proyecto la tiene, la tuya no se lee.
+- Con `0` en `budget_ms` o en `max`, el inicio de una sesión no procesa nada. Tienes que ejecutar `kairos-mem memory journal replay`.
+
+## Claves solo para `.kairos/project.json`
+
+| Clave | Tipo | Valor | Qué hace |
+|---|---|---|---|
+| `schema` | número | `1`, obligatoria | Versión del formato |
+| `url` | texto | Dirección `http` o `https`, sin usuario ni contraseña | El servidor de Kairos |
+| `project_id` | texto | De 1 a 64 caracteres: letras minúsculas, dígitos, `-` y `_`; el primero, una letra o un dígito | El proyecto en Kairos |
+
+`url` y `project_id` van juntas. Sin las dos, el proyecto usa solo la memoria local.
+
+Ejemplo con todo:
+
+```json
+{
+  "schema": 1,
+  "url": "https://kairos.example.com",
+  "project_id": "my-project",
+  "capture": "summary",
+  "context": "auto",
+  "journal": {
+    "inactivity_window_min": 60,
+    "replay": { "budget_ms": 1000, "max": 5 }
+  }
+}
+```
+
+**No olvides `"schema": 1`.** Sin ella, o con un JSON inválido, el fichero está roto: kairos-mem no captura nada en ese proyecto, para no mezclar memorias. La sesión siguiente se lo dice al agente, y `kairos-mem doctor` da el detalle.
+
+Un `~/.kairos/config.json` roto no da ningún aviso: cuenta como vacío. Lo mismo pasa con un fichero de más de 65.536 caracteres.
+
+## Qué carpeta es el proyecto
+
+kairos-mem sube desde la carpeta actual hasta la primera que tiene `.git`. Ese es el proyecto, y ahí busca `.kairos/project.json`. Si no hay repositorio git, solo cuenta la carpeta actual: no se usa un `.kairos/project.json` de una carpeta superior.
+
+Sin enlace, la memoria pertenece a la **ruta** del repositorio. Cada clon y cada worktree de git tiene la suya. Con enlace, todas las copias del proyecto en ese equipo comparten la memoria.
+
+## Apagarlo
+
+### La captura, en un proyecto
+
+```sh
+kairos-mem setup --capture off --yes
+```
+
+Escribe `"capture": "off"` en `.kairos/project.json`. Con la captura apagada:
+
+- no se captura nada nuevo, y los registros de sesión sin procesar se **borran**;
+- el agente tampoco recibe contexto al empezar;
+- la memoria que ya tenías se queda, y puedes seguir buscando en ella y guardar a mano;
+- la sincronización no sube sesiones. Las demás entradas sí suben.
+
+### La captura, en todos los proyectos
+
+Escribe esto en `~/.kairos/config.json`:
+
+```json
+{ "capture": "off" }
+```
+
+Un proyecto cuyo propio fichero dice `"capture": "summary"` o `"full"` sigue capturando.
+
+### Solo el contexto
+
+```sh
+kairos-mem setup --context off --yes
+```
+
+O `{ "context": "off" }` en `~/.kairos/config.json`. Sigue capturando, pero no da memoria al agente. Todavía puede aparecer un aviso corto si la cola tiene un problema.
+
+### Un mensaje
+
+Escribe `<private>` en él. Consulta [Privacidad](privacy.es.md#la-etiqueta-private).
+
+### La sincronización automática
+
+Pon `KAIROS_MEM_NO_AUTOSYNC=1` en el entorno del cliente. Los hooks dejan de lanzar la sincronización; `kairos-mem sync` sigue funcionando.
+
+### El plugin entero
+
+```sh
+claude plugin disable kairos-mem@kairos-mem
+```
+
+En Codex, quítalo con `codex plugin remove kairos-mem@kairos-mem`.
+
+## Variables de entorno
+
+### Para configurar kairos-mem
+
+| Variable | Qué hace |
+|---|---|
+| `KAIROS_MEM_TOKEN` | Credencial para CI. Nunca se guarda. Va junto con la siguiente |
+| `KAIROS_MEM_RESOURCE` | Dirección del servidor de Kairos al que pertenece la credencial |
+| `KAIROS_MEM_NO_AUTOSYNC` | Con el valor `1`, los hooks no lanzan la sincronización |
+| `KAIROS_MEM_BIN` | Ruta de la CLI que deben usar otros plugins, antes que el `PATH` e `install.json` |
+| `ANTHROPIC_API_KEY` | Solo para el resumen con IA |
+
+### Para mover carpetas
+
+| Variable | Qué mueve | Sin ella |
+|---|---|---|
+| `LOCALAPPDATA` | Carpeta de estado en Windows | `%USERPROFILE%\AppData\Local` |
+| `XDG_STATE_HOME` | Carpeta de estado en Linux y macOS | `~/.local/state` |
+| `XDG_CONFIG_HOME` | Configuración de OpenCode que edita `setup` | `~/.config` |
+| `CODEX_HOME` | Carpeta de Codex: `setup` la edita, y ahí se comprueban las transcripciones | `~/.codex` |
+| `CLAUDE_CONFIG_DIR` | Carpeta de Claude Code: lo mismo | `~/.claude` |
+
+`~/.kairos` no tiene variable propia. Sigue a la carpeta personal del sistema: `HOME` en Linux y macOS, `USERPROFILE` en Windows.
+
+### Las que pone el cliente o el sistema
+
+No necesitas tocarlas.
+
+| Variable | Para qué se lee |
+|---|---|
+| `CLAUDE_PROJECT_DIR` | Carpeta del proyecto en los hooks. Sin ella, la que envía el cliente en el evento |
+| `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT` | Para anotar en `install.json` que está instalado como plugin |
+| `PATH`, `PATHEXT` | Para encontrar `kairos-mem`, `claude` y, desde OpenCode, `node` |
+| `SystemRoot` | Para ejecutar `whoami` e `icacls` en Windows, que protegen el token |
+| `OneDrive…` | `doctor` avisa si los datos privados están dentro de OneDrive |
+
+### Internas
+
+| Variable | Uso |
+|---|---|
+| `KAIROS_MEM_JOURNAL_IA` | kairos-mem la pone a `0` en el proceso `claude` del resumen con IA, para que sus hooks no hagan nada ahí |
+| `KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS`, `NODE_TEST_CONTEXT` | Solo para las pruebas |
+
+## Resumen con IA
+
+Está apagado por defecto. Con `"journal": { "ai_summary": true }`, kairos-mem ejecuta `claude -p --bare` y le envía solo las decisiones y los pendientes ya extraídos, nunca los mensajes.
+
+Necesita `claude` en el `PATH` (en Windows, `claude.exe`) y `ANTHROPIC_API_KEY`. Espera 25 segundos como mucho. Si algo falla, la entrada conserva su resumen normal, con un aviso.
+
+**Nunca se ejecuta al empezar una sesión.** Solo se aplica a los cierres que sigan en la cola cuando ejecutas esto a mano:
+
+```sh
+kairos-mem memory journal replay
+```

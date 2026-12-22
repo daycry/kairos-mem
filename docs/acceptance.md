@@ -1,22 +1,24 @@
-# Prueba de aceptación de la distribución (T-80, CA-75 y CA-78)
+[Español](acceptance.es.md)
 
-Es manual y **necesita el OK del usuario**: instala en perfiles limpios de los clientes y usa una instancia real de Kairos. Se hace antes de publicar la 1.0.0 (F4).
+# Distribution acceptance test (T-80, CA-75 and CA-78)
 
-## 1. `kairos-mem` sola, en Claude Code, Codex y OpenCode
+It is manual and **needs the OK of the user**: it installs in clean profiles of the clients and uses a real Kairos instance. It is done before publishing 1.0.0 (F4).
 
-Para cada cliente, en un perfil limpio y en un repositorio git de prueba:
+## 1. `kairos-mem` alone, in Claude Code, Codex and OpenCode
 
-1. Instala `kairos-mem`: en Claude Code y Codex desde el marketplace `daycry/kairos-mem` (en Codex, aprueba los hooks del plugin cuando lo pida); en OpenCode, con el `.tgz` de la release y `kairos-mem setup --client opencode --yes`.
-2. **Sin cuenta (CA-78, modo local):** abre una sesión, escribe un turno con una decisión («Decidimos …») y ciérrala. Abre otra sesión: el contexto inicial cita esa decisión. `kairos-mem memory search "<palabra>"` la encuentra.
-3. `kairos-mem setup --url <url> --project <id> --yes` y `kairos-mem login`.
-4. Abre y cierra otra sesión. Comprueba que `kairos-mem memory status --json` acaba con `sync.pending: 0`, y que la entrada aparece una sola vez en Kairos.
-5. **Desde una segunda máquina** con el mismo login: `kairos-mem memory search "<palabra>" --scope all` encuentra la entrada subida.
-6. `kairos-mem doctor --online` termina sin avisos.
+For each client, in a clean profile and in a test git repository:
 
-## 2. Claude Code con custom-agents 5.0.0
+1. Install `kairos-mem`: in Claude Code and Codex from the `daycry/kairos-mem` marketplace (in Codex, approve the plugin hooks when it asks); in OpenCode, with the `.tgz` of the release and `kairos-mem setup --client opencode --yes`.
+2. **Without an account (CA-78, local mode):** open a session, write a turn with a decision («Decidimos …») and close it. Open another session: the initial context quotes that decision. `kairos-mem memory search "<word>"` finds it.
+3. `kairos-mem setup --url <url> --project <id> --yes` and `kairos-mem login`.
+4. Open and close another session. Check that `kairos-mem memory status --json` ends up with `sync.pending: 0`, and that the entry appears only once in Kairos.
+5. **From a second machine** with the same login: `kairos-mem memory search "<word>" --scope all` finds the uploaded entry.
+6. `kairos-mem doctor --online` ends without warnings.
 
-1. Instala custom-agents 5.0.0 desde el marketplace `daycry`. La dependencia `kairos-mem` se resuelve; si `kairos-mem` ya estaba instalada desde su propio marketplace, se reutiliza.
-2. Solo `kairos-mem` captura: no hay logs `.claude/session-prompts-*` nuevos de custom-agents, y `kairos-mem memory status` no muestra el aviso de doble captura.
-3. El `/doctor` de custom-agents reconoce el proveedor (`contracts.memory: "1"`) y el enriquecedor registrado.
+## 2. Claude Code with custom-agents 5.0.0
 
-Anota el resultado de cada paso, con fecha, versión y cliente, en el ledger de Kairos (T-80).
+1. Install custom-agents 5.0.0 from the `daycry` marketplace. The `kairos-mem` dependency is resolved; if `kairos-mem` was already installed from its own marketplace, it is reused.
+2. Only `kairos-mem` captures: there are no new `.claude/session-prompts-*` logs from custom-agents, and `kairos-mem memory status` does not show the double capture warning.
+3. The `/doctor` of custom-agents recognizes the provider (`contracts.memory: "1"`) and the registered enricher.
+
+Write down the result of each step, with date, version and client, in the Kairos ledger (T-80).

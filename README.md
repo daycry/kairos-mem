@@ -1,42 +1,155 @@
+[Español](README.es.md)
+
 # kairos-mem
 
-Plugin de memoria de [Kairos](https://github.com/daycry/kairos) para **Claude Code, Codex y OpenCode**, con o sin [custom-agents](https://github.com/daycry/custom-agents).
+kairos-mem gives coding agents a memory that lasts between sessions. It works in **Claude Code, Codex and OpenCode 2**. It notes the decisions and pending items you write, and hands them to the agent at the start of the next session.
 
-La memoria funciona en local sin cuenta. Con `kairos-mem login` puedes sincronizarla con Kairos. Consulta los [cambios de la versión 1.0.0](CHANGELOG.md).
+The memory lives on your computer and needs no account. If you use [Kairos](https://github.com/daycry/kairos), you can also sync it with your server.
 
-## Funciones de la versión 1.0.0
+## What it does
 
-- **Conexión con un comando:** `kairos-mem login` entra con Google mediante el servidor OAuth de Kairos. Usa PKCE con redirección a loopback o, si no hay navegador, el flujo de dispositivo (RFC 8628). No hay claves que copiar a mano.
-- **Registro del MCP de Kairos** en los tres clientes, con el OAuth nativo de cada uno.
-- **Captura de sesiones** con hooks, una cola local con reintentos y conciliación, y redacción local verificada contra el contrato `redaction-cases.json` de Kairos.
-- **`kairos-mem doctor`** para diagnosticar la instalación, el token, la cola y la conexión.
-- **Skills** que enseñan a cualquier agente a consultar y guardar memoria.
-- **CLI de contrato** para otros plugins: `version`, `status`, `call` y `token`, con salida JSON versionada.
+- **Captures each session** with three hooks: session start, prompt and session end.
+- **Gives context at the start:** recent sessions, validated memory and pending items, in 4,000 characters at most.
+- **Searches, corrects and forgets** memory with the `kairos-mem` command.
+- **Redacts secrets** before writing to disk.
+- **Syncs with Kairos** if you link the project and log in.
+- **Serves other plugins** through a [versioned CLI contract](contracts/cli/v1/README.md).
 
-Funciona igual con o sin custom-agents.
+## What it does not do
 
-## Instalación
+- It does not store your prompts whole, the answers of the model or the content of your files. It does store sentences of yours that sound like a decision or a pending item. See [Privacy](docs/privacy.md).
+- It does not capture outside a git repository, unless the folder has its own `.kairos/project.json`.
+- It does not send anything to Kairos until you link the project and log in.
+- It is not in the npm registry yet. Install it from the GitHub release.
+- OpenCode 1: the adapter is included, but it is not tested.
 
-- **Claude Code:** `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`.
-- **Codex:** `codex plugin marketplace add daycry/kairos-mem` y después `codex plugin add kairos-mem@kairos-mem`. **Aprueba sus hooks** cuando Codex te lo pida al abrirlo: hasta entonces no los ejecuta, y `kairos-mem` no captura ni recuerda nada.
-- **OpenCode 2, o la CLI sin plugin:** instala el paquete de la [release](https://github.com/daycry/kairos-mem/releases) y registra el cliente:
+## Quick start
 
-  ```sh
-  npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz
-  kairos-mem setup --client opencode --yes
-  ```
+You need [Node.js](https://nodejs.org) 20.12 or later in the `PATH`, and git.
 
-El paquete todavía no está en el registro de npm: instálalo desde la release. `SHA256SUMS` trae su sha256.
+### Claude Code
 
-## Documentación
+```sh
+claude plugin marketplace add daycry/kairos-mem
+```
 
-- [Contrato de la CLI v1](contracts/cli/v1/README.md): `version`, `status`, `call` y `token`, con sus esquemas JSON, códigos de salida y ejemplos.
-- [Plan de extracción](docs/plan-extraccion.md): qué se trae del monorepo, cómo se conserva la historia, la estructura del plugin, la CLI de contrato, la CI y el impacto en custom-agents.
+```sh
+claude plugin install kairos-mem@kairos-mem
+```
 
-## Desarrollo
+Restart Claude Code.
 
-Node ≥ 20.12, sin dependencias npm. `npm test` ejecuta todas las pruebas: el contrato de la CLI contra un Kairos simulado, los manifiestos y los ficheros vendorizados.
+### Codex
 
-## Licencia
+```sh
+codex plugin marketplace add daycry/kairos-mem
+```
 
-MIT, como el cliente de origen.
+```sh
+codex plugin add kairos-mem@kairos-mem
+```
+
+Open Codex, type `/hooks` and **approve the kairos-mem hooks**. Until you do, Codex does not run them and nothing is captured.
+
+### OpenCode 2
+
+```sh
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz
+```
+
+```sh
+kairos-mem setup --client opencode --yes
+```
+
+Restart OpenCode.
+
+### The `kairos-mem` command
+
+The plugins of Claude Code and Codex do not put `kairos-mem` in your `PATH`. To use the commands of this documentation in a terminal, also install the package with the `npm i -g` command above. Do not run `setup --client claude` or `setup --client codex` if you already have the plugin: each hook would run twice.
+
+## Check that it works
+
+1. Open your client in a git repository and write: `We decided to use SQLite for the cache.`
+2. Close the session and open another one in the same repository.
+3. Ask: `What did we decide about the cache?` The agent already has the answer in its context.
+
+In a terminal, inside the repository:
+
+```sh
+kairos-mem memory journal latest
+```
+
+```text
+Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
+- 2026-12-22 · n/a · Sesión sin iniciativa: 1 turno(s) · fuente: hook · sesión: demo-1 · cierre: materializado
+  decisiones (citas): We decided to use SQLite for the cache.
+```
+
+The messages of the CLI are in Spanish today. If nothing appears, run `kairos-mem doctor` and see [Troubleshooting](docs/troubleshooting.md).
+
+## Connect to Kairos (optional)
+
+Link the project. Without `--yes`, the command only shows what it would change:
+
+```sh
+kairos-mem setup --url https://kairos.example.com --project my-project --yes
+```
+
+Log in. The browser opens; tick the project in the consent page:
+
+```sh
+kairos-mem login
+```
+
+Check the connection:
+
+```sh
+kairos-mem doctor --online
+```
+
+A new Kairos project has capture off by default. `doctor --online` says so, and whoever manages the project turns it on in the Kairos portal. Details in [Sync with Kairos](docs/sync.md).
+
+## Where the data lives
+
+| What | Windows | Linux and macOS |
+|---|---|---|
+| Memory, queue and session logs | `%LOCALAPPDATA%\kairos-mem` | `$XDG_STATE_HOME/kairos-mem`, or `~/.local/state/kairos-mem` |
+| Your settings, token and installations | `%USERPROFILE%\.kairos` | `~/.kairos` |
+| Project settings, without secrets | `.kairos\project.json` in the repository | `.kairos/project.json` in the repository |
+
+## Privacy in five lines
+
+1. Only sentences with a decision or a pending item are kept, up to 200 characters each, plus the paths of changed files and session data.
+2. Known secret formats are redacted before writing to disk. It is a safety net, not a permission to paste secrets.
+3. A prompt that contains `<private>` is not captured at all.
+4. Nothing leaves your computer without a linked project and a login.
+5. `kairos-mem memory forget <id> --confirm` deletes an entry, and the next sync deletes it in Kairos.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md): install, update and uninstall in each client.
+- [Configuration](docs/configuration.md): files, keys, variables, and how to turn it off.
+- [CLI reference](docs/cli.md): every command, with examples and exit codes.
+- [How it works](docs/how-it-works.md): hooks, queue, context and recovery.
+- [Privacy](docs/privacy.md): what is kept, where, and how to delete it.
+- [Sync with Kairos](docs/sync.md): login, conflicts, rejections and CI.
+- [Troubleshooting](docs/troubleshooting.md): symptoms and every warning of `doctor`.
+- [Changelog](CHANGELOG.md) and [full index](docs/README.md).
+
+## Development
+
+Node 20.12 or later, without npm dependencies. The CI runs on Windows, Linux and macOS.
+
+```sh
+npm test
+```
+
+```sh
+npm run release:check
+```
+
+`npm test` runs every test. `release:check` packs the package, installs it in a temporary folder and runs it.
+
+## Licence
+
+[MIT](LICENSE).

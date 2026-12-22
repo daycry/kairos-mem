@@ -1,0 +1,210 @@
+[English](sync.md)
+
+# Sincronizar con Kairos
+
+Sincronizar es opcional. Sirve para usar la misma memoria en varios equipos y verla en el portal de Kairos. Necesitas la dirección de un servidor de Kairos y el id de un proyecto en el que puedas escribir.
+
+Los ejemplos usan el servidor `https://kairos.example.com` y el proyecto `my-project`. Necesitan el [comando `kairos-mem`](getting-started.es.md#la-cli).
+
+## 1. Enlaza el proyecto
+
+Dentro del repositorio, mira qué cambiaría:
+
+```sh
+kairos-mem setup --url https://kairos.example.com --project my-project
+```
+
+```json
+{"status":"preview","project":{"schema":1,"url":"https://kairos.example.com","project_id":"my-project"},"changes":[{"path":".kairos/project.json","action":"create"},{"path":"<estado>/store/local-7c57172b75bc739e → my-project--8e37ace4d471812b","action":"move"}]}
+```
+
+Aplícalo:
+
+```sh
+kairos-mem setup --url https://kairos.example.com --project my-project --yes
+```
+
+Escribe `.kairos/project.json`, sin secretos, y pasa al proyecto la memoria que ya tenía el repositorio. Puedes versionar ese fichero.
+
+**Usa `setup`, no escribas `url` y `project_id` a mano.** Solo `setup` mueve la memoria anterior. Si el fichero ya llegó con el enlace, por ejemplo con un `git pull`, consulta [No aparece la memoria anterior](troubleshooting.es.md#no-aparece-la-memoria-anterior).
+
+## 2. Inicia sesión
+
+### Con navegador
+
+```sh
+kairos-mem login
+```
+
+Se abre el navegador. **Marca el proyecto** en la página de consentimiento; al principio no hay ninguno marcado. Tienes 10 minutos. Con `--no-browser` solo muestra la dirección, y la abres tú en el mismo equipo.
+
+```json
+{"status":"logged_in","resource":"https://kairos.example.com","expires_at":"2027-03-22T21:27:11Z","scope":"read write","project":{"project_id":"my-project","permissions":["read","write","publish","validate"]}}
+```
+
+Si `permissions` está vacío, el token no llega al proyecto: inicia sesión otra vez y márcalo.
+
+### Sin navegador en este equipo (SSH, contenedor)
+
+```sh
+kairos-mem login --device
+```
+
+Muestra una dirección y un código, que apruebas en cualquier dispositivo. Aprueba solo un código que hayas pedido tú.
+
+### Solo lectura
+
+```sh
+kairos-mem login --scope read
+```
+
+Puedes buscar en Kairos, pero la sincronización no puede subir. Por defecto es lectura y escritura. Si cambias de idea, ejecuta otra vez `kairos-mem login` y después `kairos-mem sync --retry-rejected`.
+
+### Cerrar la sesión
+
+```sh
+kairos-mem logout
+```
+
+Revoca el token en Kairos y lo borra del equipo. Si el servidor no responde, lo borra del equipo igualmente y dice `"revoked":false`.
+
+## 3. Compruébalo
+
+```sh
+kairos-mem doctor --online
+```
+
+```text
+kairos-mem 1.0.0 · 1 aviso(s)
+proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
+sesión: activa hasta 2027-03-22T21:27:11Z
+memoria: 3 entrada(s), la última del 2026-12-22
+sincronización: 3 pendiente(s) · última nunca
+servidor: /v1/auth/me ok · MCP ok
+- el proyecto my-project tiene la captura apagada en Kairos y no admite entradas: quien lo administra la activa en el portal de Kairos
+```
+
+`--online` comprueba el token, el acceso al proyecto, la conexión y la captura del proyecto **en Kairos**. Un proyecto nuevo de Kairos la tiene apagada por defecto. Quien administra el proyecto la activa en el portal. Mientras tanto, las entradas esperan y no se pierden. Esta comprobación es nueva en la 1.1.
+
+## 4. Sincroniza
+
+Los hooks lo hacen al empezar y al terminar una sesión. Para hacerlo a mano:
+
+```sh
+kairos-mem sync
+```
+
+```json
+{"sent":3,"duplicates":0,"reconciled":0,"rejected":0,"rejections":[],"uncertain":0,"deleted":0,"pending":0,"stopped":null,"state":{"checked":3,"updated":0,"conflicts":0,"unknown":0,"omitted":0}}
+```
+
+| Campo | Significado |
+|---|---|
+| `sent` | Entradas subidas |
+| `duplicates` | Entradas que Kairos ya tenía |
+| `reconciled` | Subidas cuya respuesta se perdió, y que sí habían llegado |
+| `rejected`, `rejections` | Entradas que Kairos rechazó, y por qué (5 motivos distintos como mucho) |
+| `uncertain` | Subidas cortadas a medias. La pasada siguiente pregunta al servidor antes de enviarlas otra vez |
+| `deleted` | Borrados enviados |
+| `pending` | Entradas que quedan para otra pasada |
+| `stopped` | Por qué se detuvo antes del final, o `null` |
+| `state` | Lo que se trajo del portal, o `"unsupported"` |
+
+- Cada pasada sube 50 entradas como mucho. Si `pending` no es 0, repítela, o usa `--max` con hasta 1000.
+- **Termina con el código de salida 0 aunque `stopped` o `pending` tengan algo.** En un script, mira esos campos.
+- Una sincronización manual espera hasta 10 segundos a otra en segundo plano. Si esa no termina, responde `transient` (código de salida 5).
+
+### Qué vuelve del portal
+
+Si el servidor lo admite, la sincronización trae la validación, la sustitución y el borrado de las entradas que subiste. Una entrada borrada en el portal deja de aparecer en el contexto y en las búsquedas. El contenido editado en el portal solo sustituye al tuyo cuando resuelves un conflicto con `take-remote`. Las entradas de otros equipos no se descargan: búscalas con `--scope all`.
+
+## Conflictos
+
+Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
+
+`doctor` dice cuántos hay, pero no cuáles. Para listar sus ids, busca la carpeta del proyecto en la [carpeta de estado](privacy.es.md#dónde-están-los-ficheros) y ejecuta esto. El formato de ese fichero puede cambiar entre versiones:
+
+```sh
+node -e "const m=new Map();for(const l of require('fs').readFileSync(process.argv[1],'utf8').split('\n')){try{const e=JSON.parse(l);if(e.id)m.set(e.id,e)}catch{}}for(const e of m.values())if(e.sync?.conflict)console.log(e.id,e.title)" "<carpeta de estado>/store/<proyecto>/entries.jsonl"
+```
+
+Mira tu versión:
+
+```sh
+kairos-mem memory show <id>
+```
+
+Elige una de las dos:
+
+| Comando | Resultado |
+|---|---|
+| `kairos-mem sync --resolve <id> keep-local` | La tuya sube como versión nueva |
+| `kairos-mem sync --resolve <id> take-remote` | La de Kairos sustituye a la tuya |
+
+`take-remote` no puede traer una entrada borrada en Kairos, ni una cuyo contenido es demasiado grande. En ese caso, usa `keep-local`.
+
+## Entradas rechazadas
+
+Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcada como rechazada, y **no** se intenta otra vez sola. `doctor` muestra el motivo. Corrige la causa, por ejemplo el permiso en el proyecto, y ejecuta:
+
+```sh
+kairos-mem sync --retry-rejected
+```
+
+El rechazo por tener la captura apagada en Kairos es distinto: las entradas siguen pendientes y suben solas cuando se activa.
+
+## En CI
+
+Sin una persona que inicie sesión, usa una credencial que te da Kairos, en dos variables:
+
+```sh
+export KAIROS_MEM_RESOURCE=https://kairos.example.com
+```
+
+```sh
+export KAIROS_MEM_TOKEN="$MY_SECRET"
+```
+
+```sh
+kairos-mem sync
+```
+
+- Guarda la credencial en los secretos de tu CI. kairos-mem no la guarda ni la muestra.
+- El repositorio necesita `.kairos/project.json` con la misma dirección. Si no coincide, responde `resource_mismatch` (código de salida 4) y no envía nada.
+- Con estas variables no se usa una sesión guardada.
+- Si solo hay una, `status` y `sync` responden `usage` (código de salida 64).
+- `kairos-mem token` no entrega esta credencial.
+
+## Las herramientas de Kairos en el agente (MCP)
+
+La sincronización no necesita esto. Sirve para que el agente use directamente las herramientas de Kairos. Cada cliente inicia su propia sesión. El plugin no registra el servidor; hazlo una vez.
+
+Claude Code. Después escribe `/mcp` para iniciar sesión:
+
+```sh
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp
+```
+
+Codex:
+
+```sh
+codex mcp add kairos --url https://kairos.example.com/mcp
+```
+
+```sh
+codex mcp login kairos
+```
+
+OpenCode, dentro del proyecto enlazado:
+
+```sh
+kairos-mem setup --client opencode --yes
+```
+
+```sh
+opencode mcp auth kairos
+```
+
+## Desenlazar el proyecto
+
+Quita `url` y `project_id` de `.kairos/project.json`. El proyecto vuelve a la memoria local, con un almacén vacío: el anterior se queda en su carpeta y reaparece si enlazas otra vez el proyecto con el mismo servidor y el mismo id.

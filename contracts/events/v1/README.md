@@ -1,12 +1,14 @@
-# Eventos de captura de referencia (v1)
+[Español](README.es.md)
 
-Son los eventos exactos que `kairos-mem` envía a Kairos con `remember {event}`, generados a partir de entradas fijas por `scripts/golden-events.mjs`. Kairos los vendoriza con su commit y su sha256 para probar su ingesta contra lo que el cliente envía de verdad (plan de extracción, §2.3). Esta es la única dependencia en sentido inverso entre los dos repositorios.
+# Reference capture events (v1)
 
-| Fichero | Qué es |
+These are the exact events that `kairos-mem` sends to Kairos with `remember {event}`, generated from fixed entries by `scripts/golden-events.mjs`. Kairos vendors them with their commit and their sha256 to test its ingestion against what the client really sends (extraction plan, §2.3). This is the only dependency in the reverse direction between the two repositories.
+
+| File | What it is |
 |---|---|
-| `session-summary.remember.json` | Una sesión materializada: `event_type: summary`, `category: agent-session`, `structured` con `session-summary.v1` |
-| `session-changed.remember.json` | La misma sesión después de un cambio local: el mismo `item_id`, `version: 2` y un `event_id` nuevo |
-| `milestone.remember.json` | Un hito de custom-agents guardado con `memory save`: `category`, etiqueta de iniciativa y un `fact` de CA-70 que cita literalmente el `content` |
-| `forget.remember.json` | El olvido de la sesión ya subida: `event_type: delete`, el mismo `item_id`, la versión siguiente y sin el texto |
+| `session-summary.remember.json` | A materialized session: `event_type: summary`, `category: agent-session`, `structured` with `session-summary.v1` |
+| `session-changed.remember.json` | The same session after a local change: the same `item_id`, `version: 2` and a new `event_id` |
+| `milestone.remember.json` | A custom-agents milestone saved with `memory save`: `category`, initiative tag and a CA-70 `fact` that quotes `content` literally |
+| `forget.remember.json` | The forgetting of the session already uploaded: `event_type: delete`, the same `item_id`, the next version and without the text |
 
-Los identificadores son deterministas (`uuid('kairos:event:'+clave)` y `uuid('kairos:item:'+clave)`, como el cliente 0.4). `npm test` comprueba que estos ficheros están al día con el código.
+The identifiers are deterministic (`uuid('kairos:event:'+key)` and `uuid('kairos:item:'+key)`, like the 0.4 client). `npm test` checks that these files are up to date with the code.

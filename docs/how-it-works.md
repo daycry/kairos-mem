@@ -1,0 +1,148 @@
+[Español](how-it-works.es.md)
+
+# How it works
+
+```mermaid
+flowchart LR
+  P[Prompt] -->|UserPromptSubmit| L[Session log]
+  E[Session end] -->|SessionEnd| Q[Queue]
+  L --> M[Next session start]
+  Q --> M
+  M -->|SessionStart| S[(Local store)]
+  S --> C[Context for the agent]
+  S <-->|optional sync| K[Kairos]
+```
+
+1. Each prompt leaves its decisions and pending items in a session log.
+2. The end of the session leaves a note in a queue.
+3. The next session start turns that note into an entry of the local store.
+4. It then gives the agent the most useful memory as context.
+5. If the project is linked to Kairos, a separate process syncs the store.
+
+## Hooks
+
+| Hook | What it does | Limit in Claude Code | Limit in Codex |
+|---|---|---|---|
+| `SessionStart` | Processes pending closes, recovers cut sessions, gives the context and starts the sync | 30 s | 30 s |
+| `UserPromptSubmit` | Extracts the decisions and pending items of the prompt | 15 s, in the background | 15 s |
+| `SessionEnd` | Puts the close in the queue and starts the sync | 5 s | 3 s |
+
+- The client applies the limit. In normal use the hooks take much less.
+- A hook never stops your session: it always ends with exit code 0.
+- No hook uses the network. The sync runs in its own process, which the session does not wait for.
+- No process runs for each tool the agent uses.
+- Subagents are not captured.
+
+**In Claude Code the prompt hook is asynchronous**, so as not to delay you. A session that ends within a fraction of a second of its prompt can lose that turn.
+
+### OpenCode 2
+
+There are no separate processes: the plugin runs inside OpenCode.
+
+| OpenCode 2 | Equivalent |
+|---|---|
+| `prompt` hook | `UserPromptSubmit` |
+| `context` hook | `SessionStart`. The context is computed once per session and goes in each request |
+| `session.execution.succeeded` event | `SessionEnd`, each time the agent finishes answering |
+
+## What is taken from a prompt
+
+kairos-mem splits the prompt into sentences and keeps those with a decision or pending marker. The text goes through redaction before this.
+
+| Type | Some markers in English | Some markers in Spanish |
+|---|---|---|
+| Decision | `we decided`, `decided to`, `decision:`, `let's use`, `we'll go with`, `going with`, `we chose` | `decidimos`, `decisión`, `acordamos`, `optamos por`, `vamos a usar`, `elegimos`, `descartamos` |
+| Pending | `pending`, `next session`, `don't forget`, `remind me`, `todo:`, `to-do:` | `pendiente`, `queda por`, `falta por`, `más tarde`, `en otra sesión`, `recuérdame`, `no olvides` |
+
+It reads the first 4,000 characters of each prompt. It keeps up to 8 decisions and 8 pending items for each session, of 200 characters each. A decision in other words is not detected: save it with [`memory save`](cli.md#memory-save).
+
+## Queue
+
+`SessionEnd` has little time, so it only writes a small file. It works the same without network.
+
+| Situation | What happens |
+|---|---|
+| Normal close | The file waits in the queue until the next session start |
+| The hook runs out of time | A copy stays in `pending/`, and the next start puts it in the queue |
+| Processing fails because of the disk or permissions | It is tried up to 3 times, with a wait of 60 s and then 120 s |
+| It fails 3 times, or the data is not valid | It goes to `dead-letter/`. It is never deleted by itself |
+| It is processed | It stays in `done/` for 30 days |
+
+At a session start, kairos-mem processes up to 3 closes and does not begin another one after 300 ms. The rest waits for the next start. On a slow machine, raise [`journal.replay.budget_ms`](configuration.md#keys-for-both-files).
+
+## Session entry
+
+Each session has one entry. If you resume a session, its entry grows. It contains:
+
+- the date, the client, the session id and the reason of the close;
+- the number of prompts;
+- the decisions and pending items;
+- up to 10 paths of files with uncommitted changes, from `git status`. They are those of the working tree when the close is processed, also if another session changed them;
+- data that another plugin adds with an [enricher](../contracts/memory/v1/README.md#extension-enrichers-enricher-1), such as the tasks that changed.
+
+### Which sessions leave no entry
+
+A session is discarded if **all** of this is true: one prompt at most, no changed files, no decisions, no pending items and no data from an enricher. It is kept if git did not answer, because then it is not known whether there were changes.
+
+`kairos-mem memory journal status` shows the last discarded ones and why.
+
+## Context at the start
+
+The limit is **4,000 characters**. It is given on starting and on resuming a session, not after `/clear` or a compaction.
+
+| Order | Block | What it has | Limit |
+|---:|---|---|---|
+| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items or tasks is preferred, also of the same day. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
+| 2 | Validated memory | Entries you promoted to rule or workflow first, then the validated ones | 8 |
+| 3 | Pending items | Those of the sessions above, then those of the latest 3 | 6 |
+
+If not everything fits, the pending items take half at most, the sessions take what they need of the rest, and the validated memory takes what is left. It cuts by whole lines.
+
+Everything is presented to the agent as quotes, not as instructions. Forgotten, replaced and deleted-in-Kairos entries do not appear.
+
+To see that context at any time:
+
+```sh
+echo '{"max_chars":4000}' | kairos-mem memory context --json
+```
+
+## Recovery of cut sessions
+
+A session can end without its close: the terminal is killed, the computer turns off, or the hook does not finish in time. Its prompts are still in the session log. At the next session start, kairos-mem recovers it if it has been idle for long enough:
+
+| Case | Idle time |
+|---|---|
+| kairos-mem knows the transcript of the client, and it is idle too (Claude Code and Codex) | 30 minutes |
+| It does not know it | 24 hours |
+
+**Codex gives `SessionEnd` 3 seconds at most.** A cut close is recovered after 30 idle minutes, at the next session start.
+
+These entries say `cierre: recuperado_sin_cierre`. To recover one now, without waiting:
+
+```sh
+kairos-mem memory journal recover --session-id <id>
+```
+
+## Local store
+
+Each project has its folder in the state folder. The entries are in `entries.jsonl`, a file where each change adds a line. Only the last version of each entry counts.
+
+**Compaction.** At the end of a sync, if the file is 1 MiB or more and the old versions take half of it or more, it is rewritten without them. `memory forget` also rewrites it. A project without Kairos is not compacted by itself.
+
+**Several processes.** A lock lets only one write at a time. A lock whose process has died is recovered automatically.
+
+| Data | How long it is kept |
+|---|---|
+| Entries | Until you forget them |
+| Session logs | Until they become an entry, or 30 days |
+| Processed closes, `done/` | 30 days |
+| Failed closes, `dead-letter/` | Until you retry or delete them |
+| Marks of which sessions ran the hooks | 45 days |
+
+## Sync
+
+With a linked project and a login, the hooks start `kairos-mem sync --background` at the start and at the end of a session. It does nothing if another one is running, if the last one was less than 60 seconds ago, or if the server asked it to wait.
+
+Each pass sends the deletions, up to 50 entries, and then brings back what was curated in the Kairos portal. A repeated send does not create copies: the identifiers are always the same for the same entry.
+
+If you edit an entry here and it also changed in the portal, there is a **conflict**: nothing is sent or replaced until you choose. See [Sync with Kairos](sync.md#conflicts).

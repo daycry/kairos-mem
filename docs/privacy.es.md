@@ -1,0 +1,129 @@
+[English](privacy.md)
+
+# Privacidad
+
+kairos-mem trabaja en tu equipo. No tiene telemetría. Solo habla con el servidor de Kairos que configures, y solo si enlazas el proyecto e inicias sesión.
+
+## Qué se captura y qué no
+
+| Se guarda | No se guarda |
+|---|---|
+| Frases de tus mensajes con una decisión o un pendiente: hasta 8 de cada por sesión, de 200 caracteres | El resto de tus mensajes |
+| Número de mensajes, fecha, cliente e id de la sesión | Las respuestas del modelo |
+| Rutas de hasta 10 ficheros con cambios sin confirmar | El contenido de tus ficheros |
+| Ruta de la carpeta de trabajo y de la transcripción del cliente | El contenido de la transcripción: nunca se abre |
+| Lo que guardas con `memory save` | Lo que hacen las herramientas del agente |
+| | Los mensajes que el modelo escribe a sus subagentes |
+
+Las frases son **citas literales** de lo que escribiste. Están en el almacén local, y van a Kairos si sincronizas.
+
+## Redacción de secretos
+
+Antes de escribir en el disco, el texto pasa por un filtro que sustituye los secretos por `[REDACTED]`. Busca formatos conocidos, por ejemplo:
+
+- valores con nombre de secreto: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
+- tokens de acceso y cadenas que parecen aleatorias;
+- claves privadas, credenciales en direcciones y en comandos como `curl`, `mysql` o `docker login`.
+
+Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados. Si el filtro no puede analizar un texto, lo sustituye entero.
+
+**Ningún filtro lo detecta todo.** Una contraseña en una frase corriente puede pasar. No escribas secretos en un mensaje. Si alguno se guarda, [olvida la entrada](#borrar-una-entrada) y cambia el secreto.
+
+## La etiqueta `<private>`
+
+| Dónde la escribes | Qué pasa |
+|---|---|
+| En un mensaje | El mensaje **entero** no se captura. El resto de la sesión sí |
+| En `memory save` o `memory correct` | Se quita el bloque. Sin etiqueta de cierre, se quita todo lo que sigue |
+
+```text
+<private>The client is Example Ltd.</private> We decided to use SQLite.
+```
+
+De este mensaje no se captura nada. La etiqueta solo afecta a kairos-mem: el cliente y el modelo siguen recibiendo el texto.
+
+## Dónde están los ficheros
+
+Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kairos-mem` o `~/.local/state/kairos-mem` en Linux y macOS.
+
+| Lugar | Qué tiene |
+|---|---|
+| `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización |
+| `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola |
+| `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
+| `auth-me/` | Permisos de tu token en Kairos. Ni el token ni tu nombre |
+| `~/.kairos/tokens/` | El token de `kairos-mem login` |
+| `~/.kairos/install.json` | Dónde está instalado kairos-mem |
+| `~/.kairos/config.json` | Tus ajustes, si lo creaste |
+
+`<proyecto>` es `<project_id>--<código>` con enlace, o `local-<código>` sin él. `meta.json`, en cada carpeta de `store/`, dice qué proyecto es.
+
+### Permisos
+
+En Linux y macOS, los ficheros de la memoria, la cola y el token son solo para tu usuario (`0600`). En Windows, el fichero del token recibe un permiso solo para tu usuario; los demás heredan los de tu carpeta de perfil. Si otros usuarios pueden leer el token, kairos-mem no lo usa y pide iniciar sesión otra vez.
+
+Los ficheros **no están cifrados**. Quien pueda leer los ficheros de tu usuario puede leer la memoria. Si la carpeta de estado o `~/.kairos/tokens` está en una carpeta sincronizada, como OneDrive o Dropbox, `doctor` te avisa.
+
+## Qué va a Kairos, y cuándo
+
+Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y una sesión iniciada (o una credencial de CI). Entonces:
+
+| Qué | Cuándo |
+|---|---|
+| Entradas de sesión: decisiones, pendientes, rutas de ficheros, fechas, cliente, id de la sesión y avisos | Al empezar y terminar una sesión, o con `kairos-mem sync` |
+| Entradas de `memory save`: título, cuerpo, categoría, etiquetas, referencias y relaciones | Igual |
+| Borrado de una entrada ya subida, sin su texto | Igual |
+| Identificadores de entradas, para preguntar por su estado | Igual |
+| Texto de una búsqueda | Solo con `--scope all` o `--scope server` |
+| Lo que pasas a `kairos-mem call` | Cuando lo ejecutas. **Se envía tal cual, sin redacción** |
+
+Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memoria viajan sin cifrar: úsalo solo en tu propio equipo.
+
+La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revísala antes con `kairos-mem memory search`.
+
+Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
+
+## Borrar una entrada
+
+```sh
+kairos-mem memory forget <id> --confirm
+```
+
+Reescribe el almacén sin ninguna versión de su texto. Si la entrada estaba en Kairos, la siguiente sincronización la borra allí. Para hacerlo ahora:
+
+```sh
+kairos-mem sync
+```
+
+Si la sesión sigue en marcha, sus próximos mensajes crean una entrada nueva.
+
+## Borrarlo todo
+
+Sigue el orden: el token hace falta para borrar en Kairos.
+
+1. **En Kairos**, si sincronizaste. Olvida las entradas una a una y ejecuta `kairos-mem sync`, o bórralas en el portal. Borrar las carpetas locales no borra nada en el servidor.
+2. Cierra la sesión con Kairos. Revoca el token y lo borra del equipo:
+
+   ```sh
+   kairos-mem logout
+   ```
+
+3. [Desinstala](getting-started.es.md) el plugin, o quita los hooks del cliente.
+4. Borra la carpeta de estado.
+
+   Linux y macOS:
+
+   ```sh
+   rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/kairos-mem"
+   ```
+
+   Windows, en PowerShell:
+
+   ```powershell
+   Remove-Item -Recurse -Force "$env:LOCALAPPDATA\kairos-mem"
+   ```
+
+5. Borra `~/.kairos`. Otros plugins pueden haber registrado enriquecedores en `~/.kairos/enrichers`.
+6. Borra `.kairos/project.json` en cada proyecto, y las copias `*.kairos-mem-*.bak` que hay junto a la configuración de tus clientes.
+
+Para borrar un solo proyecto, busca su carpeta con `meta.json`, y bórrala en `store/` y en `journal/`.

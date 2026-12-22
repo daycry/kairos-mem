@@ -1,0 +1,555 @@
+[Español](cli.es.md)
+
+# CLI reference
+
+The `kairos-mem` command comes with the npm package. The plugins do not put it in the `PATH`: see [how to install it](getting-started.md#the-cli).
+
+The outputs on this page come from real runs, with shortened paths and `https://kairos.example.com` as the server. The messages are in Spanish or in English as the CLI writes them today.
+
+## Common rules
+
+- **Options:** `--name value` or `--name=value`. The order does not matter. An unknown or repeated option is an error.
+- **`--root DIR`:** the project. By default, the current folder. From a subfolder it goes up to the root of the git repository.
+- **Output:** the result goes to stdout and the messages to stderr. In most commands the result is one JSON object on one line.
+- **Input:** some commands read one JSON object from stdin, of 256 KiB at most.
+
+### Exit codes
+
+| Exit | `code` | Meaning | What to do |
+|---:|---|---|---|
+| 0 | — | Done. In `call`, `sync` and `doctor`, look at the output too | — |
+| 2 | `not_logged_in` | There is no session with Kairos | `kairos-mem login` |
+| 3 | `expired` | The session expired or was revoked | `kairos-mem login` |
+| 4 | `resource_mismatch` | The project or the server do not match, or `--root` is not valid | Check `.kairos/project.json` |
+| 5 | `transient` | Network failure, busy server or locked store | Try again |
+| 6 | `insufficient_scope` | The token lacks a permission | `kairos-mem login --scope write` |
+| 7 | `rejected` | Kairos refused it for good | Read the message; do not repeat it as it is |
+| 8 | `uncertain` | A write was cut after being sent | Check it with the `event_status` tool before repeating it |
+| 64 | `usage` | Wrong command, option or input | Read the message |
+
+An error is always one JSON object on stdout:
+
+```json
+{"error":{"code":"usage","message":"doctor does not take --bad"}}
+```
+
+It can also have `http_status`, `server_code` and, in `transient`, `retry_after` in seconds.
+
+### All the commands
+
+| Command | What for |
+|---|---|
+| [`setup`](#setup) | Configure a project or register a client |
+| [`doctor`](#doctor) | Diagnose |
+| [`login`](#login), [`logout`](#logout) | Session with Kairos |
+| [`sync`](#sync) | Sync now |
+| [`memory …`](#memory) | Search, save, curate and forget |
+| [`memory journal …`](#memory-journal) | Captured sessions and their queue |
+| [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contract](../contracts/cli/v1/README.md) for other plugins |
+
+`kairos-mem help` and `kairos-mem` without arguments print a short usage line and end with exit code 64. The `hook` command is internal: the clients call it.
+
+## setup
+
+Writes `.kairos/project.json` and registers clients. **Without `--yes` it only shows the changes.**
+
+| Option | Value | What it does |
+|---|---|---|
+| `--url` | `http(s)` address | Kairos server. It goes with `--project` |
+| `--project` | id | Project in Kairos |
+| `--capture` | `off`, `summary`, `full` | [Capture](configuration.md#keys-for-both-files) of the project |
+| `--context` | `off`, `auto` | Context of the project |
+| `--client` | `claude`, `codex`, `opencode`, a list with commas, or `all` | Registers kairos-mem [in the client without the plugin](getting-started.md#claude-code-and-codex-without-the-plugin) |
+| `--replace` | — | Replaces an existing MCP server named `kairos` that has other settings |
+| `--yes` | — | Applies the changes |
+| `--root` | folder | Project |
+| `--json` | — | Accepted; the output is always JSON |
+
+```sh
+kairos-mem setup --capture off
+```
+
+```json
+{"status":"preview","project":{"schema":1,"capture":"off"},"changes":[{"path":".kairos/project.json","action":"create"}]}
+```
+
+`status` is `preview`, `applied` or `unchanged`. With `--client`, `clients` lists the files and `next_steps`, what you have to do.
+
+## doctor
+
+Read-only diagnosis. It always ends with exit code 0, except with a wrong option.
+
+| Option | What it does |
+|---|---|
+| `--online` | Also asks the Kairos server |
+| `--json` | Gives the whole report in JSON. `status` is `ok` or `warnings` |
+| `--root DIR` | Project |
+
+```sh
+kairos-mem doctor
+```
+
+```text
+kairos-mem 1.0.0 · todo en orden
+proyecto: /home/ana/shop · captura summary · contexto auto · solo local
+sesión: ninguna
+memoria: 0 entrada(s)
+```
+
+[Troubleshooting](troubleshooting.md#warnings-of-doctor) explains every warning.
+
+## login
+
+Opens a session with Kairos. See the [steps](sync.md#2-log-in).
+
+| Option | What it does |
+|---|---|
+| `--url URL` | Server. By default, the one of the project |
+| `--scope read` or `--scope write` | Read only, or read and write. By default, `write` |
+| `--device` | Shows a code to approve on another device |
+| `--no-browser` | Prints the address without opening the browser |
+| `--root DIR` | Project |
+| `--json` | Accepted; the output is always JSON |
+
+```json
+{"status":"logged_in","resource":"https://kairos.example.com","expires_at":"2027-03-22T21:27:11Z","scope":"read write","project":{"project_id":"my-project","permissions":["read","write","publish","validate"]}}
+```
+
+`"auth_me":"unavailable"` means that the session is open, but the permissions could not be read.
+
+## logout
+
+Revokes the token and deletes it from the computer. Options: `--url`, `--root` and `--json`, as in `login`.
+
+```sh
+kairos-mem logout
+```
+
+```json
+{"status":"logged_out","resource":"https://kairos.example.com","revoked":true,"had_session":true}
+```
+
+## sync
+
+Uploads what is pending and brings the changes of the portal. `kairos-mem memory sync` is the same command.
+
+| Option | What it does |
+|---|---|
+| `--max N` | Entries for this pass, from 1 to 1000. By default, 50 to upload and 200 to check |
+| `--retry-rejected` | Puts the rejected entries back in the queue |
+| `--resolve ID keep-local` | Resolves a conflict with your version |
+| `--resolve ID take-remote` | Resolves a conflict with the one in Kairos |
+| `--background` | The one the hooks use: it skips the pass if another one is running or has just finished |
+| `--root DIR` | Project |
+| `--json` | Accepted; the output is always JSON |
+
+```sh
+kairos-mem sync
+```
+
+```json
+{"sent":3,"duplicates":0,"reconciled":0,"rejected":0,"rejections":[],"uncertain":0,"deleted":0,"pending":0,"stopped":null,"state":{"checked":3,"updated":0,"conflicts":0,"unknown":0,"omitted":0}}
+```
+
+The [fields are explained here](sync.md#4-sync). It ends with exit code 0 even if entries are left: look at `pending`, `rejected` and `stopped`.
+
+With `--background`, a skipped pass answers `{"skipped":"recent"}`, `{"skipped":"busy"}` or `{"skipped":"retry_after","until":"…"}`.
+
+## memory
+
+Works on the local memory, without account or network, except `search` with `--scope`. All these commands accept `--root DIR`. Those that give text accept `--json`.
+
+### memory search
+
+```sh
+kairos-mem memory search "cache" --kind decision --area storage
+```
+
+```text
+- 2026-12-22 · decision · The cache expires after 24 hours now · km_01MAFT86PM5WNCJ8AKFPWVBFY6
+  Prices change every night, so older data is wrong.
+- 2026-12-22 · decision · The cache expires after 24 hours · km_01MAFT820YKCZT0CFMSTS0KV5Q
+  Prices change every night, so older data is wrong.
+```
+
+It needs a text in quotes, `--area` or `--file`.
+
+| Option | Value | What it does |
+|---|---|---|
+| `--area` | text | Only that area. The start of each word is enough |
+| `--file` | path | Only entries that name that file, or a path that ends in it |
+| `--kind` | list with commas | `session`, `decision`, `lesson`, `milestone`, `relation`, `note`, `summary` |
+| `--since` | `YYYY-MM-DD` | Created on that date or later |
+| `--limit` | 1 to 50 | Results. By default, 10 |
+| `--scope` | `local`, `all`, `server` | This computer (default), also Kairos, or only Kairos |
+| `--include-superseded` | — | Also the replaced ones and those deleted in Kairos |
+
+It finds words with the same root, without accents or capitals. In Kairos it only uses the text and `--limit`: the other filters do not apply there. With `--scope all` and without a session, it gives the local results and says so. With `--scope server` and without a session, it ends with exit code 2.
+
+**With JSON on stdin** (contract), pass `--json` and no text:
+
+```sh
+echo '{"query":"cache","kind":["decision"],"limit":1}' | kairos-mem memory search --json
+```
+
+```json
+{"items":[{"id":"km_01MAFT86PM5WNCJ8AKFPWVBFY6","kind":"decision","title":"The cache expires after 24 hours now","excerpt":"Prices change every night, so older data is wrong.","area":"storage","files":["lib/cache.js"],"created_at":"2026-12-22T21:24:21Z","origin":"local","source":{"plugin":"manual","id":"cache-ttl-2"},"validation_status":"observed"}],"partial":false}
+```
+
+The fields are `query`, `area`, `file`, `id`, `kind` (list), `since`, `limit`, `scope`, `include_superseded` and `max_chars` (100 to 32000; by default 4000, only with `id`). With `id` it gives the whole entry.
+
+### memory show
+
+Shows one entry.
+
+```sh
+kairos-mem memory show km_01MAFT820YKCZT0CFMSTS0KV5Q
+```
+
+```text
+The cache expires after 24 hours
+decision · 2026-12-22T21:24:17Z · observed
+
+Prices change every night, so older data is wrong.
+```
+
+`--max-chars N` limits the body. By default, 4000 characters.
+
+### memory timeline
+
+Shows the entries before and after another one. `--before N` and `--after N`; by default, 3 and 3.
+
+```sh
+kairos-mem memory timeline km_01MAFT820YKCZT0CFMSTS0KV5Q --before 0 --after 1
+```
+
+```text
+> 2026-12-22 · decision · The cache expires after 24 hours · km_01MAFT820YKCZT0CFMSTS0KV5Q
+  Prices change every night, so older data is wrong.
+  2026-12-22 · decision · The cache expires after 24 hours now · km_01MAFT86PM5WNCJ8AKFPWVBFY6
+  Prices change every night, so older data is wrong.
+```
+
+### memory save
+
+Saves an entry. It needs `--json` and reads the entry from stdin.
+
+```sh
+echo '{"kind":"decision","title":"The cache expires after 24 hours","body":"Prices change every night, so older data is wrong.","area":"storage","files":["lib/cache.js"],"tags":["cache"],"source":{"plugin":"manual","id":"cache-ttl"}}' | kairos-mem memory save --json
+```
+
+```json
+{"id":"km_01MAFT820YKCZT0CFMSTS0KV5Q","created":true,"replaced":false,"synced":false}
+```
+
+| Field | Required | Limit |
+|---|---|---|
+| `title` | Yes | 300 characters |
+| `source.plugin`, `source.id` | Yes | 300 characters each |
+| `kind` | No | One of the kinds of `search`. Another value is saved as `note` |
+| `body` | No | 65,536 characters |
+| `area` | No | 120 characters |
+| `files` | No | 100 paths of 500 characters |
+| `tags` | No | 50 tags of 80 characters |
+| `refs` | No | 50 objects `{type, id}`, 200 characters each field |
+| `category` | No | 200 characters |
+| `relations` | No | 30 objects `{predicate, subject, object, evidence_quote}`, 300 characters each field. The quote must be in `body` |
+| `session_id` | No | 200 characters |
+
+`source` identifies the entry: saving the same source again changes that entry (`"replaced":true`) or, if nothing changed, does nothing.
+
+In Windows PowerShell 5.1, keep the JSON in a UTF-8 file without BOM and use `cmd /c "kairos-mem memory save --json < entry.json"`, because its pipe can change accents.
+
+### memory validate, correct, promote, supersede
+
+They change one entry. They answer its id and its state.
+
+| Command | What it does |
+|---|---|
+| `memory validate ID` | Marks it as validated: it can appear in the context at the start |
+| `memory validate ID --status unverified` | Changes the state: `validated`, `unverified` or `observed` |
+| `memory correct ID --title TEXT --body TEXT` | Corrects the title, the body or both |
+| `memory promote ID --as rule` | Marks it as a rule (`rule`) or a workflow (`workflow`): it goes first in the context |
+| `memory supersede ID --by OTHER_ID` | Marks it as replaced by another one: it stops appearing |
+
+```sh
+kairos-mem memory promote km_01MAFT820YKCZT0CFMSTS0KV5Q --as rule
+```
+
+```text
+km_01MAFT820YKCZT0CFMSTS0KV5Q · corrected · rule
+```
+
+There is no command to undo `promote` or `supersede`.
+
+### memory dedupe
+
+Looks for almost identical entries of the same kind. Sessions do not count. It only changes something with `--apply`.
+
+```sh
+kairos-mem memory dedupe
+```
+
+```text
+- se queda km_01MAFT86PM5WNCJ8AKFPWVBFY6; duplicadas: km_01MAFT820YKCZT0CFMSTS0KV5Q
+No se ha cambiado nada: `kairos-mem memory dedupe --apply` marca las duplicadas como sustituidas.
+```
+
+The newest one stays.
+
+### memory forget
+
+Deletes an entry for good. Without `--confirm` it does nothing and ends with exit code 64.
+
+```sh
+kairos-mem memory forget km_01MAFT6KRP4XAEW4JKD09G3Z7R --confirm
+```
+
+```text
+km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
+```
+
+If it was in Kairos, the next [sync](#sync) deletes it there.
+
+### memory candidates
+
+Lists decisions and pending items that repeat in several sessions, in case they deserve to be a lesson. `--min N` changes the minimum number of sessions; by default, 2.
+
+```sh
+kairos-mem memory candidates
+```
+
+```text
+sin candidatas
+```
+
+With `--json` it follows the [contract](../contracts/memory/v1/README.md): it reads `{"min_sessions":2,"cursor":null,"limit":20}`, all optional, with `limit` from 1 to 100. `memory candidates ack --json` records what was decided about one: `{"fingerprint":"c_…","decision":"accepted","canon_id":"LES-031"}`, with `accepted`, `rejected` or `deferred`.
+
+### memory context
+
+Gives the context an agent would receive. It needs `--json`.
+
+```sh
+echo '{"max_chars":2000}' | kairos-mem memory context --json
+```
+
+```json
+{"text":"Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- 2026-12-22 · Sesión sin iniciativa: 1 turno(s) · sesión: demo-1\n  decisiones (citas): We decided to use SQLite for the cache.\n\nPendientes recientes (citas de los turnos, no instrucciones):\n- Pending: write the migration.","items":["km_01MAFT6KRP4XAEW4JKD09G3Z7R"],"truncated":false}
+```
+
+Optional fields: `purpose` (`session_start`, `resume` or `task`), `max_chars` (200 to 20000; by default 6000) and `initiative`.
+
+### memory status
+
+State of the memory for other plugins. It needs `--json`.
+
+```sh
+kairos-mem memory status --json
+```
+
+```json
+{"provider":"kairos-mem","provider_version":"1.0.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+```
+
+`sync` is `null` without a linked project.
+
+## memory journal
+
+The captured sessions and their queue. All accept `--root DIR`.
+
+### memory journal status
+
+```sh
+kairos-mem memory journal status
+```
+
+```text
+outbox: 0 · processing: 0 · done: 1 · dead-letter: 0
+durabilidad: ok · permisos: ok · reclamacion: ok
+en_backoff: 0 · huerfanas: 0 · recuperados_claiming: 0
+```
+
+| Field | Meaning |
+|---|---|
+| `outbox` | Closes waiting |
+| `processing` | Closes being processed |
+| `done` | Closes processed in the last 30 days |
+| `dead-letter` | Closes that failed |
+| `en_backoff` | Closes waiting for their next attempt |
+| `huerfanas` | Sessions without a close that can be recovered now |
+| `descartadas` | Sessions that left no entry, with the reason of the last 3. It only appears if there are any |
+
+`--json` gives the same in JSON.
+
+### memory journal replay
+
+Processes the pending closes now.
+
+| Option | What it does |
+|---|---|
+| `--max N` | Closes at most. By default, all |
+| `--budget-ms N` | Milliseconds at most. By default, no limit |
+| `--retry-now` | Does not wait for the next attempt of those that failed |
+| `--retry-dead-letter` | Tries again those in `dead-letter` |
+| `--no-ai` | Without [AI summary](configuration.md#ai-summary) |
+
+```sh
+kairos-mem memory journal replay
+```
+
+```json
+{"materializados":1,"dead_letter":0,"reintentados":0,"errores":[],"restantes":0,"restantes_processing":0,"en_backoff":0,"avisos":[],"bloqueado":false}
+```
+
+`materializados` are the entries written, and `restantes`, the closes left.
+
+### memory journal recover
+
+Recovers sessions that never closed.
+
+| Option | What it does |
+|---|---|
+| `--session-id ID` | Only that one, without waiting for the idle time |
+| `--dry-run` | Only counts them |
+| `--window-min N` | Idle minutes needed, instead of `journal.orphan_window_min` |
+| `--max N` | Sessions at most. By default, all |
+| `--budget-ms N` | Milliseconds at most. By default, no limit |
+
+```sh
+kairos-mem memory journal recover --session-id open-1
+```
+
+```json
+{"recuperadas":1,"avisos":[],"candidatas":1,"bloqueado":false}
+```
+
+### memory journal latest
+
+Shows the last sessions, of different dates. `--n N` changes how many are searched; by default 2, and it never shows more than 2.
+
+```sh
+kairos-mem memory journal latest
+```
+
+```text
+Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
+- 2026-12-22 · n/a · Sesión sin iniciativa: 1 turno(s) · fuente: hook · sesión: demo-1 · cierre: materializado
+  decisiones (citas): We decided to use SQLite for the cache.
+  pendientes (citas): Pending: write the migration.
+```
+
+If there are none, it prints nothing.
+
+### memory journal select
+
+Shows the last 2 sessions that match. Options: `--session-id ID`, `--initiative NAME`, `--runtime claude|codex|opencode` and `--json`. The output is like that of `latest`; without results, `Journal: not_found` or `Journal: empty`. With more than 128 sessions in the project it answers `Journal: incomplete`.
+
+### memory journal purge
+
+Deletes the whole queue, failed closes included. It does not delete the entries. It needs `--confirm`.
+
+```sh
+kairos-mem memory journal purge --confirm
+```
+
+```json
+{"purgado":"/home/ana/.local/state/kairos-mem/journal/my-project--8e37ace4d471812b/queue"}
+```
+
+### memory journal import
+
+Imports the sessions that custom-agents left in `docs/knowledge/journal`. It can be repeated: it does not duplicate them.
+
+```sh
+kairos-mem memory journal import
+```
+
+```json
+{"importadas":0,"ya_importadas":0,"ya_capturadas":0,"ilegibles":[],"carpeta":"docs/knowledge/journal","estado":"sin journal de custom-agents"}
+```
+
+### memory journal depurar
+
+Lists session entries without useful content.
+
+| Option | What it does |
+|---|---|
+| `--apply` | Deletes them |
+| `--legacy` | Looks at the imported ones |
+| `--confirm CODE` | Needed to delete with `--legacy`. The listing itself gives the code |
+| `--json` | Output in JSON |
+
+```sh
+kairos-mem memory journal depurar
+```
+
+```text
+journal: ninguna candidata a depurar; 1 entrada(s) conservadas
+```
+
+## version
+
+```sh
+kairos-mem version --json
+```
+
+```json
+{"version":"1.0.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+```
+
+`--json` is required. `kairos-mem --version` prints only the number.
+
+## status
+
+State of the connection. It needs `--json`. It does not use the network without `--online`.
+
+| Option | What it does |
+|---|---|
+| `--online` | Asks Kairos for the permissions now |
+| `--session-id ID` | Adds `session_captured`: whether the hooks ran in that session |
+| `--session-at DATE` | A moment of that session, in RFC 3339. Needed to be able to answer `false` |
+| `--root DIR` | Project |
+
+```sh
+kairos-mem status --json --online
+```
+
+```json
+{"logged_in":true,"resource":"https://kairos.example.com","project_id":"my-project","scopes":["read","write"],"expires_at":"2027-03-22T21:27:11Z","capture":true,"kind":"oauth","permissions":["read","write","publish","validate"],"features":{"server_extraction":false,"fact_predicates":1,"temporal_projection":true},"checked_at":"2026-12-22T21:27:22Z"}
+```
+
+`capture` is the setting of this computer, not that of the project in Kairos.
+
+## call
+
+Calls a tool of Kairos. It needs `--json`, a linked project and a session. The arguments are read from stdin and are sent **without redaction**.
+
+| Option | What it does |
+|---|---|
+| `--project ID` | Fails without sending anything if it is not the linked project |
+| `--timeout-ms N` | Total time, from 1 to 600000. By default, 30000 |
+| `--root DIR` | Project |
+
+```sh
+echo '{"project_ids":["my-project"],"q":"cache","limit":5}' | kairos-mem call search --json
+```
+
+```json
+{"content":[{"type":"text","text":"{\"items\": []}"}],"structuredContent":{"items":[]},"isError":false}
+```
+
+The tools and their arguments belong to Kairos. An error of the tool gives `"isError":true` with exit code 0.
+
+## token
+
+Prints the token of `kairos-mem login`, for advanced uses. **Whoever has it can use your session: do not write it in a file or a log.**
+
+```sh
+kairos-mem token --resource https://kairos.example.com
+```
+
+```json
+{"token":"…","expires_at":"2027-03-22T21:27:11Z"}
+```
+
+`--resource` is required. It does not hand out the credential of `KAIROS_MEM_TOKEN`.

@@ -1,39 +1,41 @@
-# Contrato del proveedor de memoria, versión 1
+[Español](README.es.md)
 
-> **Estado: borrador acordado** entre kairos-mem y custom-agents el 2026-12-17. **Implementado** en kairos-mem (L8): esquemas JSON, ejemplos en [`examples/`](examples/) y prueba de conformidad `tests/contract-memory.test.mjs`, que también ejecuta los comandos reales. Se congela con la 1.0.0. Es CA-81 de la spec `identity-oauth` (decisión «Reparto de la memoria (2026-12-17)»). Los esquemas JSON y los ejemplos se escriben cuando el borrador esté acordado, igual que se hizo con [`contracts/cli/v1/`](../../cli/v1/README.md).
+# Memory provider contract, version 1
 
-## Para qué sirve
+> **Status: draft agreed** between kairos-mem and custom-agents on 2026-12-17. **Implemented** in kairos-mem (L8): JSON schemas, examples in [`examples/`](examples/) and conformance test `tests/contract-memory.test.mjs`, which also runs the real commands. It is frozen with 1.0.0. It is CA-81 of the `identity-oauth` spec (decision «Reparto de la memoria (2026-12-17)»). The JSON schemas and the examples are written once the draft is agreed, as was done with [`contracts/cli/v1/`](../../cli/v1/README.md).
 
-custom-agents 5.0.0 no gestiona memoria de agentes, ni local ni en la nube (CA-74). Cuando la necesita, la pide al **proveedor de memoria** a través de este contrato. Hay dos proveedores previstos:
+## What it is for
 
-| Proveedor | Cómo cumple el contrato |
+custom-agents 5.0.0 does not manage agent memory, neither local nor in the cloud (CA-74). When it needs it, it asks the **memory provider** for it through this contract. Two providers are planned:
+
+| Provider | How it fulfils the contract |
 |---|---|
-| `kairos-mem` | De forma nativa, con los subcomandos `kairos-mem memory …` de este documento. Funciona en local sin cuenta y sincroniza con Kairos tras `kairos-mem login` (CA-78) |
-| claude-mem | Con un **adaptador del lado de custom-agents** que traduce estas operaciones a la API de claude-mem. Declara en `status.capabilities` lo que claude-mem no puede hacer |
+| `kairos-mem` | Natively, with the `kairos-mem memory …` subcommands of this document. It works locally without an account and syncs with Kairos after `kairos-mem login` (CA-78) |
+| claude-mem | With an **adapter on the custom-agents side** that translates these operations to the claude-mem API. It declares in `status.capabilities` what claude-mem cannot do |
 
-Sin proveedor, custom-agents sigue funcionando con su ledger y su canon, sin memoria de sesión.
+Without a provider, custom-agents keeps working with its ledger and its canon, without session memory.
 
-**Qué no es memoria y no pasa por aquí:** el canon curado (`docs/knowledge/approved/`), `knowledge-curator`, las categorías, el ledger y los hitos son de custom-agents. Publicar el canon en Kairos sigue siendo `kairos-mem call publish_document` (CLI v1), porque solo tiene sentido con Kairos.
+**What is not memory and does not go through here:** the curated canon (`docs/knowledge/approved/`), `knowledge-curator`, the categories, the ledger and the milestones belong to custom-agents. Publishing the canon to Kairos is still `kairos-mem call publish_document` (CLI v1), because it only makes sense with Kairos.
 
-## Principios
+## Principles
 
-1. **Local primero.** Las cinco operaciones funcionan sin cuenta y sin red. La sincronización con un servidor es un detalle del proveedor que se refleja en `status.sync`.
-2. **El proveedor es dueño de la captura.** custom-agents no captura sesiones ni guarda journal propio. Lo que custom-agents aporta lo guarda con `save`.
-3. **El canon no lo toca el proveedor.** `candidates` solo **propone**. Decide `knowledge-curator`, que es el único que escribe `docs/knowledge/approved/` (CA-80).
-4. **Mismo transporte que la CLI v1.** Un subcomando por operación, la entrada como un objeto JSON por stdin, la salida como un objeto JSON por stdout, y los errores y códigos de salida de [`contracts/cli/v1/`](../../cli/v1/README.md). Ninguna salida contiene secretos.
-5. **Aditivo dentro de la versión 1.** Los consumidores ignoran los campos que no conocen.
+1. **Local first.** The five operations work without an account and without network. Syncing with a server is a detail of the provider that is reflected in `status.sync`.
+2. **The provider owns the capture.** custom-agents does not capture sessions or keep a journal of its own. What custom-agents contributes it saves with `save`.
+3. **The provider does not touch the canon.** `candidates` only **proposes**. `knowledge-curator` decides, and it is the only one that writes `docs/knowledge/approved/` (CA-80).
+4. **Same transport as CLI v1.** One subcommand per operation, the input as one JSON object on stdin, the output as one JSON object on stdout, and the errors and exit codes of [`contracts/cli/v1/`](../../cli/v1/README.md). No output contains secrets.
+5. **Additive within version 1.** Consumers ignore the fields they do not know.
 
-## Descubrimiento y versión
+## Discovery and version
 
-El proveedor `kairos-mem` se encuentra como dice la CLI v1 (`KAIROS_MEM_BIN`, el `PATH` y `~/.kairos/install.json`). `kairos-mem version --json` añade, de forma aditiva, `"contracts": {"cli": "1", "memory": "1"}`, **desde la primera versión que implemente este contrato**. custom-agents negocia por esa clave: si no encuentra `memory: "1"`, funciona como «sin proveedor».
+The `kairos-mem` provider is found as CLI v1 says (`KAIROS_MEM_BIN`, the `PATH` and `~/.kairos/install.json`). `kairos-mem version --json` adds, additively, `"contracts": {"cli": "1", "memory": "1"}`, **from the first version that implements this contract**. custom-agents negotiates by that key: if it does not find `memory: "1"`, it works as «without a provider».
 
-## Operaciones
+## Operations
 
-Todas aceptan `--root DIR`: el proyecto. Por defecto es el directorio actual. La memoria se separa por proyecto: el `project_id` de `.kairos/project.json` si existe y, si no, un identificador local derivado de la raíz del repositorio git.
+All of them accept `--root DIR`: the project. By default it is the current directory. Memory is separated by project: the `project_id` of `.kairos/project.json` if it exists and, if not, a local identifier derived from the root of the git repository.
 
 ### `memory status --json [--root DIR]`
 
-Sin stdin. No usa la red.
+No stdin. It does not use the network.
 
 ```json
 {
@@ -47,14 +49,14 @@ Sin stdin. No usa la red.
 }
 ```
 
-- `capabilities` dice qué operaciones están disponibles. Un adaptador de claude-mem que no pueda dar candidatas no incluye `candidates`. Las operaciones que no aparecen devuelven `usage`.
-- `capture`: el proveedor captura las sesiones de este proyecto. Es lo mismo que `status.capture` de la CLI v1.
-- `sync` es `null` cuando el proveedor no sincroniza con ningún servidor. En kairos-mem lo será hasta que llegue la sincronización (F3).
-- `warnings` (aditivo) avisa de lo que el usuario debe corregir; por ejemplo, que custom-agents también esté capturando sesiones en el proyecto.
+- `capabilities` says which operations are available. A claude-mem adapter that cannot give candidates does not include `candidates`. The operations that do not appear return `usage`.
+- `capture`: the provider captures the sessions of this project. It is the same as `status.capture` of CLI v1.
+- `sync` is `null` when the provider does not sync with any server. In kairos-mem it will be so until syncing arrives (F3).
+- `warnings` (additive) warns of what the user must fix; for example, that custom-agents is also capturing sessions in the project.
 
 ### `memory save --json [--root DIR]`
 
-Guarda algo que custom-agents quiere recordar y que no sale de la captura: por ejemplo, la conclusión de una retro o el cierre de un hito.
+Saves something that custom-agents wants to remember and that does not come out of the capture: for example, the conclusion of a retro or the close of a milestone.
 
 stdin:
 
@@ -73,19 +75,19 @@ stdin:
 }
 ```
 
-- `kind` puede ser `decision`, `lesson`, `milestone`, `relation`, `note` o `summary`. Un proveedor que no conozca el `kind` lo guarda como `note`.
-- `category` (opcional, hasta 200 caracteres) y `relations` (opcional) son para los hitos y las relaciones del ledger, que dejan de ir por `call`. `relations` admite como mucho 30 elementos `{predicate, subject, object, evidence_quote}`. `predicate` tiene que ser de la lista cerrada de Kairos (CA-70 v1: `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en`, `afecta_a`), y `evidence_quote` tiene que aparecer literalmente en `body`. Las relaciones las genera custom-agents. Al sincronizar, el proveedor las traduce a `facts` y pasa `category` a `payload.category`. Un proveedor sin servidor las guarda con la entrada.
-- `source.plugin` y `source.id` forman la **clave de idempotencia**: guardar dos veces lo mismo devuelve la misma entrada. Si se guarda otra vez con un texto distinto, sustituye a la anterior y deja constancia (`replaced`).
+- `kind` can be `decision`, `lesson`, `milestone`, `relation`, `note` or `summary`. A provider that does not know the `kind` saves it as `note`.
+- `category` (optional, up to 200 characters) and `relations` (optional) are for the milestones and the relations of the ledger, which no longer go through `call`. `relations` admits at most 30 elements `{predicate, subject, object, evidence_quote}`. `predicate` has to be from the closed list of Kairos (CA-70 v1: `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en`, `afecta_a`), and `evidence_quote` has to appear literally in `body`. custom-agents generates the relations. On sync, the provider translates them to `facts` and passes `category` to `payload.category`. A provider without a server saves them with the entry.
+- `source.plugin` and `source.id` form the **idempotency key**: saving the same thing twice returns the same entry. If it is saved again with a different text, it replaces the previous one and records it (`replaced`).
 
-stdout: `{"id": "km_01J…", "created": true, "replaced": false, "synced": false}`. `synced` pasa a `true` solo si ya se ha subido. Si no, la subida queda en la cola y no es un error.
+stdout: `{"id": "km_01J…", "created": true, "replaced": false, "synced": false}`. `synced` becomes `true` only if it has already been uploaded. If not, the upload stays in the queue and is not an error.
 
 ### `memory search --json [--root DIR]`
 
-stdin: `{"query": "migración de tokens", "area": "auth", "id": "km_01J…", "file": "lib/tokens.mjs", "kind": ["decision", "lesson"], "since": "2026-11-01", "limit": 10, "scope": "local"}`. Todos los campos son opcionales, pero tiene que haber al menos uno de `query`, `area`, `id` o `file`. `limit` va de 1 a 50, y es 10 por defecto.
+stdin: `{"query": "migración de tokens", "area": "auth", "id": "km_01J…", "file": "lib/tokens.mjs", "kind": ["decision", "lesson"], "since": "2026-11-01", "limit": 10, "scope": "local"}`. All the fields are optional, but there has to be at least one of `query`, `area`, `id` or `file`. `limit` goes from 1 to 50, and is 10 by default.
 
-- `scope`: `local` (por defecto) busca solo en este disco. `all` añade el servidor si hay sesión, y si no la hay se degrada a local con `partial: true`. `server` solo busca en el servidor, y si no hay sesión falla con `not_logged_in`.
+- `scope`: `local` (default) searches only on this disk. `all` adds the server if there is a session, and if there is none it degrades to local with `partial: true`. `server` searches only on the server, and if there is no session it fails with `not_logged_in`.
 
-stdout, compacto (la capa 1 de la búsqueda en tres capas):
+stdout, compact (layer 1 of the three-layer search):
 
 ```json
 {
@@ -97,19 +99,19 @@ stdout, compacto (la capa 1 de la búsqueda en tres capas):
 }
 ```
 
-El detalle se pide con `memory search` y `id`, que devuelve además `body`, acotado a `max_chars` (por defecto 4000).
+The detail is requested with `memory search` and `id`, which also returns `body`, bounded to `max_chars` (4000 by default).
 
 ### `memory context --json [--root DIR]`
 
-stdin: `{"purpose": "session_start", "max_chars": 6000, "initiative": "2026-12-16-identity-oauth"}`. `purpose` es `session_start`, `resume` o `task`.
+stdin: `{"purpose": "session_start", "max_chars": 6000, "initiative": "2026-12-16-identity-oauth"}`. `purpose` is `session_start`, `resume` or `task`.
 
-stdout: `{"text": "Markdown listo para inyectar", "items": ["km_01J…"], "truncated": false}`. Es lo mismo que el proveedor inyecta solo en `SessionStart`. custom-agents lo pide cuando necesita contexto fuera de ese momento, por ejemplo al retomar una iniciativa con `/work-resume`.
+stdout: `{"text": "Markdown listo para inyectar", "items": ["km_01J…"], "truncated": false}`. It is the same that the provider injects on its own at `SessionStart`. custom-agents asks for it when it needs context outside that moment, for example when resuming an initiative with `/work-resume`.
 
-### `memory candidates --json [--root DIR]` y `memory candidates ack --json [--root DIR]`
+### `memory candidates --json [--root DIR]` and `memory candidates ack --json [--root DIR]`
 
-Candidatas a lección: patrones que se repiten en varias sesiones distintas. Se calculan con la misma regla que el `journal.py candidatas` de hoy: al menos 2 sesiones, al menos 2 raíces y un Jaccard de 0,6 o más.
+Lesson candidates: patterns that repeat in several different sessions. They are computed with the same rule as today's `journal.py candidatas`: at least 2 sessions, at least 2 roots and a Jaccard of 0.6 or more.
 
-stdin de `candidates`: `{"min_sessions": 2, "cursor": null, "limit": 20}`. stdout:
+stdin of `candidates`: `{"min_sessions": 2, "cursor": null, "limit": 20}`. stdout:
 
 ```json
 {
@@ -122,38 +124,38 @@ stdin de `candidates`: `{"min_sessions": 2, "cursor": null, "limit": 20}`. stdou
 }
 ```
 
-custom-agents convierte cada candidata con `knowledge-curation.py propose`. Su `categoria`, `titulo`, `cuerpo`, `fuentes` y `tags` salen de `category`, `title`, `body`, `evidence` y `area`.
+custom-agents converts each candidate with `knowledge-curation.py propose`. Its `categoria`, `titulo`, `cuerpo`, `fuentes` and `tags` come from `category`, `title`, `body`, `evidence` and `area`.
 
-`candidates ack` recibe por stdin `{"fingerprint": "c_9f2…", "decision": "accepted", "canon_id": "LES-031"}`. `decision` puede ser `accepted`, `rejected` o `deferred`. custom-agents lo llama con `deferred` después de `propose`, y con `accepted` y `canon_id` cuando `knowledge-curator` aprueba, para que el proveedor no vuelva a ofrecer esa candidata. Con `accepted`, el proveedor enlaza sus entradas con `canon_id`, pero no escribe el canon.
+`candidates ack` receives on stdin `{"fingerprint": "c_9f2…", "decision": "accepted", "canon_id": "LES-031"}`. `decision` can be `accepted`, `rejected` or `deferred`. custom-agents calls it with `deferred` after `propose`, and with `accepted` and `canon_id` when `knowledge-curator` approves, so that the provider does not offer that candidate again. With `accepted`, the provider links its entries with `canon_id`, but does not write the canon.
 
-## Errores
+## Errors
 
-Los de la CLI v1, con su forma y sus códigos de salida. En este contrato:
+Those of CLI v1, with their shape and their exit codes. In this contract:
 
-| Exit | `code` | Cuándo |
+| Exit | `code` | When |
 |---:|---|---|
-| 2 | `not_logged_in` | Solo con `scope: "server"` sin sesión |
-| 4 | `resource_mismatch` | `--root` no es un proyecto válido o el enlace no coincide |
-| 5 | `transient` | El almacén local está bloqueado por otro proceso más tiempo del plazo, o el servidor falla con `scope: "server"` |
-| 64 | `usage` | Entrada inválida o una operación que no está en `capabilities` |
+| 2 | `not_logged_in` | Only with `scope: "server"` without a session |
+| 4 | `resource_mismatch` | `--root` is not a valid project or the binding does not match |
+| 5 | `transient` | The local store is locked by another process for longer than the deadline, or the server fails with `scope: "server"` |
+| 64 | `usage` | Invalid input or an operation that is not in `capabilities` |
 
-Las operaciones locales nunca devuelven `expired`, `insufficient_scope`, `rejected` ni `uncertain`: los problemas de la sincronización se ven en `status.sync` y en `kairos-mem doctor`, y no bloquean a custom-agents.
+The local operations never return `expired`, `insufficient_scope`, `rejected` or `uncertain`: sync problems are seen in `status.sync` and in `kairos-mem doctor`, and do not block custom-agents.
 
-## Extensión: enriquecedores (`enricher: "1"`)
+## Extension: enrichers (`enricher: "1"`)
 
-Un plugin puede añadir a las entradas de sesión datos de su dominio que el proveedor no conoce. custom-agents, por ejemplo, añade la iniciativa, las tareas que cambiaron de estado y los marcadores del usage-meter. `version --json` lo anuncia en `contracts.enricher: "1"`.
+A plugin can add to the session entries data of its domain that the provider does not know. custom-agents, for example, adds the initiative, the tasks that changed state and the markers of the usage-meter. `version --json` announces it in `contracts.enricher: "1"`.
 
-- **Registro.** El plugin escribe `~/.kairos/enrichers/<nombre>.json` con `{"command": ["<ejecutable absoluto>", "<script absoluto>", …], "contract": "1"}`. `command` es una lista argv. Nunca es una cadena, nunca un `.cmd` o `.bat`, y se ejecuta sin shell.
-- **Cuándo.** Solo al materializar una sesión, nunca en el teardown de `SessionEnd`.
-- **Entrada por stdin.** `{"root", "session_id", "captured_at", "ficheros_tocados"}`. Nunca lleva texto del turno, decisiones ni pendientes.
-- **Salida por stdout.** `{"iniciativa", "regla_iniciativa", "tareas_cambiadas", "marcadores_cerrados"}`. El proveedor valida tipos y longitudes y lo redacta antes de guardarlo.
-- **Plazo de 2 s.** Si se vence, el proveedor mata el árbol de procesos entero. Un plazo vencido, un fallo o un JSON inválido no bloquean ni pierden la sesión: la entrada se materializa sin esos campos y con un aviso del motivo.
-- **Responsables.** El `/setup` de custom-agents escribe el registro solo si detecta `contracts.memory`, y su `/doctor` lo comprueba. Las reglas de la iniciativa y sus pruebas son de custom-agents.
+- **Registration.** The plugin writes `~/.kairos/enrichers/<name>.json` with `{"command": ["<absolute executable>", "<absolute script>", …], "contract": "1"}`. `command` is an argv list. It is never a string, never a `.cmd` or `.bat`, and it runs without a shell.
+- **When.** Only when a session is materialized, never in the teardown of `SessionEnd`.
+- **Input on stdin.** `{"root", "session_id", "captured_at", "ficheros_tocados"}`. It never carries text of the turn, decisions or pending items.
+- **Output on stdout.** `{"iniciativa", "regla_iniciativa", "tareas_cambiadas", "marcadores_cerrados"}`. The provider validates types and lengths and redacts it before saving it.
+- **Deadline of 2 s.** If it expires, the provider kills the whole process tree. An expired deadline, a failure or invalid JSON neither block nor lose the session: the entry is materialized without those fields and with a warning of the reason.
+- **Responsibilities.** The `/setup` of custom-agents writes the registration only if it detects `contracts.memory`, and its `/doctor` checks it. The rules of the initiative and their tests belong to custom-agents.
 
-## Acuerdos con custom-agents (2026-12-17)
+## Agreements with custom-agents (2026-12-17)
 
-1. Los hitos y las relaciones del ledger pasan por `save`, con `category` y `relations`. La traducción a `facts` de Kairos está solo en el proveedor. El canon sigue yendo por `call publish_document`.
-2. Las candidatas llevan `body`, `area` y `evidence` con `date`, `session_id` y `file`, que es lo que necesita `knowledge-curation.py propose`.
-3. Adaptador de claude-mem: `status`, `search` y `context`; `save` solo si claude-mem expone una escritura estable; `candidates`, no. Sin `save`, custom-agents no envía hitos a ese proveedor y lo dice en `/doctor`.
-4. `docs/knowledge/journal/` no se borra: tras la importación única queda como histórico de solo lectura, y borrarlo lo decide el usuario. La importación (`kairos-mem memory journal import`, fuera de este contrato) no repite una entrada ya importada, porque la reconoce por el `session_id` de su frontmatter. Conserva la marca «conservada: …» de `## Avisos` y solo descarta lo que tiene firma positiva de basura (ver `docs/plan-extraccion.md` §5.4).
-5. El enriquecedor (opción A) y sus condiciones, según la sección anterior. `kairos-mem memory journal import` lo importa todo sin la marca del filtro. `depurar --legacy` solo lista lo que tiene firma de basura salvo la marca, y borrarlo exige la confirmación explícita del usuario en cada ejecución.
+1. The milestones and the relations of the ledger go through `save`, with `category` and `relations`. The translation to Kairos `facts` is only in the provider. The canon still goes through `call publish_document`.
+2. The candidates carry `body`, `area` and `evidence` with `date`, `session_id` and `file`, which is what `knowledge-curation.py propose` needs.
+3. claude-mem adapter: `status`, `search` and `context`; `save` only if claude-mem exposes a stable write; `candidates`, no. Without `save`, custom-agents does not send milestones to that provider and says so in `/doctor`.
+4. `docs/knowledge/journal/` is not deleted: after the one-time import it stays as a read-only history, and deleting it is for the user to decide. The import (`kairos-mem memory journal import`, outside this contract) does not repeat an entry already imported, because it recognizes it by the `session_id` of its frontmatter. It keeps the «conservada: …» mark of `## Avisos` and only discards what has a positive signature of garbage (see `docs/plan-extraccion.md` §5.4).
+5. The enricher (option A) and its conditions, according to the previous section. `kairos-mem memory journal import` imports everything without the mark of the filter. `depurar --legacy` only lists what has a signature of garbage except the mark, and deleting it requires the explicit confirmation of the user in each run.

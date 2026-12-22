@@ -1,26 +1,28 @@
-# Actualizar desde el cliente de Kairos 0.4.x a `kairos-mem` 1.0
+[Español](upgrade-from-0.4.es.md)
 
-`kairos-mem` 1.0 sustituye al paquete `@daycry/kairos` 0.4.x. No es compatible con él: no usa claves `mp_` ni el puente stdio, y no copia ningún runtime dentro de cada proyecto. El corte es limpio, sin convivencia.
+# Upgrade from the Kairos client 0.4.x to `kairos-mem` 1.0
 
-## Qué cambia
+`kairos-mem` 1.0 replaces the `@daycry/kairos` 0.4.x package. It is not compatible with it: it uses neither `mp_` keys nor the stdio bridge, and it does not copy any runtime inside each project. It is a clean cut: the two do not run side by side.
+
+## What changes
 
 | 0.4.x | 1.0 |
 |---|---|
-| `kairos install` en cada proyecto: copia el runtime en `.kairos/runtime/`, escribe `.kairos/installation.json` y una clave `mp_` en fichero | Plugin (Claude Code, Codex u OpenCode) o el paquete `.tgz` de la release. El proyecto solo lleva `.kairos/project.json`, sin secretos |
-| La clave `mp_` en un fichero (`--key-file`) | `kairos-mem login`: OAuth con Google, sin claves que copiar. El token vive fuera del proyecto, en `~/.kairos/tokens/` |
-| El MCP por un puente stdio local con la clave | El MCP remoto de Kairos (`<url>/mcp`), con el OAuth propio de cada cliente |
-| La captura va directa al servidor | Memoria **local primero**: se guarda, se busca y se inyecta sin cuenta. Con sesión, `kairos-mem sync` la sube, y los hooks la lanzan solos |
-| Herramientas `code_*` (tree-sitter) | Fuera de la 1.0 |
+| `kairos install` in each project: it copies the runtime to `.kairos/runtime/`, and writes `.kairos/installation.json` and an `mp_` key in a file | A plugin (Claude Code, Codex or OpenCode) or the `.tgz` package of the release. The project only has `.kairos/project.json`, without secrets |
+| The `mp_` key in a file (`--key-file`) | `kairos-mem login`: OAuth with Google, without keys to copy. The token lives outside the project, in `~/.kairos/tokens/` |
+| The MCP through a local stdio bridge with the key | The remote MCP of Kairos (`<url>/mcp`), with the OAuth of each client |
+| The capture goes straight to the server | **Local first** memory: it is saved, searched and injected without an account. With a session, `kairos-mem sync` uploads it, and the hooks start it on their own |
+| `code_*` tools (tree-sitter) | Not in 1.0 |
 
-## Pasos
+## Steps
 
-1. **Retira el 0.4 de cada proyecto.** Borra `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/` y el fichero de clave, y quita del `.mcp.json`, del `.codex/config.toml` o del `opencode.json` del proyecto la entrada `kairos` del puente stdio. Revoca la clave `mp_` en el portal de Kairos («Claves»).
-2. **Instala `kairos-mem`.** En Claude Code: `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`. En Codex: `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem`. Sin plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` (el paquete todavía no está en el registro de npm).
-3. **Enlaza el proyecto:** `kairos-mem setup --url <url de Kairos> --project <id> --yes`. Si ya tenías memoria local en ese repositorio, pasa a la partición del proyecto.
-4. **Inicia sesión:** `kairos-mem login`, o `kairos-mem login --device` sin navegador. En el consentimiento, marca el proyecto que te indica.
-5. **Sin plugin**, registra el MCP y los hooks en cada cliente: `kairos-mem setup --client all --yes`, y ejecuta el comando de login de cada cliente que se muestra. En Codex, con o sin plugin, aprueba además los hooks de `kairos-mem` (`/hooks`).
-6. **Comprueba:** `kairos-mem doctor --online`.
+1. **Remove 0.4 from each project.** Delete `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/` and the key file, and remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`. Revoke the `mp_` key in the Kairos portal («Claves»).
+2. **Install `kairos-mem`.** In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`. Without the plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` (the package is not in the npm registry yet).
+3. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
+4. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
+5. **Without the plugin**, register the MCP and the hooks in each client: `kairos-mem setup --client all --yes`, and run the login command of each client that is shown. In Codex, with or without the plugin, also approve the `kairos-mem` hooks (`/hooks`).
+6. **Check:** `kairos-mem doctor --online`.
 
-## Si usas custom-agents
+## If you use custom-agents
 
-custom-agents 5.0.0 ya no lleva journal propio y usa `kairos-mem` como proveedor de memoria. Importa una sola vez su journal (`docs/knowledge/journal/`) con `kairos-mem memory journal import`, y revisa con `kairos-mem memory journal depurar --legacy` las entradas antiguas que parezcan basura. Solo se borran si las confirmas con el código que da ese mismo listado. Hasta que actualices a custom-agents 5.0.0, pon `"sesion": {"journal": false, "captura": false}` en `.claude/dev.json`, para que no capturen los dos (`kairos-mem memory status` avisa si pasa).
+custom-agents 5.0.0 no longer has a journal of its own and uses `kairos-mem` as its memory provider. Import its journal (`docs/knowledge/journal/`) once with `kairos-mem memory journal import`, and review with `kairos-mem memory journal depurar --legacy` the old entries that look like garbage. They are only deleted if you confirm them with the code that the same listing gives. Until you upgrade to custom-agents 5.0.0, set `"sesion": {"journal": false, "captura": false}` in `.claude/dev.json`, so that the two do not capture at once (`kairos-mem memory status` warns if it happens).

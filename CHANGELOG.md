@@ -1,15 +1,29 @@
-# Historial de cambios
+[Español](CHANGELOG.es.md)
+
+# Changelog
+
+## 1.1.0 (unreleased)
+
+- The context at the start chooses better with uncommitted files. Until now every session had touched files, even an empty one, and only the newest session of each day was quoted. After the newest one, it now prefers those with decisions, pending items or tasks, also of the same day.
+- The context of an initiative skips the sessions that say nothing.
+- Searches and the start of a session are faster with a lot of memory: the index is read once, and the context reads only the entries it may quote.
+- The start and the end of a session are faster on Windows: the hooks no longer run `whoami` and `icacls` to decide whether to start the sync. The sync checks the token before using it.
+- A sync opens one connection for the whole pass instead of one for each entry.
+- The store no longer grows without limit: at the end of a sync, it drops the old versions of the entries when they are half of the file or more, from 1 MiB.
+- A manual sync waits for the one in the background instead of running at the same time.
+- `kairos-mem doctor --online` says when the project has capture off in Kairos, which is the default of a new project. Those entries always stay pending and go up when it is turned on.
+- The documentation is in English and Spanish, with new pages about configuration, commands, privacy, sync and troubleshooting.
 
 ## 1.0.0
 
-- La memoria funciona primero en local, sin cuenta. Captura datos de sesión sin guardar el texto de los mensajes y permite buscar y curar recuerdos.
-- La CLI de contrato y el contrato de memoria v1 permiten que otros plugins consulten y guarden memoria.
-- El inicio de sesión con OAuth permite sincronizar la memoria con Kairos. Los cambios de curación del portal vuelven al almacén local (S3).
-- Los hooks se quedan en tres: `SessionStart`, `UserPromptSubmit` y `SessionEnd`. Ya no se arranca un proceso por cada herramienta que usa el agente.
-- El contexto inicial dice cada cosa una sola vez y ocupa como mucho 4.000 caracteres.
-- `memory journal status` muestra las sesiones descartadas y por qué. `status --session-id` dice a otro plugin si kairos-mem capturó una sesión.
-- Con varios perfiles de un cliente, `~/.kairos/install.json` recuerda todas las instalaciones y ofrece la más nueva que exista.
-- El plugin integra la captura y la recuperación de contexto en Claude Code, Codex y OpenCode 2. El módulo trae también el adaptador de OpenCode 1, sin probar en esa versión: si la usas, añade tú la carpeta de la instalación a `plugin`.
-- Sin cuenta de Kairos, `kairos-mem setup --client` registra solo la captura local.
+- Memory works locally first, without an account. From your messages it only keeps the sentences with a decision or a pending item, not the whole text. It lets you search and curate memories.
+- The CLI contract and the memory contract v1 let other plugins read and save memory.
+- Logging in with OAuth lets you sync the memory with Kairos. The curation changes of the portal come back to the local store (S3).
+- There are only three hooks: `SessionStart`, `UserPromptSubmit` and `SessionEnd`. A process is no longer started for each tool the agent uses.
+- The initial context says each thing once and takes 4,000 characters at most.
+- `memory journal status` shows the discarded sessions and why. `status --session-id` tells another plugin whether kairos-mem captured a session.
+- With several profiles of a client, `~/.kairos/install.json` remembers all the installations and offers the newest one that exists.
+- The plugin integrates the capture and the recovery of context in Claude Code, Codex and OpenCode 2. The module also carries the OpenCode 1 adapter, not tested in that version: if you use it, add the installation folder to `plugin` yourself.
+- Without a Kairos account, `kairos-mem setup --client` registers only the local capture.
 
-Esta versión sustituye a `@daycry/kairos` 0.4.x. Se retiran el runtime por proyecto, la lectura de claves desde fichero (`--key-file`), el puente MCP por stdio y las herramientas `code_*`. En CI siguen siendo válidas las credenciales de servicio con `KAIROS_MEM_TOKEN` y `KAIROS_MEM_RESOURCE`. Consulta la [guía de actualización desde 0.4](https://github.com/daycry/kairos-mem/blob/HEAD/docs/upgrade-from-0.4.md).
+This version replaces `@daycry/kairos` 0.4.x. The per-project runtime, reading keys from a file (`--key-file`), the stdio MCP bridge and the `code_*` tools are removed. In CI, service credentials with `KAIROS_MEM_TOKEN` and `KAIROS_MEM_RESOURCE` are still valid. See the [upgrade guide from 0.4](https://github.com/daycry/kairos-mem/blob/HEAD/docs/upgrade-from-0.4.md).
