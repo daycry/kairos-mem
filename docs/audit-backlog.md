@@ -1,30 +1,64 @@
-# Deuda e ideas para la auditoría de kairos-mem
+# Auditoría de kairos-mem para la 1.1
 
-Notas de partida para la auditoría que encargó el usuario el 2026-12-22: producción, optimización con medidas y funciones nuevas con su coste y prioridad. Cada repo hace la suya. Empieza cuando kairos-mem haya terminado lo que tiene en marcha. Aquí se apunta lo visto; la prioridad se decide en la auditoría.
+La encargó el usuario el 2026-12-22: producción, optimización con medidas y funciones nuevas con su coste y prioridad. Cada repo hace la suya. Punto de partida: 1.0.0 (`9fce5a3`).
 
-## Producción
+## Hecho en la 1.1
 
-- **Proyecto nuevo con la captura apagada en Kairos.** Es el valor por defecto del servidor. `setup` y `status --online` terminan bien y el problema aparece en el primer `sync`. `setup` podría avisar antes.
-- **`sync.lock` solo ordena las pasadas en segundo plano.** Una pasada manual puede coincidir con una de fondo.
-- **Rechazo por error JSON-RPC.** «Capture is disabled» se detecta en un error de herramienta. Si llegara como error JSON-RPC (`lib/mcp.mjs`), las entradas quedarían `rejected`.
+### Producción
+
+| Hallazgo en la 1.0.0 | Arreglo |
+|---|---|
+| Con cambios sin confirmar en git, toda sesión tiene ficheros tocados. Una sesión de un solo «sigue» tapaba las decisiones de ese día | Tras la sesión más reciente, el contexto prefiere las que tienen decisiones, pendientes o tareas, también del mismo día |
+| Un proyecto nuevo tiene la captura apagada en Kairos y nada lo decía hasta el primer rechazo | `doctor --online` lo avisa, y también si falta permiso de escritura |
+| «Capture is disabled» como error JSON-RPC dejaba las entradas `rejected` | Quedan pendientes, igual que con el error de herramienta |
+| Un envío manual podía coincidir con uno de fondo | Comparten cerrojo: el manual espera hasta 10 s |
+| El almacén solo crecía: cada envío y cada cambio de estado copia la entrada entera | Se reescribe al final de un envío cuando pasa de 1 MB y más de la mitad son versiones antiguas |
+| El contexto con iniciativa citaba sesiones que solo traen un número de turnos | Se omiten, como sin iniciativa |
+| Nada probaba el plugin en los clientes reales de forma continua | `clients-live`: Claude Code, Codex y OpenCode en Ubuntu y Windows, en cada cambio con versiones fijas y cada lunes con la última |
+
+### Optimización
+
+Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma máquina de GitHub (`scripts/bench.mjs`, workflow `bench`). Entradas sintéticas de unos 2 KB.
+
+| Qué | Entradas | Linux 1.0.0 | Linux 1.1 | Windows 1.0.0 | Windows 1.1 |
+|---|---|---|---|---|---|
+| Inicio de sesión | 500 | 925 ms | 58 ms | 1.384 ms | 120 ms |
+| Inicio de sesión | 3.000 | 28,8 s | 70 ms | 40,9 s | 129 ms |
+| `memory search` | 500 | 597 ms | 80 ms | 853 ms | 164 ms |
+| `memory search` | 3.000 | 17,4 s | 202 ms | 25,7 s | 479 ms |
+| `memory context` | 3.000 | 28,6 s | 65 ms | 41,5 s | 112 ms |
+| Inicio de sesión, enlazado a Kairos | 0 | 47 ms | 47 ms | 150 ms | 115 ms |
+| Cierre de sesión, enlazado a Kairos | 0 | 43 ms | 43 ms | 141 ms | 98 ms |
+
+- **Causa:** cada lectura de una entrada volvía a analizar el índice entero, así que el coste crecía con el cuadrado. En Windows, con 3.000 entradas, la 1.0.0 supera los 30 s del hook y pierde el contexto inicial.
+- **Peticiones HTTP al subir N entradas:** de 3N a N + 2, con una sola sesión MCP por envío.
+- **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
+- **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
+
+## Límites conocidos
+
+- **Claude Code:** el hook del prompt es asíncrono para no frenar al usuario. Una sesión que acaba en décimas de segundo puede perder ese turno. Hacerlo síncrono costaría entre 40 y 80 ms en cada mensaje.
+- **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos. Basta relanzarlos.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido.
-- **T-27 parcial:** faltan por vendorizar el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth, o decidir que no hacen falta.
-- **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos («not acquired by Runner»). No depende de `timeout-minutes`: basta relanzarlos.
-- **Codex y OpenCode reales en la CI:** se probaron en una rama temporal (2026-12-22, Codex 0.169 y OpenCode 2.0.12, Ubuntu y Windows, modelo simulado). Falta dejarlo como prueba fija.
-- **Entorno `release` sin revisor.** Hoy nada pide aprobación antes de publicar.
 
-## Optimización (medir antes)
+## Pendiente de otros
 
-- **Arranque de la CLI en Windows:** alrededor de 1,5 s por llamada en la prueba del ciclo. Leer el token añade `whoami` e `icacls`, y la caché de esa comprobación solo vive dentro de un proceso.
-- **Purga del journal:** con logs antiguos que no se pueden purgar, lee la cola y el índice; ya está limitada a una vez por hora.
-- **El almacén solo crece:** es de solo añadir y no se compacta solo.
-- **Duración de la suite** en una máquina cargada.
+- **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` la escribirá cuando Kairos lo anuncie en `/v1/auth/me`.
+- **Duplicados con el conocimiento aprobado de custom-agents:** omitir del contexto las entradas cuyo `id` coincide con un `.md` de `docs/knowledge/approved/`.
+- **Entorno `release` de GitHub sin revisor:** hoy nada pide aprobación antes de publicar. Lo configura el dueño del repo.
+- **T-27 parcial:** decidir si hacen falta el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth como ficheros vendorizados.
 
-## Funciones (sin evaluar)
+## Funciones nuevas propuestas
 
-- **Contexto con iniciativa:** `selectEntries` no omite las sesiones que solo traen un número de turnos, como ya hace el contexto sin iniciativa.
-- **Varias sesiones el mismo día:** el contexto inicial solo cita la última útil de cada día; las demás se encuentran con la búsqueda. Valorar citar más decisiones del día dentro del mismo tope.
-- Que `setup` compruebe permisos y captura del proyecto antes de terminar.
+Sin empezar: las decide el usuario. El coste es una estimación en horas de trabajo de una persona, sin contrastar.
+
+| Prioridad | Función | Para qué | Coste |
+|---|---|---|---|
+| 1 | Memoria por fichero | Al abrir o editar un fichero, el agente puede pedir las decisiones que lo mencionan, sin que ocupen sitio en el contexto inicial | 6-10 h |
+| 2 | Resumen útil sin IA | El título de una sesión hoy cuenta turnos y ficheros; pasaría a decir la decisión o el pendiente principal | 4-6 h |
+| 3 | `memory export` e `import` | Copia de seguridad y paso a otro equipo sin cuenta de Kairos | 8-12 h |
+| 4 | Mensajes en inglés | La documentación ya está en los dos idiomas; los avisos y el contexto, solo en español | 10-16 h |
+| 5 | Vista local de la memoria | Página local de solo lectura para ver, buscar y curar sin la CLI. Se solapa con el portal y con el panel de custom-agents | 20-30 h |
 
 ## Hecho en la 1.0.0 (2026-12-22)
 
@@ -37,7 +71,3 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 | Tope del contexto inicial | 9.500 | 4.000 |
 
 Son medidas con sesiones sintéticas; falta medirlo en un proyecto real. En cada turno kairos-mem no añade nada al contexto.
-
-- Las sesiones descartadas y su motivo se ven en `memory journal status`.
-- `install.json` aguanta varios perfiles.
-- `status --session-id` (`session_captured`), acordado con custom-agents.
