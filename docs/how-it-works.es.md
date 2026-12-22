@@ -92,7 +92,7 @@ El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesió
 
 | Orden | Bloque | Qué lleva | Límite |
 |---:|---|---|---|
-| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con decisiones, pendientes o tareas, también del mismo día. Hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
+| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con decisiones, pendientes, tareas o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
 | 2 | Memoria validada | Primero las entradas que promoviste a regla o flujo, después las validadas | 8 |
 | 3 | Pendientes | Los de las sesiones anteriores, después los de las 3 últimas | 6 |
 
@@ -127,9 +127,9 @@ kairos-mem memory journal recover --session-id <id>
 
 Cada proyecto tiene su carpeta en la carpeta de estado. Las entradas están en `entries.jsonl`, un fichero donde cada cambio añade una línea. Solo cuenta la última versión de cada entrada.
 
-**Compactación.** Al final de una sincronización, si el fichero ocupa 1 MiB o más y las versiones antiguas son la mitad o más, se reescribe sin ellas. `memory forget` también lo reescribe. Un proyecto sin Kairos no se compacta solo.
+**Compactación.** Al final de una sincronización, si el fichero ocupa 1 MiB o más y las versiones antiguas son la mitad o más, se reescribe sin ellas. No se hace si el fichero tiene una línea dañada, que aún se podría reparar. `memory forget` también lo reescribe. Un proyecto sin Kairos no se compacta solo.
 
-**Varios procesos.** Un cerrojo deja escribir solo a uno cada vez. El cerrojo de un proceso que ha muerto se recupera solo.
+**Varios procesos.** Un cerrojo deja escribir solo a uno cada vez. El cerrojo de un proceso que ha muerto se recupera solo. El de la sincronización se recupera también si lleva 5 minutos sin renovarse.
 
 | Datos | Cuánto se conservan |
 |---|---|

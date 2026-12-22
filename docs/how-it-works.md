@@ -92,7 +92,7 @@ The limit is **4,000 characters**. It is given on starting and on resuming a ses
 
 | Order | Block | What it has | Limit |
 |---:|---|---|---|
-| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items or tasks is preferred, also of the same day. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
+| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items, tasks or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
 | 2 | Validated memory | Entries you promoted to rule or workflow first, then the validated ones | 8 |
 | 3 | Pending items | Those of the sessions above, then those of the latest 3 | 6 |
 
@@ -127,9 +127,9 @@ kairos-mem memory journal recover --session-id <id>
 
 Each project has its folder in the state folder. The entries are in `entries.jsonl`, a file where each change adds a line. Only the last version of each entry counts.
 
-**Compaction.** At the end of a sync, if the file is 1 MiB or more and the old versions take half of it or more, it is rewritten without them. `memory forget` also rewrites it. A project without Kairos is not compacted by itself.
+**Compaction.** At the end of a sync, if the file is 1 MiB or more and the old versions take half of it or more, it is rewritten without them. It is not done if the file has a damaged line, which could still be repaired. `memory forget` also rewrites it. A project without Kairos is not compacted by itself.
 
-**Several processes.** A lock lets only one write at a time. A lock whose process has died is recovered automatically.
+**Several processes.** A lock lets only one write at a time. A lock whose process has died is recovered automatically. That of the sync is also recovered if it was not renewed for 5 minutes.
 
 | Data | How long it is kept |
 |---|---|

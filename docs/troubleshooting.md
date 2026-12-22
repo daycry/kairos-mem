@@ -153,7 +153,8 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 | `.kairos/project.json no es válido (REASON): …` | Invalid JSON, or without `schema`, `url` or `project_id` | Fix it. Meanwhile, nothing is captured |
 | `no se pudo leer la memoria local (REASON)` | It usually comes with the previous one. If not, the disk or the permissions | Fix the reason it gives |
 | `custom-agents también está capturando sesiones en este proyecto: …` | Two plugins capture at once | Set `"sesion": {"journal": false, "captura": false}` in `.claude/dev.json`. The warning can last 24 hours |
-| `Cerrojo antiguo en FILE. …` | A process died while writing | Repeat the operation: the lock is recovered by itself |
+| `Cerrojo antiguo en FILE. …` | A process died while writing, or a sync stopped renewing its lock 5 minutes ago | Repeat the operation: the lock is recovered by itself |
+| `Cerrojo dañado: FILE no es un fichero. …` | There is a folder or a link where the lock should be. `sync` fails with `the sync of this project cannot be locked (…)` | Delete that path by hand |
 | `forgotten.jsonl: N línea(s) ilegible(s), …` | The list of pending deletions is damaged | The other deletions go on. Delete those entries in the Kairos portal, and then the damaged lines of the file |
 
 ### Session with Kairos

@@ -4,13 +4,15 @@
 
 ## 1.1.0 (unreleased)
 
-- The context at the start chooses better with uncommitted files. Until now every session had touched files, even an empty one, and only the newest session of each day was quoted. After the newest one, it now prefers those with decisions, pending items or tasks, also of the same day.
+- The context at the start chooses better with uncommitted files. Until now every session had touched files, even an empty one, and only the newest session of each day was quoted. After the newest one, it now prefers those of the last 7 days with decisions, pending items, tasks or a written summary, also of the same day.
 - The context of an initiative skips the sessions that say nothing.
 - Searches and the start of a session are faster with a lot of memory: the index is read once, and the context reads only the entries it may quote.
 - The start and the end of a session are faster on Windows: the hooks no longer run `whoami` and `icacls` to decide whether to start the sync. The sync checks the token before using it.
+- The local search gives more weight to the words that few entries have.
+- `setup --client` asks Kairos for a short list of tools for the agent, if the server offers it. No released version of Kairos does yet.
 - A sync opens one connection for the whole pass instead of one for each entry.
 - The store no longer grows without limit: at the end of a sync, it drops the old versions of the entries when they are half of the file or more, from 1 MiB.
-- A manual sync waits for the one in the background instead of running at the same time.
+- A manual sync waits for the one in the background instead of running at the same time. If a sync was cut, its lock is taken over after 5 minutes at most, and `doctor` warns about a damaged one.
 - `kairos-mem doctor --online` says when the project has capture off in Kairos, which is the default of a new project. Those entries always stay pending and go up when it is turned on.
 - The documentation is in English and Spanish, with new pages about configuration, commands, privacy, sync and troubleshooting.
 

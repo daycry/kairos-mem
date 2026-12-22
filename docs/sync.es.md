@@ -112,7 +112,7 @@ kairos-mem sync
 
 - Cada pasada sube 50 entradas como mucho. Si `pending` no es 0, repítela, o usa `--max` con hasta 1000.
 - **Termina con el código de salida 0 aunque `stopped` o `pending` tengan algo.** En un script, mira esos campos.
-- Una sincronización manual espera hasta 10 segundos a otra en segundo plano. Si esa no termina, responde `transient` (código de salida 5).
+- Una sincronización manual espera hasta 10 segundos a otra en segundo plano. Si esa no termina, responde `transient` (código de salida 5). Un cerrojo que lleva 5 minutos sin renovarse se toma. Uno dañado es un error que nombra la ruta: bórrala e inténtalo otra vez.
 
 ### Qué vuelve del portal
 
@@ -203,6 +203,32 @@ kairos-mem setup --client opencode --yes
 
 ```sh
 opencode mcp auth kairos
+```
+
+### La lista corta de herramientas
+
+Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. **Ninguna versión publicada de Kairos la ofrece todavía**; la 0.5.0 no.
+
+kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el servidor dijo que la tiene la última vez que se le preguntó. Después de actualizar Kairos, pregúntale otra vez:
+
+```sh
+kairos-mem doctor --online
+```
+
+Después registra otra vez los clientes. Esto también instala los hooks de kairos-mem: con el plugin en Claude Code o Codex, [cada mensaje contaría como dos](troubleshooting.es.md#cada-mensaje-cuenta-como-dos), así que usa solo los clientes sin el plugin en lugar de `all`.
+
+```sh
+kairos-mem setup --client all --yes
+```
+
+En Codex y OpenCode añade la cabecera. En Claude Code tienes que hacerlo a mano: quita el servidor y añádelo otra vez con el comando que `setup` muestra en `next_steps`.
+
+```sh
+claude mcp remove --scope user kairos
+```
+
+```sh
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp --header "X-Kairos-Tool-Profile: agent"
 ```
 
 ## Desenlazar el proyecto

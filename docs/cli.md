@@ -184,7 +184,7 @@ It needs a text in quotes, `--area` or `--file`.
 | `--scope` | `local`, `all`, `server` | This computer (default), also Kairos, or only Kairos |
 | `--include-superseded` | — | Also the replaced ones and those deleted in Kairos |
 
-It finds words with the same root, without accents or capitals. In Kairos it only uses the text and `--limit`: the other filters do not apply there. With `--scope all` and without a session, it gives the local results and says so. With `--scope server` and without a session, it ends with exit code 2.
+It finds words with the same root, without accents or capitals. The title counts more than the area, tags and files, and these more than the body. A word that few entries have counts more than a common one. In Kairos it only uses the text and `--limit`: the other filters do not apply there. With `--scope all` and without a session, it gives the local results and says so. With `--scope server` and without a session, it ends with exit code 2.
 
 **With JSON on stdin** (contract), pass `--json` and no text:
 

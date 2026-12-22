@@ -112,7 +112,7 @@ kairos-mem sync
 
 - Each pass uploads 50 entries at most. If `pending` is not 0, repeat it, or use `--max` with up to 1000.
 - **It ends with exit code 0 even if `stopped` or `pending` have something.** In a script, look at those fields.
-- A manual sync waits up to 10 seconds for one in the background. If it does not finish, it answers `transient` (exit code 5).
+- A manual sync waits up to 10 seconds for one in the background. If it does not finish, it answers `transient` (exit code 5). A lock that was not renewed for 5 minutes is taken over. A damaged one is an error that names the path: delete it and try again.
 
 ### What comes back from the portal
 
@@ -203,6 +203,32 @@ kairos-mem setup --client opencode --yes
 
 ```sh
 opencode mcp auth kairos
+```
+
+### The short list of tools
+
+A Kairos server can offer a short list of tools for agents, which takes less of the context of the model. It only changes the list: the permissions are the same. **No released version of Kairos offers it yet**; 0.5.0 does not.
+
+kairos-mem asks for it with the header `X-Kairos-Tool-Profile: agent`, only if the server said that it has it the last time it was asked. After updating Kairos, ask it again:
+
+```sh
+kairos-mem doctor --online
+```
+
+Then register the clients again. This also installs the hooks of kairos-mem: with the plugin in Claude Code or Codex, [each prompt would count as two](troubleshooting.md#each-prompt-counts-as-two), so use only the clients without the plugin instead of `all`.
+
+```sh
+kairos-mem setup --client all --yes
+```
+
+In Codex and OpenCode it adds the header. In Claude Code you have to do it by hand: remove the server and add it again with the command that `setup` shows in `next_steps`.
+
+```sh
+claude mcp remove --scope user kairos
+```
+
+```sh
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp --header "X-Kairos-Tool-Profile: agent"
 ```
 
 ## Unlink the project

@@ -153,7 +153,8 @@ Otro proceso está escribiendo. Inténtalo en unos segundos. Si sigue, consulta 
 | `.kairos/project.json no es válido (MOTIVO): …` | JSON inválido, o sin `schema`, `url` o `project_id` | Corrígelo. Mientras tanto no se captura nada |
 | `no se pudo leer la memoria local (MOTIVO)` | Suele venir con el anterior. Si no, el disco o los permisos | Corrige el motivo que indica |
 | `custom-agents también está capturando sesiones en este proyecto: …` | Dos plugins capturan a la vez | Pon `"sesion": {"journal": false, "captura": false}` en `.claude/dev.json`. El aviso puede durar 24 horas |
-| `Cerrojo antiguo en FICHERO. …` | Un proceso murió mientras escribía | Repite la operación: el cerrojo se recupera solo |
+| `Cerrojo antiguo en FICHERO. …` | Un proceso murió mientras escribía, o una sincronización dejó de renovar su cerrojo hace 5 minutos | Repite la operación: el cerrojo se recupera solo |
+| `Cerrojo dañado: FICHERO no es un fichero. …` | Hay una carpeta o un enlace donde debería estar el cerrojo. `sync` falla con `the sync of this project cannot be locked (…)` | Borra esa ruta a mano |
 | `forgotten.jsonl: N línea(s) ilegible(s), …` | La lista de borrados pendientes está dañada | Los demás borrados siguen. Borra esas entradas en el portal de Kairos, y después las líneas dañadas del fichero |
 
 ### Sesión con Kairos
