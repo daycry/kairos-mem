@@ -1,0 +1,53 @@
+# The plugin in the real Claude Code, Codex and OpenCode, against a fake model (scripts/clients-live.mjs).
+# With the pinned versions when something they load changes; with the latest ones every Monday, to
+# hear that a client changed before the users do. No secret: nothing here talks to a real model.
+name: clients-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      latest:
+        description: 'Use the latest version of each client'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 6 * * 1'
+  push:
+    branches: [main, 'ci/**']
+    paths: ['bin/**', 'lib/**', 'hooks/**', 'opencode/**', 'index.mjs', 'package.json', '.claude-plugin/**', '.codex-plugin/**',
+      '.agents/**', 'scripts/clients-live.mjs', '.github/workflows/clients-live.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: ${{ matrix.client }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        client: [claude, codex, opencode]
+        include:
+          - { client: claude, package: '@anthropic-ai/claude-code', version: '2.1.356' }
+          - { client: codex, package: '@openai/codex', version: '0.169.0' }
+          - { client: opencode, package: '@opencode/cli', version: '2.0.12' }
+    env:
+      SPEC: ${{ matrix.package }}@${{ (github.event_name == 'schedule' || inputs.latest) && 'latest' || matrix.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install the client
+        shell: bash
+        run: npm i -g --loglevel=error "$SPEC"
+      - run: node scripts/clients-live.mjs ${{ matrix.client }}
