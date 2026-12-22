@@ -106,6 +106,79 @@ describe('queue status', () => {
   });
 });
 
+describe('discarded sessions', () => {
+  const close = sid => captureEnd({ session_id: sid, reason: 'exit' }, { root: repo, env, elapsed: () => 0 });
+
+  test('status says how many and why, telling a session without messages from a one-turn one', async () => {
+    assert.deepEqual([(await journalStatus(repo, { env })).descartadas, renderStatus(await journalStatus(repo, { env })).includes('descartadas')], [0, false]);
+    close('empty');
+    capturePrompt({ session_id: 'one', prompt: 'hola, texto que no se guarda' }, { root: repo, env });
+    close('one');
+    await replay(repo, { env });
+    const status = await journalStatus(repo, { env });
+    assert.equal(status.descartadas, 2);
+    const reasons = Object.fromEntries(status.ultimas_descartadas.map(item => [item.session_id, item.motivo]));
+    assert.deepEqual(reasons, { empty: 'no llegó ningún mensaje que se pueda guardar (se cerró sin escribir, o el texto era <private>)', one: 'un solo turno, sin cambios en el repositorio ni decisiones o pendientes detectados' });
+    const text = renderStatus(status);
+    assert.match(text, /^descartadas \(no dejan entrada\): 2; las últimas:$/m);
+    assert.equal(text.includes('texto que no se guarda'), false);
+  });
+
+  test('a session counts once, and not at all when another of its closes left an entry', async () => {
+    const { discardedSessions } = await import('../lib/journal/status.mjs');
+    capturePrompt({ session_id: 'back', prompt: 'hola' }, { root: repo, env });
+    close('back');
+    await replay(repo, { env });
+    assert.equal((await journalStatus(repo, { env })).descartadas, 1);
+    capturePrompt({ session_id: 'back', prompt: 'Decidimos usar SQLite.' }, { root: repo, env });
+    close('back');
+    await replay(repo, { env });
+    assert.equal(openStore(repo, { env }).list().length, 1);
+    assert.equal((await journalStatus(repo, { env })).descartadas, 0);
+    const done = join(home, 'q2', 'done');
+    mkdirSync(done, { recursive: true });
+    for (const [name, at] of [['a', '10'], ['b', '12']]) writeFileSync(join(done, `${name}.json.manifest.json`), JSON.stringify({ cierre: 'descartado', session_id: 's', completado_en: `2026-12-${at}T10:00:00Z` }));
+    const { total, last } = discardedSessions(join(home, 'q2'));
+    assert.deepEqual([total, last[0].en], [1, '2026-12-12T10:00:00.000Z']);
+  });
+
+  test('with more manifests than it reads, it reads the newest', async () => {
+    const { discardedSessions } = await import('../lib/journal/status.mjs');
+    const done = join(home, 'q3', 'done');
+    mkdirSync(done, { recursive: true });
+    for (let i = 0; i < 510; i++) {
+      const file = join(done, `${String(i).padStart(4, '0')}.json.manifest.json`), at = new Date(Date.UTC(2026, 11, 1) + i * 60000);
+      writeFileSync(file, JSON.stringify({ cierre: 'descartado', session_id: `s${i}`, completado_en: at.toISOString() }));
+      utimesSync(file, at, at);
+    }
+    assert.deepEqual(discardedSessions(join(home, 'q3')).last.map(item => item.session_id), ['s509', 's508', 's507']);
+  });
+
+  test('a session recovered without its close and discarded is shown too', async () => {
+    capturePrompt({ session_id: 'lost', prompt: 'hola' }, { root: repo, env });
+    const old = new Date(Date.now() - 25 * 3600 * 1000);
+    utimesSync(join(journalDirs(repo, env).prompts, 'lost.log'), old, old);
+    await replay(repo, { env, conRecover: true });
+    const status = await journalStatus(repo, { env });
+    assert.deepEqual([status.descartadas, status.ultimas_descartadas[0]?.session_id], [1, 'lost']);
+  });
+
+  test('only the last three are listed, newest first, and other manifests or damaged ones are ignored', async () => {
+    const { discardedSessions } = await import('../lib/journal/status.mjs');
+    const done = join(home, 'q', 'done');
+    mkdirSync(done, { recursive: true });
+    const put = (name, data) => writeFileSync(join(done, `${name}.json.manifest.json`), typeof data === 'string' ? data : JSON.stringify(data));
+    for (let i = 1; i <= 5; i++) put(`d${i}`, { cierre: 'descartado', session_id: `s${i}\n`, motivo: 'sin_cambios_y_a_lo_sumo_un_turno', completado_en: `2026-12-1${i}T10:00:00Z` });
+    put('ok', { cierre: 'materializado', session_id: 'x' });
+    put('bad', '{');
+    put('null', 'null');
+    const { total, last } = discardedSessions(join(home, 'q'));
+    assert.equal(total, 5);
+    assert.deepEqual(last.map(item => item.session_id), ['s5_', 's4_', 's3_']);
+    assert.match(last[0].motivo, /^a lo sumo un turno/);  // a manifest from before the turns were kept
+  });
+});
+
 describe('memory journal verbs', () => {
   const cli = async (...args) => {
     const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });
@@ -115,6 +188,14 @@ describe('memory journal verbs', () => {
     const [code] = await once(child, 'close');
     return { code, out, err };
   };
+
+  test('an empty search points at the discarded sessions, only for people', async () => {
+    assert.equal((await cli('memory', 'search', 'algo')).out, 'sin resultados\n');
+    captureEnd({ session_id: 's0', reason: 'exit' }, { root: repo, env, elapsed: () => 0 });
+    await replay(repo, { env });
+    assert.match((await cli('memory', 'search', 'algo')).out, /^sin resultados\nLa memoria de este proyecto está vacía y hay 1 sesión\(es\) descartada\(s\).*memory journal status/);
+    assert.deepEqual(JSON.parse((await cli('memory', 'search', 'algo', '--json')).out).items, []);
+  });
 
   test('status, replay, latest and select', async () => {
     capturePrompt({ session_id: 's1', prompt: 'Decidimos A. Queda por hacer B.' }, { root: repo, env });

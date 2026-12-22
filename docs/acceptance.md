@@ -6,7 +6,7 @@ Es manual y **necesita el OK del usuario**: instala en perfiles limpios de los c
 
 Para cada cliente, en un perfil limpio y en un repositorio git de prueba:
 
-1. Instala `kairos-mem`: en Claude Code y Codex desde el marketplace `daycry/kairos-mem`; en OpenCode añadiendo `@daycry/kairos-mem` a `plugin`.
+1. Instala `kairos-mem`: en Claude Code y Codex desde el marketplace `daycry/kairos-mem`; en OpenCode, con el `.tgz` de la release y `kairos-mem setup --client opencode --yes`.
 2. **Sin cuenta (CA-78, modo local):** abre una sesión, escribe un turno con una decisión («Decidimos …») y ciérrala. Abre otra sesión: el contexto inicial cita esa decisión. `kairos-mem memory search "<palabra>"` la encuentra.
 3. `kairos-mem setup --url <url> --project <id> --yes` y `kairos-mem login`.
 4. Abre y cierra otra sesión. Comprueba que `kairos-mem memory status --json` acaba con `sync.pending: 0`, y que la entrada aparece una sola vez en Kairos.

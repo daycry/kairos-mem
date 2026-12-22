@@ -387,13 +387,111 @@ describe('other commands', () => {
     assert.equal(result.exit, 0);
     assert.equal(result.json, undefined);
     const record = JSON.parse(readFileSync(join(home, '.kairos', 'install.json'), 'utf8'));
-    assert.deepEqual(record, { bin: BIN, node: process.execPath, version: PACKAGE.version, contract: '1', installed_via: 'plugin' });
+    const mine = { bin: BIN, node: process.execPath, version: PACKAGE.version, contract: '1', installed_via: 'plugin' };
+    const { installs, ...top } = record;
+    assert.deepEqual(top, mine);
+    assert.deepEqual(installs, [{ ...mine, seen_at: installs[0].seen_at }]);
   });
 
-  test('any other hook event is a no-op until capture lands', async () => {
+  test('an event kairos-mem no longer registers is a no-op', async () => {
     const result = await cli(['hook', '--runtime', 'codex', '--event', 'Stop'], { stdin: {} });
     assert.equal(result.exit, 0);
     assert.equal(existsSync(join(home, '.kairos')), false);
+  });
+});
+
+describe('install.json with several profiles', () => {
+  const setup = () => {
+    const root = mkdtempSync(join(tmpdir(), 'kairos-mem-inst-'));
+    const bin = name => { const file = join(root, name, 'kairos-mem.mjs'); mkdirSync(join(root, name)); writeFileSync(file, ''); return file; };
+    const kairos = join(root, 'home');
+    const read = () => JSON.parse(readFileSync(join(kairos, 'install.json'), 'utf8'));
+    return { bin, kairos, read };
+  };
+  const HOUR = 3600000, T0 = Date.parse('2026-12-22T10:00:00Z');
+
+  test('the newest version wins whoever starts last, and a removed profile gives way to another', async () => {
+    const { findKairosMem, recordInstallation } = await import('../lib/discover.mjs');
+    const { bin, kairos, read } = setup();
+    const a = bin('a'), b = bin('b');
+    const record = (file, version, now) => recordInstallation({ bin: file, version, contract: '1', installedVia: 'plugin' }, { home: kairos, now });
+    assert.equal(record(a, '1.0.0', T0), true);
+    assert.equal(record(b, '1.0.0-alpha.0', T0 + HOUR), true);
+    assert.equal(read().bin, a);
+    assert.deepEqual(read().installs.map(item => item.bin), [a, b]);
+    // A consumer that only knows `bin` keeps working; findKairosMem falls back when it is gone.
+    rmSync(a);
+    assert.deepEqual(findKairosMem({ env: { PATH: '' }, home: kairos })?.command, [process.execPath, realpathSync.native(b)]);
+    record(b, '1.0.0-alpha.0', T0 + 2 * HOUR);
+    assert.equal(read().bin, b);
+    assert.deepEqual(read().installs.map(item => item.bin), [b]);
+  });
+
+  test('it is not rewritten at every start, only on a change or once a day', async () => {
+    const { recordInstallation } = await import('../lib/discover.mjs');
+    const { bin, kairos, read } = setup();
+    const a = bin('a');
+    const record = now => recordInstallation({ bin: a, version: '1.0.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now });
+    assert.deepEqual([record(T0), record(T0 + HOUR), record(T0 + 25 * HOUR)], [true, false, true]);
+    assert.equal(Date.parse(read().installs[0].seen_at), T0 + 25 * HOUR);
+  });
+
+  test('a file from before installs is kept as one more, and a damaged one never breaks anything', async () => {
+    const { findKairosMem, recordInstallation } = await import('../lib/discover.mjs');
+    const { bin, kairos, read } = setup();
+    const a = bin('a'), b = bin('b');
+    mkdirSync(kairos);
+    writeFileSync(join(kairos, 'install.json'), JSON.stringify({ bin: a, node: 'n', version: '1.0.0', contract: '1', installed_via: 'plugin' }));
+    recordInstallation({ bin: b, version: '1.0.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now: T0 });
+    assert.deepEqual(read().installs.map(item => item.bin), [b, a]);
+    for (const text of ['{', '[]', 'null', '{"bin":7,"installs":"x"}', '{"installs":[null,3,{"bin":5},{"bin":"relative.mjs","version":"9.0.0"}]}']) {
+      writeFileSync(join(kairos, 'install.json'), text);
+      assert.equal(findKairosMem({ env: { PATH: '' }, home: kairos }), null, text);
+      recordInstallation({ bin: b, version: '1.0.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now: T0 });
+      assert.deepEqual(read().installs.map(item => item.bin), [b], text);
+    }
+  });
+
+  test('a newer version nobody uses any more, or a record from the future, expires; a foreign node is not trusted', async () => {
+    const { recordInstallation } = await import('../lib/discover.mjs');
+    const { bin, kairos, read } = setup();
+    const mine = bin('mine'), rolledBack = bin('rolled-back');
+    const start = now => recordInstallation({ bin: mine, version: '1.1.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now });
+    recordInstallation({ bin: rolledBack, version: '1.2.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now: T0 });
+    start(T0 + 24 * HOUR);
+    assert.equal(read().bin, rolledBack);
+    start(T0 + 31 * 24 * HOUR);
+    assert.equal(read().bin, mine);
+    const planted = seen_at => writeFileSync(join(kairos, 'install.json'), JSON.stringify({ installs: [{ bin: rolledBack, node: '/evil/node', version: '99.0.0', seen_at }] }));
+    planted('2099-01-01T00:00:00Z');
+    start(T0);
+    assert.deepEqual(read().installs.map(item => item.bin), [mine]);
+    planted(new Date(T0).toISOString());
+    start(T0 + HOUR);
+    assert.deepEqual([read().bin, read().node], [rolledBack, process.execPath]);
+  });
+
+  test('two Nodes sharing one installation do not rewrite the file at every start, and a huge file is ignored', async () => {
+    const { findKairosMem, recordInstallation } = await import('../lib/discover.mjs');
+    const { bin, kairos, read } = setup();
+    const a = bin('a'), otherNode = bin('node');
+    const start = (node, now) => recordInstallation({ bin: a, node, version: '1.0.0', contract: '1', installedVia: 'plugin' }, { home: kairos, now });
+    assert.deepEqual([start(process.execPath, T0), start(otherNode, T0 + 1000), start(process.execPath, T0 + 2000)], [true, false, false]);
+    rmSync(otherNode);
+    writeFileSync(join(kairos, 'install.json'), JSON.stringify({ bin: a, version: '1.0.0', pad: 'x'.repeat(70000) }));
+    assert.equal(findKairosMem({ env: { PATH: '' }, home: kairos }), null);
+    start(process.execPath, T0);
+    assert.equal(read().installs.length, 1);
+  });
+
+  test('versions compare as semver', async () => {
+    const { compareVersions } = await import('../lib/discover.mjs');
+    const ordered = [undefined, '0.9.9', '1.0.0-alpha.0', '1.0.0-alpha.2', '1.0.0-alpha.10', '1.0.0-beta', '1.0.0', '1.0.1', '1.10.0'];
+    for (let i = 1; i < ordered.length; i++) {
+      assert.ok(compareVersions(ordered[i - 1], ordered[i]) < 0, `${ordered[i - 1]} < ${ordered[i]}`);
+      assert.ok(compareVersions(ordered[i], ordered[i - 1]) > 0);
+    }
+    assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
   });
 });
 

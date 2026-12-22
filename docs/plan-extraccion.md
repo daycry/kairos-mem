@@ -112,7 +112,7 @@ En un diseño limpio estas piezas sobran. Siguen en la historia del repositorio.
 |---|---|---|
 | Etiquetas `<private>…</private>` | **1.0.0** | El cliente las quita antes de redactar y de encolar (§5.1). Kairos las descarta también, como defensa en profundidad (T-107/CA-77), y los casos entran en `redaction-cases.json`, que comparten los dos lados |
 | Skill de búsqueda en tres capas (`search` → `timeline` → `details`) | **1.0.0** | `skills/kairos-memory`. No toca el servidor: `search` ya devuelve `excerpt` y no el cuerpo, `timeline` acepta `anchor_ref`, `details` hasta 20 `refs` con `max_chars`. La skill controla el presupuesto con `limit` y `max_chars` |
-| Hooks de los seis eventos (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PreCompact`, `Stop`, `SessionEnd`) | **1.0.0** | Como el 0.4.x de hoy (§6) |
+| Hooks de `SessionStart`, `UserPromptSubmit` y `SessionEnd` | **1.0.0** | El 0.4.x registraba seis eventos. `PostToolUse`, `PreCompact` y `Stop` se quitaron el 2026-12-22: no hacían nada y arrancaban un proceso Node, el primero en cada uso de herramienta |
 | Más clientes (Cursor primero) | **1.1** | Un adaptador por runtime en `lib/runtimes/<cliente>.mjs` desde la 1.0, para que añadir uno sea aditivo. Sin cambios en el servidor |
 | Compresión de observaciones en el cliente con el agente del usuario | **1.x, opcional y nunca por defecto** | Gasta tokens del usuario, añade latencia a `Stop` y `SessionEnd`, solo es natural en Claude Code y pasaría el texto en claro por otro LLM antes de redactarlo. Necesitará `summary_source` en el evento y que el servidor no vuelva a extraer lo que llega resumido (en «Fuera» de la spec de Kairos) |
 
@@ -211,7 +211,7 @@ Reglas: **ningún mensaje, log ni error contiene el token**. `token` es el únic
 
 - Un token por `resource` canónico, en `~/.kairos/tokens/<sha256(resource)[:16]>.json`, con `{resource, token, expires_at, scope, client_id, issued_at}`.
 - Permisos: `0600` en Linux y macOS, y en Windows una ACL solo para el usuario. Se rechaza un fichero demasiado abierto (lo que hoy hace `key_file_too_open`) y se avisa si está en una carpeta sincronizada (lo que hoy hace `key_file_synced`, con la misma lista de proveedores).
-- `~/.kairos/install.json` guarda `{bin, version, contract, installed_via: plugin|npm}`. Lo escribe el hook `SessionStart` del plugin, solo si cambia, porque una instalación de plugin no pone nada en el `PATH`. Sirve para el descubrimiento de CA-73 y no contiene secretos. Si `bin` acaba en `.mjs`, `.cjs` o `.js`, el consumidor lo ejecuta con Node (`lib/discover.mjs`, exportado como `@daycry/kairos-mem/discover`).
+- `~/.kairos/install.json` guarda `{bin, node, version, contract, installed_via: plugin|npm, installs}`; `installs` son todas las instalaciones conocidas (una por perfil), y arriba va la de versión más alta que exista. Lo escribe el hook `SessionStart` del plugin, solo si cambia, porque una instalación de plugin no pone nada en el `PATH`. Sirve para el descubrimiento de CA-73 y no contiene secretos. Si `bin` acaba en `.mjs`, `.cjs` o `.js`, el consumidor lo ejecuta con Node (`lib/discover.mjs`, exportado como `@daycry/kairos-mem/discover`).
 - `kairos-mem token` solo entrega el token de `kairos-mem login`. Con `KAIROS_MEM_TOKEN` definido responde `not_logged_in`: esa credencial ya es del llamante y repetirla solo copiaría un secreto.
 - **CI y procesos sin usuario:** la variable `KAIROS_MEM_TOKEN`, con su `resource` en `KAIROS_MEM_RESOURCE`, acepta una credencial que no sale de `login`. Puede ser el token de CI emitido en el portal (`mpo_`, `kind=ci`, CA-42) o la credencial de servicio que emite `memory-admin` en la pila aislada de la CI. `kairos-mem` no la guarda ni mira su formato; la valida el servidor. No es un modo de respaldo con `mp_`: no hay ningún comando para guardar una clave, y fuera de la CI el único camino es `login`.
 
@@ -269,7 +269,7 @@ kairos-mem/
 ├── opencode/
 │   └── kairos-mem.js          # plugin de OpenCode (hoy lib/opencode.mjs, V1 y V2)
 ├── hooks/
-│   ├── hooks.json             # Claude Code: SessionStart, UserPromptSubmit, PostToolUse, PreCompact, Stop, SessionEnd → `kairos-mem hook`
+│   ├── hooks.json             # Claude Code: SessionStart, UserPromptSubmit, SessionEnd → `kairos-mem hook`
 │   └── codex-hooks.json       # Codex: los mismos eventos con sus tiempos (3 s en SessionEnd)
 ├── skills/
 │   ├── kairos-memory/SKILL.md # búsqueda en tres capas (search → timeline → details), context, remember, privacidad y <private>
@@ -300,8 +300,8 @@ Comportamiento:
 | Marketplace propio (Claude Code) | `claude plugin marketplace add daycry/kairos-mem`, después `claude plugin install kairos-mem@kairos-mem` | `.claude-plugin/marketplace.json` en este repo, con un solo plugin y `source: "./"`. **No depende del marketplace de custom-agents** |
 | Marketplace `daycry` (Claude Code) | Desde el marketplace de custom-agents | Por comodidad, custom-agents añade en su 5.0.0 una entrada con `{"source": "github", "repo": "daycry/kairos-mem", "ref": "kairos-mem--v1.0.0", "sha": "<40 hex>"}`; la documentación admite `ref` y `sha` |
 | Codex | Marketplace propio en `.agents/plugins/marketplace.json`, y también en el de `daycry` | Por verificar en F2. Sin dependencias oficiales conocidas |
-| OpenCode | Paquete npm `@daycry/kairos-mem` en `plugin` de `opencode.json` | Por verificar en F2. Las dependencias van por npm |
-| Sin plugin | `npm i -g @daycry/kairos-mem` y `kairos-mem setup` | También sirve para el descubrimiento por `PATH` |
+| OpenCode | El `.tgz` de la release con `npm i -g`, y `kairos-mem setup --client opencode`, que añade su carpeta a `plugins` (V2) o `plugin` (V1) de `opencode.json` | Con el paquete en npm bastará el nombre `@daycry/kairos-mem` |
+| Sin plugin | El `.tgz` de la release con `npm i -g`, y `kairos-mem setup` | También sirve para el descubrimiento por `PATH` |
 
 **Dependencia de custom-agents.** custom-agents declara `"dependencies": [{"name": "kairos-mem", "version": "^1.0"}]` en su `plugin.json`. La documentación lo matiza en dos puntos:
 
@@ -312,7 +312,7 @@ Comportamiento:
 
 1. `version` en `.claude-plugin/plugin.json`, en `.codex-plugin/plugin.json` y en `package.json` es la misma, `1.0.0`. La documentación solo exige `name`, pero los tags se construyen con `version`. El job `plugin-manifests` comprueba que coincidan.
 2. El tag de la release es **`kairos-mem--v1.0.0`** (formato `<plugin>--v<versión>`), creado con `claude plugin tag --push`, con `--dry-run` primero. Contra este tag se resuelve el rango `^1.0` de custom-agents.
-3. El mismo commit se publica en npm como `@daycry/kairos-mem@1.0.0`, con provenance.
+3. `release.yml` crea el tag y una release de GitHub con el `.tgz` y su `SHA256SUMS`. npm va aparte y puede esperar: `npm-publish.yml` sube ese mismo fichero como `@daycry/kairos-mem@1.0.0`, con provenance, después de comprobar su sha256 y que coincide con lo que empaqueta el tag.
 4. Después, custom-agents fija ese `sha` y ese `ref` en el marketplace `daycry`.
 5. Las prereleases `1.0.0-alpha.N` solo tienen tag git (`kairos-mem--v1.0.0-alpha.N`). No se publican en npm ni se listan en `daycry`.
 
@@ -419,11 +419,11 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 
 **T-29** hecho el 2026-12-17:
 - `privacy.mjs` pasa a `lib/` con su historia, y su suite (736 pruebas, oráculos de CPU incluidos) se ejecuta en un paso propio de `npm test`, sin competir con el resto.
-- El plugin de OpenCode se porta a `opencode/kairos-mem.mjs`, que es la exportación principal del paquete npm. Corre dentro del proceso de OpenCode: el mensaje del usuario es el turno, `experimental.chat.system.transform` inyecta el contexto una vez y `session.idle` es el cierre.
+- El plugin de OpenCode se porta a `opencode/kairos-mem.mjs`, que es la exportación principal del paquete npm. El 2026-12-22 recupera la V2, que se había perdido al portarlo, y se prueba con OpenCode 2.0.12 real. Corre dentro del proceso de OpenCode: el mensaje del usuario es el turno, `experimental.chat.system.transform` inyecta el contexto una vez y `session.idle` es el cierre.
 - `legacy/0.4/` se retira entero: todo lo que la 1.0 necesitaba está portado o sustituido. Las herramientas `code_*` quedan fuera (U-1, según la propuesta). Toda la historia del 0.4 sigue en git.
 
 **Hooks sin plugin y sincronización automática** hechos el 2026-12-17:
-- `setup --client` añade los hooks de los seis eventos en `~/.claude/settings.json` (con `UserPromptSubmit` asíncrono) y en `$CODEX_HOME/hooks.json`, el formato que Codex lee a nivel de usuario. En los dos usa Node y el script con ruta absoluta, sin tocar hooks ajenos y reemplazando una ruta antigua propia.
+- `setup --client` añade los hooks (tres eventos desde el 2026-12-22) en `~/.claude/settings.json` (con `UserPromptSubmit` asíncrono) y en `$CODEX_HOME/hooks.json`, el formato que Codex lee a nivel de usuario. En los dos usa Node y el script con ruta absoluta, sin tocar hooks ajenos y reemplazando una ruta antigua propia.
 - En OpenCode añade `@daycry/kairos-mem` a `plugin`.
 - `SessionStart` y `SessionEnd` lanzan `kairos-mem sync --background` como proceso aparte, solo con enlace y sesión. Ese proceso usa su propio cerrojo, no se repite antes de 60 s y se apaga con `KAIROS_MEM_NO_AUTOSYNC=1`. El hook no usa la red.
 

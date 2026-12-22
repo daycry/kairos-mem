@@ -143,11 +143,11 @@ describe('the real commands', () => {
     assert.deepEqual([result.partial, result.server], [true, 'not_logged_in']);
   });
 
-  test('status warns when custom-agents 4.x is still capturing in the project', async () => {
+  test('status warns when custom-agents is also capturing in the project', async () => {
     mkdirSync(join(repo, '.claude'));
     writeFileSync(join(repo, '.claude', 'session-prompts-abc.log'), '{}\n');
     const status = expect(await cli(['memory', 'status', '--json']), 'status');
-    assert.match(status.warnings[0], /custom-agents 4\.x también está capturando/);
+    assert.match(status.warnings[0], /^custom-agents también está capturando.*24 h\)$/);
     const old = new Date(Date.now() - 2 * 86400000);
     utimesSync(join(repo, '.claude', 'session-prompts-abc.log'), old, old);
     assert.deepEqual(expect(await cli(['memory', 'status', '--json']), 'status').warnings, []);

@@ -6,19 +6,24 @@ Es la interfaz que usan otros plugins, como custom-agents, para hablar con Kairo
 
 ## Descubrimiento
 
-Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Si la ruta encontrada acaba en `.mjs`, `.cjs` o `.js`, se ejecuta con Node. **Un `.cmd` o un `.bat` no se ejecuta nunca**: en Windows pasan siempre por `cmd.exe`, que no escapa `&`, `^` ni `%` (CWE-78), y matar `cmd.exe` al vencer un plazo deja colgado el `node` nieto. De un shim de npm se ejecuta con Node el script que envuelve; si no se encuentra, ese candidato no se puede usar. `~/.kairos/install.json` guarda en `bin` la ruta absoluta del `.mjs` de entrada (`bin/kairos-mem.mjs` del paquete o del plugin) y en `node` la de `process.execPath`, y nunca un shim. `@daycry/kairos-mem/discover` (`findKairosMem`) implementa todo esto. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
+Por este orden: la variable `KAIROS_MEM_BIN`, después `kairos-mem` en el `PATH` y después el campo `bin` de `~/.kairos/install.json`. Si la ruta encontrada acaba en `.mjs`, `.cjs` o `.js`, se ejecuta con Node. **Un `.cmd` o un `.bat` no se ejecuta nunca**: en Windows pasan siempre por `cmd.exe`, que no escapa `&`, `^` ni `%` (CWE-78), y matar `cmd.exe` al vencer un plazo deja colgado el `node` nieto. De un shim de npm se ejecuta con Node el script que envuelve; si no se encuentra, ese candidato no se puede usar. `~/.kairos/install.json` guarda en `bin` la ruta absoluta del `.mjs` de entrada (`bin/kairos-mem.mjs` del paquete o del plugin) y en `node` la de `process.execPath`, y nunca un shim. Si el `bin` registrado ya no existe, se prueban en orden los de `installs`, la lista aditiva de instalaciones conocidas (`{bin, node, version, contract, installed_via, seen_at}`): cada perfil de un cliente instala su propia copia, y `bin` es la de versión más alta que existe y se ha usado en los últimos 30 días. **`install.json` solo sirve para localizar la CLI:** es único por usuario y no dice que kairos-mem capture en el perfil, runtime o proyecto actual. `@daycry/kairos-mem/discover` (`findKairosMem`) implementa todo esto. Al arrancar, el consumidor ejecuta `version --json` y no llama si `contract` no es `"1"`.
 
 ## Comandos
 
 | Comando | stdin | stdout con exit 0 | Esquema |
 |---|---|---|---|
 | `kairos-mem version --json` | — | `{version, contract}` y, de forma aditiva, `contracts: {cli, memory, enricher}` | [version.schema.json](version.schema.json) |
-| `kairos-mem status --json [--root DIR] [--online]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture, kind, permissions, features, checked_at}` | [status.schema.json](status.schema.json) |
+| `kairos-mem status --json [--root DIR] [--online] [--session-id ID [--session-at FECHA]]` | — | `{logged_in, resource, project_id, scopes, expires_at, capture, kind, permissions, features, checked_at}` y, con `--session-id`, `session_captured` | [status.schema.json](status.schema.json) |
 | `kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]` | Un objeto JSON con los argumentos de la herramienta | El resultado de `tools/call`, sin cambios | [call-result.schema.json](call-result.schema.json) |
 | `kairos-mem token --resource <url>` | — | `{token, expires_at}` | [token.schema.json](token.schema.json) |
 
 - En `status`, `kind`, `permissions` y `features` vienen de la última respuesta de `GET /v1/auth/me` (§9 del contrato OAuth de Kairos, `docs/contracts/kairos-oauth-clients.md`), y `checked_at` indica cuándo se leyó. `permissions` es lo que el token puede hacer en el proyecto del enlace; si es `[]`, el token no llega a ese proyecto. `scopes` son los ámbitos OAuth (`read`, `write`), no permisos. Sin `--online`, `status` no usa la red. Con `--online`, consulta `/v1/auth/me` en ese momento y, si falla, devuelve un error tipado.
 - `resource` es `<url>`, el recurso de `/v1` que usa el token de `kairos-mem`. Kairos acepta ese token tanto en `/v1` como en `/mcp`.
+- **¿Capturó kairos-mem esta sesión?** Otro plugin que lleve su propio journal lo pregunta con `--session-id` antes de guardar su entrada. No usa la red. Una versión anterior responde `usage` (64).
+  - `session_captured: true`: los hooks de kairos-mem se ejecutaron en esa sesión y proyecto con la captura encendida. No quiere decir que haya entrada: el filtro descarta las sesiones triviales y el usuario puede olvidar una. En los dos casos, el otro plugin no debe guardarla.
+  - `false`: se sabe que no se ejecutaron. Exige `--session-at`, un momento de la sesión en RFC 3339, porque solo se puede afirmar si el registro ya existía entonces y no ha fallado desde esa fecha.
+  - `null`: no se sabe (sin `--session-at`, registro posterior a la sesión o reiniciado por un fallo, más de 45 días, o la captura estaba apagada).
+- **`capture: false` es una decisión del usuario:** nadie captura ese proyecto. Otro plugin no la suple con su propia captura.
 - `--root` elige el enlace del proyecto, `.kairos/project.json`. Por defecto se usa el directorio actual.
 - `--project`: si no coincide con el enlace, devuelve `resource_mismatch` y no envía nada.
 - `--timeout-ms` es el plazo total de la llamada, que impone el consumidor.

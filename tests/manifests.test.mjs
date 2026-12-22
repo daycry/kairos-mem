@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkVendor } from '../scripts/vendor-kairos.mjs';
 import { checkContents } from '../scripts/release-check.mjs';
+import { releaseNotes } from '../scripts/release-notes.mjs';
 import { tmpdir } from 'node:os';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -74,7 +75,8 @@ test('every skill has a SKILL.md with name and description', () => {
 });
 
 test('the hooks of both runtimes call kairos-mem hook for the same events', () => {
-  const events = ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'PreCompact', 'Stop', 'SessionEnd'];
+  // Only events with work to do: each one starts a process, PostToolUse on every tool call.
+  const events = ['SessionStart', 'UserPromptSubmit', 'SessionEnd'];
   for (const [file, runtime] of [['hooks/hooks.json', 'claude'], ['hooks/codex-hooks.json', 'codex']]) {
     const { hooks } = json(file);
     assert.deepEqual(Object.keys(hooks), events, file);
@@ -105,9 +107,32 @@ test('vendor check rejects unregistered files and changed bytes', t => {
   assert.throws(() => checkVendor(dir), /mcp-write-tools\.json/);
 });
 
-test('T33 S3m only the tag push gets Git credentials', () => {
+test('T33 S3m only the last steps of a release get credentials, and it never touches npm', () => {
   const workflow = readFileSync(path('.github/workflows/release.yml'), 'utf8');
   assert.match(workflow, /persist-credentials: false/);
   assert.doesNotMatch(workflow.split('Tag the release')[0], /github.token/);
   assert.match(workflow, /github.token[\s\S]*git -c http.extraheader=.* push origin/);
+  assert.doesNotMatch(workflow, /NPM_TOKEN|npm publish|id-token/);
+});
+
+test('npm gets the file of the GitHub release, checked before the token is available', () => {
+  const workflow = readFileSync(path('.github/workflows/npm-publish.yml'), 'utf8');
+  const [before, publish] = workflow.split('- name: Publish to npm');
+  assert.match(before, /ref: refs\/tags\/kairos-mem--v/);
+  assert.match(before, /sha256sum --check --strict SHA256SUMS/);
+  assert.match(before, /diff -r a b/);
+  assert.doesNotMatch(before, /secrets\.NPM_TOKEN/);
+  assert.match(publish, /npm publish "\.\/released\/daycry-kairos-mem-/);
+  assert.doesNotMatch(workflow, /contents: write/);
+});
+
+test('the release notes are the section of that version, and a missing one stops the release', () => {
+  const changelog = '# Historial\n\n## 1.1.0\n\n- Nuevo\n\n## 1.0.0\n\n- Viejo\n';
+  const notes = releaseNotes('1.1.0', changelog);
+  assert.match(notes, /^- Nuevo\n/);
+  assert.equal(notes.includes('Viejo'), false);
+  assert.match(notes, /download\/kairos-mem--v1\.1\.0\/daycry-kairos-mem-1\.1\.0\.tgz/);
+  assert.throws(() => releaseNotes('2.0.0', changelog), /no section/);
+  assert.throws(() => releaseNotes('1.0.0', '## 1.0.0\n\n## 0.9.0\n- x'), /empty/);
+  assert.match(releaseNotes(PACKAGE.version, readFileSync(path('CHANGELOG.md'), 'utf8')), /## Instalar/);
 });

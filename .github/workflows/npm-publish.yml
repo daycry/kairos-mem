@@ -1,0 +1,59 @@
+# Uploads to npm the package of an existing GitHub release (release.yml), byte for byte. Manual and
+# separate, so a release never waits for npm. The files come from the release and are checked twice:
+# against its SHA256SUMS and against what the tagged commit packs.
+name: npm-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version already released on GitHub'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write     # npm provenance
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Accept only a released version (prereleases are never published)
+        run: |
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a release version"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/kairos-mem--v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Download the released package and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir released packed a b
+          gh release download "kairos-mem--v${VERSION}" --repo "$GITHUB_REPOSITORY" --dir released
+          (cd released && sha256sum --check --strict SHA256SUMS)
+          npm pack --loglevel=error --pack-destination packed
+          tar -xzf "released/daycry-kairos-mem-${VERSION}.tgz" -C a
+          tar -xzf "packed/daycry-kairos-mem-${VERSION}.tgz" -C b
+          diff -r a b
+      - name: Publish to npm with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          package="@daycry/kairos-mem@${VERSION}"
+          if result=$(npm view "$package" version --json); then
+            echo "::notice::$package already exists on npm, skipping publication"
+          else
+            node -e 'if (JSON.parse(process.argv[1]).error?.code !== "E404") process.exit(1)' "$result"
+            npm publish "./released/daycry-kairos-mem-${VERSION}.tgz" --provenance --access public
+          fi

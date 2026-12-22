@@ -5,7 +5,8 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    # ci/** runs the whole matrix on work that is not in main yet.
+    branches: [main, 'ci/**']
   pull_request:
 
 permissions:

@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import KairosMem, { userText } from '../opencode/kairos-mem.mjs';
+import plugin, { KairosMem, setup } from '../opencode/kairos-mem.mjs';
+import { userText } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay } from '../lib/journal/materialize.mjs';
 
@@ -34,7 +35,7 @@ test('a user message is captured without its text; session.idle closes the sessi
   assert.equal(JSON.parse(readFileSync(join(dirs.queue, 'outbox', envelope), 'utf8')).runtime, 'opencode');
 });
 
-test('the context is injected once per session, and only in the system prompt', async () => {
+test('the same context goes in every request of the session, only in the system prompt', async () => {
   const hooks = await KairosMem({ directory: repo }, { env });
   await hooks['chat.message']({ sessionID: 'ses_1' }, message('Decidimos usar Bun.'));
   await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
@@ -44,7 +45,11 @@ test('the context is injected once per session, and only in the system prompt', 
   assert.equal(output.system.length, 1);
   assert.match(output.system[0], /Journal de sesión \(historial citado/);
   await hooks['experimental.chat.system.transform']({ sessionID: 'ses_2' }, output);
-  assert.equal(output.system.length, 1);
+  assert.equal(output.system.length, 1);  // the same request is not given it twice
+  // V1 rebuilds the system prompt for each request: without it the model would forget, and the prompt cache would miss.
+  const next = { system: ['base'] };
+  await hooks['experimental.chat.system.transform']({ sessionID: 'ses_2' }, next);
+  assert.deepEqual(next.system, ['base', output.system[0]]);
 });
 
 test('bad input never throws into OpenCode and writes nothing', async () => {
@@ -55,4 +60,70 @@ test('bad input never throws into OpenCode and writes nothing', async () => {
   await hooks['experimental.chat.system.transform']({ sessionID: 'ok' }, null);
   assert.equal(existsSync(journalDirs(repo, env).prompts), false);
   assert.equal(userText({ parts: [{ type: 'text', text: 'a', synthetic: true }] }), '');
+});
+
+// OpenCode V2. Checked against the real 2.0.12 on 2026-12-22 with a fake model: the shape of the
+// events below is the one it sends.
+function fakeV2(directories) {
+  const hooks = {}, disposed = [], queue = [];
+  let wake;
+  const push = event => { queue.push(event); wake?.(); };
+  const ctx = {
+    session: {
+      get: async ({ sessionID }) => { if (!directories[sessionID]) throw new Error('not found'); return { id: sessionID, location: { directory: directories[sessionID] } }; },
+      hook: async (name, callback) => { hooks[name] = callback; return { dispose: async () => { disposed.push(name); } }; },
+    },
+    event: { subscribe: ({ signal }) => (async function* () {
+      signal.addEventListener('abort', () => wake?.());
+      while (!signal.aborted) { while (queue.length) yield queue.shift(); await new Promise(resolve => { wake = resolve; }); }
+    })() },
+  };
+  return { ctx, hooks, disposed, push };
+}
+const until = async check => { for (let i = 0; i < 200 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 25)); assert.ok(check()); };
+const closes = root => { try { return readdirSync(join(journalDirs(root, env).queue, 'outbox')).filter(name => name.endsWith('.json')).length; } catch { return 0; } };
+
+test('the module works in V1 and V2, and exports no function V1 could take for another plugin', async () => {
+  assert.deepEqual([plugin.id, plugin.setup, plugin.server], ['kairos-mem', setup, KairosMem]);
+  assert.deepEqual(Object.keys(await import('../opencode/kairos-mem.mjs')).sort(), ['KairosMem', 'default', 'setup']);
+});
+
+test('V2: a session is captured in its own project, and the next one gets its context in every request', async () => {
+  const other = join(home, 'other');
+  mkdirSync(other);
+  spawnSync('git', ['-C', other, 'init', '-q']);
+  const { ctx, hooks, disposed, push } = fakeV2({ ses_1: repo, ses_2: repo, ses_3: other });
+  const cleanup = await setup(ctx, { env });
+  const draft = { sessionID: 'ses_1', prompt: { text: 'Decidimos usar Bun. Algo privado que no se guarda.' } };
+  await hooks.prompt(draft);
+  assert.equal(draft.prompt.text, 'Decidimos usar Bun. Algo privado que no se guarda.');  // the user's prompt is not touched
+  assert.equal(readFileSync(join(journalDirs(repo, env).prompts, 'ses_1.log'), 'utf8').includes('privado'), false);
+  push({ type: 'session.step.ended', data: { sessionID: 'ses_1' } });
+  push({ type: 'session.execution.succeeded', data: { sessionID: 'ses_1' } });
+  await until(() => closes(repo) === 1);
+  await replay(repo, { env });
+  const request = async sessionID => { const event = { sessionID, system: [{ type: 'text', text: 'base' }] }; await hooks.context(event); return event.system; };
+  const first = await request('ses_2');
+  assert.equal(first.length, 2);
+  assert.match(first[1].text, /Decidimos usar Bun\./);
+  assert.deepEqual(await request('ses_2'), first);
+  assert.equal((await request('ses_3')).length, 1);  // another project of the same server
+  assert.equal(closes(other), 0);
+  await cleanup();
+  assert.deepEqual(disposed.sort(), ['context', 'prompt']);
+});
+
+test('V2: an unknown session or a strange event never throws and writes nothing', async () => {
+  const { ctx, hooks, push } = fakeV2({});
+  const cleanup = await setup(ctx, { env });
+  await hooks.prompt({ sessionID: 'ses_9', prompt: { text: 'Decidimos x.' } });
+  await hooks.prompt({ sessionID: '../evil', prompt: { text: 'Decidimos x.' } });
+  await hooks.prompt({});
+  const event = { sessionID: 'ses_9', system: [] };
+  await hooks.context(event);
+  await hooks.context({ sessionID: 'ses_9' });
+  push(null); push({ type: 'session.execution.succeeded' });
+  assert.deepEqual(event.system, []);
+  assert.equal(existsSync(journalDirs(repo, env).prompts), false);
+  await cleanup();
 });

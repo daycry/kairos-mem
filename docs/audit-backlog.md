@@ -4,7 +4,6 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 
 ## Producción
 
-- **Sesión descartada sin explicación.** El filtro de CA-79 descarta las sesiones de un turno sin cambios. El motivo solo queda en el manifiesto de `done/`: ni `memory journal status` ni `doctor` lo dicen. Le pasó al usuario en la prueba local de la T-80 y parecía un fallo.
 - **Proyecto nuevo con la captura apagada en Kairos.** Es el valor por defecto del servidor. `setup` y `status --online` terminan bien y el problema aparece en el primer `sync`. `setup` podría avisar antes.
 - **`sync.lock` solo ordena las pasadas en segundo plano.** Una pasada manual puede coincidir con una de fondo.
 - **Rechazo por error JSON-RPC.** «Capture is disabled» se detecta en un error de herramienta. Si llegara como error JSON-RPC (`lib/mcp.mjs`), las entradas quedarían `rejected`.
@@ -22,5 +21,20 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 
 ## Funciones (sin evaluar)
 
-- Que `status` o `doctor` muestren las últimas sesiones descartadas y su motivo.
 - Que `setup` compruebe permisos y captura del proyecto antes de terminar.
+
+## Hecho en la 1.0.0 (2026-12-22)
+
+| Qué | Antes | Después |
+|---|---|---|
+| Procesos Node por cada uso de herramienta | 1, bloqueante y sin función | 0 |
+| Contexto inicial, sesiones cortas | 1.325 caracteres | 1.019 |
+| Contexto inicial, sesiones normales | 2.807 | 2.208 |
+| Contexto inicial, sesiones muy cargadas | 4.087 | 3.428 |
+| Tope del contexto inicial | 9.500 | 4.000 |
+
+Son medidas con sesiones sintéticas; falta medirlo en un proyecto real. En cada turno kairos-mem no añade nada al contexto.
+
+- Las sesiones descartadas y su motivo se ven en `memory journal status`.
+- `install.json` aguanta varios perfiles.
+- `status --session-id` (`session_captured`), acordado con custom-agents.

@@ -11,7 +11,7 @@
   "schema": "context",
   "exit": 0,
   "stdout": {
-    "text": "Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- 2026-12-17 · n/a · Sesión sin iniciativa: 2 turno(s) · fuente: hook · sesión: s1 · cierre: materializado",
+    "text": "Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- 2026-12-17 · Sesión sin iniciativa: 2 turno(s) · sesión: s1",
     "items": [
       "km_01KP0000000000000000000002"
     ],

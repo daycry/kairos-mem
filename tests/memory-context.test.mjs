@@ -47,6 +47,46 @@ test('history, then curated memory with promoted entries first, then recent pend
   assert.ok(items.includes(rule.id) && items.includes(validated.id));
 });
 
+test('each thing is said once: pending items only in their block, and no empty fields', () => {
+  const store = openStore(repo, { env });
+  store.put(session('s1', '2026-12-15', { pendientes: ['Queda A.', 'Queda B.', 'Queda C.'] }));
+  store.put(session('s2', '2026-12-16', { iniciativa: 'demo', pendientes: ['Queda D.', 'Queda E.', 'Queda F.'] }));
+  const { text } = memoryContext(store);
+  for (const item of 'ABCDEF') assert.equal(text.split(`Queda ${item}.`).length, 2, item);
+  assert.match(text, /^- 2026-12-16 · demo · /m);
+  assert.match(text, /^- 2026-12-15 · Sesión sin iniciativa/m);
+  assert.equal(/n\/a|fuente:|cierre:/.test(text), false);
+});
+
+test('with an initiative, its pending items come even when it is not the latest work', () => {
+  const store = openStore(repo, { env });
+  store.put(session('a', '2026-12-10', { iniciativa: 'demo', regla_iniciativa: 'vigente', pendientes: ['Queda lo de demo.'] }));
+  for (let day = 11; day < 15; day++) store.put(session(`x${day}`, `2026-12-${day}`, { iniciativa: 'other', regla_iniciativa: 'vigente' }));
+  assert.match(memoryContext(store, { initiative: 'demo' }).text, /- Queda lo de demo\./);
+});
+
+test('when it does not all fit, the curated memory gives way by whole lines and the pending items stay', () => {
+  const store = openStore(repo, { env });
+  const long = (text, n) => Array.from({ length: n }, (_, i) => `${text} ${i} ${'x'.repeat(110)}`);
+  store.put(session('s1', '2026-12-15', { decisiones: long('Decidimos', 3), pendientes: long('Queda uno', 3) }));
+  store.put(session('s2', '2026-12-16', { decisiones: long('Decidimos', 3), pendientes: long('Queda dos', 3) }));
+  for (let i = 0; i < 8; i++) store.patch(store.put(note(`n${i}`, { title: `Regla ${i} ${'y'.repeat(180)}` })).entry.id, { validation_status: 'validated' });
+  const { text, items, truncated } = memoryContext(store, { maxChars: 3000 });
+  assert.ok(text.length <= 3000);
+  assert.equal(truncated, true);
+  assert.equal(text.match(/^- Queda (uno|dos)/gm).length, 6);
+  const shown = text.match(/^- \[decision · validada\].*$/gm);
+  assert.ok(shown.length >= 1 && shown.length < 8);
+  for (const line of shown) assert.match(line, /\(km_[0-9A-Z]{26}\)$/);
+  assert.equal(items.length, 2 + shown.length);
+});
+
+test('a session recovered without its close says so', () => {
+  const store = openStore(repo, { env });
+  store.put(session('s1', '2026-12-15', { cierre: 'recuperado_sin_cierre' }));
+  assert.match(memoryContext(store).text, /sesión: s1 · cierre: recuperado_sin_cierre$/m);
+});
+
 test('it fits in maxChars and says so', () => {
   const store = openStore(repo, { env });
   for (let i = 0; i < 5; i++) store.put(session(`s${i}`, `2026-12-1${i}`, { decisiones: ['x'.repeat(100)] }));

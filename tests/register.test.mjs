@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyRegistration, hookCommand, mergeCodex, mergeHooks, mergeOpenCode, mergeOpenCodePlugin, planRegistration } from '../lib/register.mjs';
+import { applyRegistration, hookCommand, mergeCodex, mergeHooks, mergeOpenCode, mergeOpenCodePlugin, packageRoot, planRegistration } from '../lib/register.mjs';
 import { ContractError } from '../lib/errors.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
@@ -104,7 +104,7 @@ test('hooks: every event gets kairos-mem once, other hooks stay, an old path is 
     SessionEnd: [{ hooks: [{ type: 'command', command: '"node" "/old/kairos-mem.mjs" hook --runtime claude --event SessionEnd' }] }] } });
   const merged = JSON.parse(mergeHooks(existing, 'claude', { bin, node: 'node' }).text);
   assert.equal(merged.model, 'x');
-  assert.deepEqual(merged.hooks.Stop.flatMap(group => group.hooks.map(hook => hook.command)), ['other-tool stop', hookCommand('claude', 'Stop', { bin, node: 'node' })]);
+  assert.deepEqual(merged.hooks.Stop.flatMap(group => group.hooks.map(hook => hook.command)), ['other-tool stop']);
   assert.deepEqual(merged.hooks.SessionEnd.flatMap(group => group.hooks.map(hook => hook.command)), [hookCommand('claude', 'SessionEnd', { bin, node: 'node' })]);
   assert.equal(merged.hooks.UserPromptSubmit[0].hooks[0].async, true);
   assert.equal(merged.hooks.SessionStart[0].matcher, 'startup|resume|clear|compact');
@@ -113,9 +113,43 @@ test('hooks: every event gets kairos-mem once, other hooks stay, an old path is 
   usage(() => mergeHooks('{ // comment', 'claude', { bin }));
 });
 
-test('OpenCode loads kairos-mem as an npm plugin, once', () => {
-  const merged = JSON.parse(mergeOpenCodePlugin(JSON.stringify({ plugin: ['other'] })).text);
-  assert.deepEqual(merged.plugin, ['other', '@daycry/kairos-mem']);
-  assert.equal(mergeOpenCodePlugin(JSON.stringify(merged)).action, 'unchanged');
-  assert.equal(mergeOpenCodePlugin(JSON.stringify({ plugin: ['@daycry/kairos-mem@1.0.0'] })).action, 'unchanged');
+test('hooks: the events kairos-mem no longer uses lose our old entries and keep everyone else\'s', () => {
+  const bin = '/opt/kairos-mem/bin/kairos-mem.mjs', options = { bin, node: 'node' };
+  const old = event => ({ type: 'command', command: `"node" "/old/kairos-mem.mjs" hook --runtime claude --event ${event}` });
+  const current = JSON.parse(mergeHooks(null, 'claude', options).text);
+  assert.deepEqual(Object.keys(current.hooks), ['SessionStart', 'UserPromptSubmit', 'SessionEnd']);
+  const other = { type: 'command', command: 'other-tool' };
+  current.hooks.PostToolUse = [{ matcher: 'Edit', hooks: [other, old('PostToolUse')] }, { hooks: [old('PostToolUse')] }];
+  current.hooks.Stop = [{ hooks: [old('Stop')] }];
+  current.hooks.PreCompact = [{ hooks: [other] }];
+  const { text, action } = mergeHooks(JSON.stringify(current), 'claude', options);
+  assert.equal(action, 'update');
+  const { hooks } = JSON.parse(text);
+  assert.deepEqual(hooks.PostToolUse, [{ matcher: 'Edit', hooks: [other] }]);
+  assert.equal(Object.hasOwn(hooks, 'Stop'), false);
+  assert.deepEqual(hooks.PreCompact, [{ hooks: [other] }]);
+  assert.equal(mergeHooks(text, 'claude', options).action, 'unchanged');
+});
+
+test('OpenCode loads kairos-mem from its folder, once, in the key its version reads', () => {
+  const merge = (data, root = packageRoot) => { const { text, action } = mergeOpenCodePlugin(data === null ? null : JSON.stringify(data), { root }); return { action, data: JSON.parse(text) }; };
+  assert.deepEqual(merge(null).data.plugins, [packageRoot]);
+  assert.equal(JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')).name, '@daycry/kairos-mem');
+  assert.deepEqual(merge({ plugins: ['other', { package: 'x' }] }).data.plugins, ['other', { package: 'x' }, packageRoot]);
+  // Only the V1 key: that file belongs to a V1.
+  const v1 = merge({ plugin: ['other', ['./y.ts', {}]] }).data;
+  assert.deepEqual([v1.plugin, v1.plugins], [['other', ['./y.ts', {}], packageRoot], undefined]);
+  assert.equal(merge({ plugins: [packageRoot] }).action, 'unchanged');
+  // The npm name, a version of the plugin cache that is gone and a duplicate become one entry; others stay.
+  for (const old of ['@daycry/kairos-mem', '@daycry/kairos-mem@1.0.0', '/gone/cache/kairos-mem/1.0.0-alpha.0', 'C:\\gone\\kairos-mem', { package: '@daycry/kairos-mem' }]) {
+    assert.deepEqual(merge({ plugins: [old, 'other', packageRoot] }).data.plugins, ['other', packageRoot], JSON.stringify(old));
+  }
+  assert.deepEqual(merge({ plugins: ['my-kairos-memory', '/x/kairos-mem-tools'] }).data.plugins, ['my-kairos-memory', '/x/kairos-mem-tools', packageRoot]);
+});
+
+test('without a Kairos server the capture is registered and the MCP is not', () => {
+  const plan = planRegistration(['claude', 'codex', 'opencode'], null, { env, bin: '/x/kairos-mem.mjs' });
+  assert.deepEqual(plan.changes.map(change => change.client), ['claude', 'codex', 'opencode']);
+  for (const change of plan.changes) assert.equal(/mcp_servers|"mcp"|null\/mcp/.test(change.after), false, change.path);
+  assert.deepEqual(plan.steps, ['Memoria solo local. Para añadir el MCP de Kairos, repite con --url y --project.']);
 });

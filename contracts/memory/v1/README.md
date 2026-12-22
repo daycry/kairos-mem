@@ -50,7 +50,7 @@ Sin stdin. No usa la red.
 - `capabilities` dice qué operaciones están disponibles. Un adaptador de claude-mem que no pueda dar candidatas no incluye `candidates`. Las operaciones que no aparecen devuelven `usage`.
 - `capture`: el proveedor captura las sesiones de este proyecto. Es lo mismo que `status.capture` de la CLI v1.
 - `sync` es `null` cuando el proveedor no sincroniza con ningún servidor. En kairos-mem lo será hasta que llegue la sincronización (F3).
-- `warnings` (aditivo) avisa de lo que el usuario debe corregir; por ejemplo, que custom-agents 4.x siga capturando sesiones en el proyecto.
+- `warnings` (aditivo) avisa de lo que el usuario debe corregir; por ejemplo, que custom-agents también esté capturando sesiones en el proyecto.
 
 ### `memory save --json [--root DIR]`
 

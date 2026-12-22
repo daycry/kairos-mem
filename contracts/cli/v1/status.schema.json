@@ -64,6 +64,7 @@
       "additionalProperties": true,
       "description": "Server features relevant to the bound project; null when unknown."
     },
+    "session_captured": { "type": ["boolean", "null"], "description": "Only with --session-id. true: kairos-mem's hooks ran in that session of this project with the capture on (it may have left no entry: the filter discards trivial sessions and the user can forget one). false: they are known not to have run; needs --session-at. null: unknown." },
     "checked_at": {
       "type": ["string", "null"],
       "format": "date-time",

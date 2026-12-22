@@ -13,7 +13,20 @@ La memoria funciona en local sin cuenta. Con `kairos-mem login` puedes sincroniz
 - **Skills** que enseñan a cualquier agente a consultar y guardar memoria.
 - **CLI de contrato** para otros plugins: `version`, `status`, `call` y `token`, con salida JSON versionada.
 
-Se instala sola, desde su propio marketplace (`claude plugin marketplace add daycry/kairos-mem`), y funciona igual con o sin custom-agents.
+Funciona igual con o sin custom-agents.
+
+## Instalación
+
+- **Claude Code:** `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`.
+- **Codex:** el repositorio trae su marketplace en `.agents/plugins/marketplace.json`. Sin plugin, instala la CLI como se indica debajo y ejecuta `kairos-mem setup --client codex --yes`.
+- **OpenCode, o la CLI sin plugin:** instala el paquete de la [release](https://github.com/daycry/kairos-mem/releases) y registra el cliente:
+
+  ```sh
+  npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz
+  kairos-mem setup --client opencode --yes
+  ```
+
+El paquete todavía no está en el registro de npm: instálalo desde la release. `SHA256SUMS` trae su sha256.
 
 ## Documentación
 
