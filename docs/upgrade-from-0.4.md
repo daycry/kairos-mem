@@ -17,7 +17,7 @@
 ## Steps
 
 1. **Remove 0.4 from each project.** Delete `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/` and the key file, and remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`. Revoke the `mp_` key in the Kairos portal («Claves»).
-2. **Install `kairos-mem`.** In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`. Without the plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` (the package is not in the npm registry yet).
+2. **Install `kairos-mem`.** In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`. Without the plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.1.0/daycry-kairos-mem-1.1.0.tgz` (the package is not in the npm registry yet).
 3. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
 4. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
 5. **Without the plugin**, register the MCP and the hooks in each client: `kairos-mem setup --client all --yes`, and run the login command of each client that is shown. In Codex, with or without the plugin, also approve the `kairos-mem` hooks (`/hooks`).

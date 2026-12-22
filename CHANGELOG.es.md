@@ -2,11 +2,11 @@
 
 # Historial de cambios
 
-## 1.1.0 (unreleased)
+## 1.1.0
 
 - El contexto inicial elige mejor cuando hay ficheros sin confirmar. Hasta ahora toda sesión tenía ficheros tocados, incluso una vacía, y solo se citaba la más nueva de cada día. Después de la más nueva, ahora prefiere las de los 7 días anteriores que tienen decisiones, pendientes, tareas o un resumen escrito, también del mismo día.
 - El contexto de una iniciativa omite las sesiones que no dicen nada.
-- Las búsquedas y el inicio de una sesión son más rápidos con mucha memoria: el índice se lee una vez, y el contexto lee solo las entradas que puede citar.
+- Las búsquedas y el inicio de una sesión son más rápidos con mucha memoria: el índice se lee una vez, y el contexto lee solo las entradas que puede citar. Con 3.000 entradas sintéticas en Windows, una sesión empezó en 0,13 s en lugar de 41 s, que supera el límite de 30 s del hook.
 - El inicio y el fin de una sesión son más rápidos en Windows: los hooks ya no ejecutan `whoami` ni `icacls` para decidir si lanzan la sincronización. La sincronización comprueba el token antes de usarlo.
 - La búsqueda local da más peso a las palabras que tienen pocas entradas.
 - `setup --client` pide a Kairos una lista corta de herramientas para el agente, si el servidor la ofrece. Ninguna versión publicada de Kairos lo hace todavía.

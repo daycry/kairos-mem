@@ -57,7 +57,7 @@ Sin enlace, la memoria pertenece a la ruta del repositorio. Con enlace, al servi
 #### Pasar la memoria local a un proyecto ya enlazado
 
 1. Cierra las sesiones abiertas en ese proyecto.
-2. Con el enlace puesto, ejecuta `kairos-mem memory journal replay`, para que no quede ninguna sesión cerrada en la cola, y después `kairos-mem doctor`. Si la línea `memoria:` no dice `0 entrada(s)`, no sigas: hay memoria en los dos sitios y kairos-mem no puede juntarlas.
+2. Si `.kairos/project.json` no tiene `url` y `project_id`, escríbelos a mano. Con ellos puestos, ejecuta `kairos-mem memory journal replay`, para que no quede ninguna sesión cerrada en la cola, y después `kairos-mem doctor`. Si la línea `memoria:` no dice `0 entrada(s)`, no sigas: hay memoria en los dos sitios y kairos-mem no puede juntarlas.
 3. La [carpeta de estado](privacy.es.md#dónde-están-los-ficheros) tiene una carpeta `<project_id>--<código>` en `store/` y otra en `journal/`. Mueve **las dos** a otro sitio. No toques las que se llaman `local-<código>`.
 4. Quita `url` y `project_id` de `.kairos/project.json`.
 5. Ejecuta `setup`. Vuelve a poner las dos claves y mueve la memoria:

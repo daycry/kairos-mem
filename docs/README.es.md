@@ -2,7 +2,7 @@
 
 # Documentación de kairos-mem
 
-Última actualización: 2026-12-22. Estas páginas describen la versión 1.1.0, aún sin publicar. El [historial de cambios](../CHANGELOG.es.md) indica lo que le falta a la 1.0.0.
+Última actualización: 2026-12-22. Estas páginas describen la versión 1.1.0. El [historial de cambios](../CHANGELOG.es.md) indica lo que le falta a la 1.0.0.
 
 ## Usarlo
 

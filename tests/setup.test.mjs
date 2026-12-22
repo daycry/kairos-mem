@@ -85,6 +85,18 @@ test('a queue already in the project partition stops the move before it starts',
   assert.equal(openStore(repo, { env }).list().length, 1);
 });
 
+test('a queue without a store moves too: a session closed before the binding is not left behind', () => {
+  const { prompts } = journalDirs(repo, env);
+  mkdirSync(prompts, { recursive: true });
+  writeFileSync(join(prompts, 's1.log'), '{}\n');
+  applySetup(planSetup(repo, { url: 'https://k.example.com', project: 'p' }, { env }), { env });
+  const after = journalDirs(repo, env).prompts;
+  assert.notEqual(after, prompts);
+  assert.ok(existsSync(join(after, 's1.log')));
+  assert.equal(existsSync(prompts), false);
+  openStore(repo, { env }).put({ kind: 'note', title: 'x', source: { plugin: 't', id: '1' } });
+});
+
 test('as a command: preview, then --yes, then status sees the binding', async () => {
   const cli = async (...args) => {
     const child = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });

@@ -2,11 +2,11 @@
 
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0
 
 - The context at the start chooses better with uncommitted files. Until now every session had touched files, even an empty one, and only the newest session of each day was quoted. After the newest one, it now prefers those of the last 7 days with decisions, pending items, tasks or a written summary, also of the same day.
 - The context of an initiative skips the sessions that say nothing.
-- Searches and the start of a session are faster with a lot of memory: the index is read once, and the context reads only the entries it may quote.
+- Searches and the start of a session are faster with a lot of memory: the index is read once, and the context reads only the entries it may quote. With 3,000 synthetic entries on Windows, a session started in 0.13 s instead of 41 s, which is over the 30 s limit of the hook.
 - The start and the end of a session are faster on Windows: the hooks no longer run `whoami` and `icacls` to decide whether to start the sync. The sync checks the token before using it.
 - The local search gives more weight to the words that few entries have.
 - `setup --client` asks Kairos for a short list of tools for the agent, if the server offers it. No released version of Kairos does yet.
