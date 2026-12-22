@@ -540,7 +540,8 @@ describe('§11 selection and the startup line', () => {
     assert.deepEqual(snapshot(repo), before[0]);
     assert.deepEqual(snapshot(dirs.base), before[1]);
     assert.ok(readFileSync(entries).equals(before[2]));
-    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm), ["import { REDACTED, redact } from '../redact.mjs';"]);
+    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm).map(line => line.match(/from '(.*)'/)[1]), ['../redact.mjs', './weight.mjs']);
+    assert.equal(source('journal/weight.mjs').match(/\bimport\b/), null);
   });
 
   // test_journal_selection.py::test_utf8_output_budget_includes_all_fields_and_diagnostics
