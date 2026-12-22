@@ -119,7 +119,8 @@ const CLIENTS = {
 if (!Object.hasOwn(CLIENTS, client)) { console.error('usage: node scripts/clients-live.mjs claude|codex|opencode'); process.exit(2); }
 
 let failed = 0;
-const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) { failed = 1; console.log(detail.slice(-3000)); } };
+const journal = () => state().filter(path => /[\\/]journal[\\/].*\.(json|log)$/.test(path)).map(path => `${path.slice(base.length)}\n${readFileSync(path, 'utf8').slice(0, 900)}`).join('\n');
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) { failed = 1; console.log(`${detail.slice(-3000)}\n${journal()}`); } };
 const session = CLIENTS[client]();
 async function turn(text) {
   const result = await session(text);

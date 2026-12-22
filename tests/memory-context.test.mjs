@@ -138,3 +138,15 @@ test('a session that says nothing never hides the useful one before it', () => {
   quiet.put({ ...session('s4', '2026-12-16', { decisiones: [] }), title: 'Sesión sobre el despliegue: se validó el rollback' });  // a written summary does say something
   assert.match(memoryContext(quiet).text, /se validó el rollback/);
 });
+
+test('a session with only uncommitted files does not hide the decisions of that day', () => {
+  const store = openStore(repo, { env });
+  const touched = { decisiones: [], ficheros_tocados: [{ path: 'src/a.js', change: 'M' }] };
+  store.put(session('s1', '2026-12-16', { decisiones: ['Decidimos usar SQLite.'] }));
+  store.put(session('s2', '2026-12-16', { decisiones: ['Decidimos usar Redis.'] }));
+  store.put({ ...session('s3', '2026-12-16', touched), title: 'Sesión sin iniciativa: 1 turno(s), ficheros tocados: src/a.js' });
+  store.put({ ...session('s4', '2026-12-16', touched), title: 'Sesión sin iniciativa: 1 turno(s), ficheros tocados: src/a.js' });
+  const { text } = memoryContext(store);
+  assert.ok(text.indexOf('sesión: s4') < text.indexOf('sesión: s2') && text.includes('Decidimos usar Redis'), 'the newest one and the last with a decision');
+  assert.equal(text.includes('sesión: s3'), false);
+});
