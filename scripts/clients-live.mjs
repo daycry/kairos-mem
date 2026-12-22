@@ -11,6 +11,9 @@ import { basename, join } from 'node:path';
 const client = process.argv[2];
 const WINDOWS = process.platform === 'win32';
 const SESSION_LIMIT_MS = 180000;
+// No real model answers at once. In Claude Code the prompt hook is async, so as not to delay the user, and a
+// session that ends before it has run (0.3 s here with an instant answer) loses that turn.
+const THINKING_MS = 1500;
 const base = mkdtempSync(join(tmpdir(), 'kairos-live-'));
 const dir = name => { const path = join(base, name); mkdirSync(path, { recursive: true }); return path; };
 const repo = dir('repo'), home = dir('home'), profile = dir('profile'), config = dir('config');
@@ -29,7 +32,8 @@ const typed = list => list.map(data => [data.type, data]);
 const server = createServer((req, res) => {
   let body = '';
   req.on('data', chunk => { body += chunk; });
-  req.on('end', () => {
+  req.on('end', async () => {
+    await new Promise(resolve => setTimeout(resolve, THINKING_MS));
     const path = req.url.split('?')[0];
     const stream = /"stream":\s*true/.test(body);
     if (path.endsWith('/responses')) {
