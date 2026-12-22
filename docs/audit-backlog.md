@@ -9,7 +9,8 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 - **Rechazo por error JSON-RPC.** «Capture is disabled» se detecta en un error de herramienta. Si llegara como error JSON-RPC (`lib/mcp.mjs`), las entradas quedarían `rejected`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido.
 - **T-27 parcial:** faltan por vendorizar el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth, o decidir que no hacen falta.
-- **CI de macOS:** el tope de 15 minutos cuenta la espera de runner, y cancela jobs que no llegaron a empezar.
+- **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos («not acquired by Runner»). No depende de `timeout-minutes`: basta relanzarlos.
+- **Codex y OpenCode reales en la CI:** se probaron en una rama temporal (2026-12-22, Codex 0.169 y OpenCode 2.0.12, Ubuntu y Windows, modelo simulado). Falta dejarlo como prueba fija.
 - **Entorno `release` sin revisor.** Hoy nada pide aprobación antes de publicar.
 
 ## Optimización (medir antes)
@@ -21,6 +22,7 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 
 ## Funciones (sin evaluar)
 
+- **Varias sesiones el mismo día:** el contexto inicial solo cita la última útil de cada día; las demás se encuentran con la búsqueda. Valorar citar más decisiones del día dentro del mismo tope.
 - Que `setup` compruebe permisos y captura del proyecto antes de terminar.
 
 ## Hecho en la 1.0.0 (2026-12-22)

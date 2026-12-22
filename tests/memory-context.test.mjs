@@ -124,3 +124,17 @@ test('secrets in curated titles never reach the context', () => {
   store.patch(entry.id, { validation_status: 'validated' });
   assert.equal(memoryContext(store).text.includes('Sup3rS3cr3t0'), false);
 });
+
+test('a session that says nothing never hides the useful one before it', () => {
+  const store = openStore(repo, { env });
+  store.put(session('s1', '2026-12-16', { decisiones: ['Decidimos usar SQLite.'] }));
+  store.put(session('s2', '2026-12-16', { decisiones: [] }));  // same day, later: only questions
+  const { text } = memoryContext(store);
+  assert.match(text, /Decidimos usar SQLite/);
+  assert.equal(text.includes('sesión: s2'), false);
+  const quiet = openStore(mkdtempSync(join(repo, '..', 'quiet-')), { env });
+  quiet.put(session('s3', '2026-12-16', { decisiones: [] }));
+  assert.equal(memoryContext(quiet).text, '');
+  quiet.put({ ...session('s4', '2026-12-16', { decisiones: [] }), title: 'Revisión del despliegue con el equipo' });  // an AI summary does say something
+  assert.match(memoryContext(quiet).text, /Revisión del despliegue/);
+});
