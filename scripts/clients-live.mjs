@@ -33,17 +33,16 @@ const server = createServer((req, res) => {
   let body = '';
   req.on('data', chunk => { body += chunk; });
   req.on('end', async () => {
+    if (/\/(responses|completions|messages)(\?|$)/.test(req.url)) asked += body;  // on arrival: after the wait it could count for the next session
     await new Promise(resolve => setTimeout(resolve, THINKING_MS));
     const path = req.url.split('?')[0];
     const stream = /"stream":\s*true/.test(body);
     if (path.endsWith('/responses')) {
-      asked += body;
       return events(res, typed([{ type: 'response.created', response: { id: 'r1' } },
         { type: 'response.output_item.done', item: { type: 'message', role: 'assistant', id: 'm1', content: [{ type: 'output_text', text: 'hecho' }] } },
         { type: 'response.completed', response: { id: 'r1', usage: { input_tokens: 1, input_tokens_details: null, output_tokens: 1, output_tokens_details: null, total_tokens: 2 } } }]));
     }
     if (path.endsWith('/chat/completions')) {
-      asked += body;
       const head = { id: 'x', created: 1, model: 'm' };
       if (!stream) return json(res, { ...head, object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'hecho' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
       return events(res, [{ delta: { role: 'assistant', content: 'hecho' }, index: 0 }, { delta: {}, index: 0, finish_reason: 'stop' }]
@@ -51,7 +50,6 @@ const server = createServer((req, res) => {
     }
     if (path.endsWith('/count_tokens')) return json(res, { input_tokens: 1 });
     if (path.endsWith('/messages')) {
-      asked += body;
       const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
       if (!stream) return json(res, { ...message, content: [{ type: 'text', text: 'hecho' }], stop_reason: 'end_turn' });
       return events(res, typed([{ type: 'message_start', message }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },

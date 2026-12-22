@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -1039,8 +1039,9 @@ describe('one pass', () => {
   test('a project that answers 404 is a refusal, not a session to open again and again', async () => {
     save('a');
     kairos.state.tool = () => ({ status: 404, body: { error: { code: 'not_found' } } });
-    assert.equal((await pass()).rejected, 1);
-    assert.equal(count(methods(), 'tools/call'), 1);
+    save('b');
+    assert.equal((await pass()).rejected, 2);
+    assert.deepEqual([count(methods(), 'initialize'), count(methods(), 'tools/call')], [1, 2]);
   });
 
   test('capture disabled as a JSON-RPC error keeps the entries pending', async () => {
@@ -1050,6 +1051,24 @@ describe('one pass', () => {
     assert.deepEqual([report.rejected, report.pending], [0, 2]);
     kairos.state.tool = accepted;
     assert.equal((await pass()).sent, 2);
+    forget(store, store.list()[0].id);
+    kairos.state.tool = () => ({ rpcError: { code: -32000, message: 'Capture is disabled for this project' } });
+    assert.equal((await pass()).deleted, 0);
+    kairos.state.tool = accepted;
+    assert.equal((await pass()).deleted, 1, 'the delete waited');
+  });
+
+  test('a lock that nobody renews does not stop a manual sync, and a damaged one is named', async () => {
+    const env_ = { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN }, lock = join(store.dir, 'sync.lock');
+    save('a');
+    // The PID of a dead holder may belong to another live program: here, to our parent.
+    writeFileSync(lock, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() - 6 * 60000, token: 'x' }));
+    assert.equal((await run(['sync', '--json'], { cwd: repo, env: env_ })).stdout.sent, 1);
+    mkdirSync(lock);
+    const { error } = (await run(['sync', '--json'], { cwd: repo, env: env_ })).stdout;
+    assert.equal(error.code, 'transient');
+    assert.match(error.message, /damaged lock .*sync\.lock/);
+    assert.ok((await run(['doctor', '--json'], { cwd: repo, env: env_ })).stdout.warnings.some(text => text.startsWith('Cerrojo dañado')));
   });
 
   test('rewrites a store whose old versions are more than half of it', () => {
@@ -1063,5 +1082,8 @@ describe('one pass', () => {
     assert.deepEqual(store.list().map(({ id, version, hash }) => ({ id, version, hash })), before.map(({ id, version, hash }) => ({ id, version, hash })));
     assert.equal(store.get(entry.id).version, 5);
     assert.equal(store.compactIfWasted({ minBytes: 0 }), false);
+    for (let index = 0; index < 4; index++) store.patch(entry.id, { promoted: index % 2 ? null : 'rule' });
+    writeFileSync(store.file, readFileSync(store.file, 'utf8') + '{"id":"km_broken", \n');
+    assert.equal(store.compactIfWasted({ minBytes: 0 }), false, 'a damaged line may still be repaired');
   });
 });

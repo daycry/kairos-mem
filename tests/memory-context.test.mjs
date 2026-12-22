@@ -150,3 +150,25 @@ test('a session with only uncommitted files does not hide the decisions of that 
   assert.ok(text.indexOf('sesión: s4') < text.indexOf('sesión: s2') && text.includes('Decidimos usar Redis'), 'the newest one and the last with a decision');
   assert.equal(text.includes('sesión: s3'), false);
 });
+
+test('an old decision or pending item never passes for a recent one', () => {
+  const store = openStore(repo, { env });
+  const files = { decisiones: [], ficheros_tocados: [{ path: 'src/a.js', change: 'M' }] };
+  const title = 'Sesión sin iniciativa: 1 turno(s), ficheros tocados: src/a.js';
+  store.put(session('june', '2026-06-01', { pendientes: ['Queda por migrar los tests.'] }));
+  for (const day of ['17', '18', '19']) store.put({ ...session(`d${day}`, `2026-12-${day}`, files), title });
+  const { text } = memoryContext(store);
+  assert.deepEqual(text.match(/sesión: \w+/g), ['sesión: d19', 'sesión: d18']);
+  assert.equal(text.includes('migrar los tests'), false);
+  // Within the week, a written summary counts as much as a decision.
+  store.put({ ...session('written', '2026-12-18', files), title: 'Se migró el pago a Stripe' });
+  store.put(session('w17', '2026-12-17'));
+  assert.deepEqual(memoryContext(store).text.match(/sesión: \w+/g), ['sesión: d19', 'sesión: written']);
+});
+
+test('many sessions that say nothing do not hide the last one that did', () => {
+  const store = openStore(repo, { env });
+  store.put(session('useful', '2026-12-01'));
+  for (let index = 0; index < 130; index++) store.put(session(`q${index}`, '2026-12-02', { decisiones: [] }));
+  assert.match(memoryContext(store).text, /sesión: useful/);
+});
