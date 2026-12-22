@@ -17,14 +17,20 @@ import { userText } from './text.mjs';
 const SESSION = /^[A-Za-z0-9_.:-]{1,200}$/;
 const MAX_SESSIONS = 500;  // a V2 server lives for days and serves many
 const LOOKUP_MS = 1500;
+const CLEANUP_MS = 1500;
 const validId = id => typeof id === 'string' && SESSION.test(id);
 const safe = async action => { try { return await action(); } catch { return undefined; } };
 
-// What OpenCode knows of a session, or undefined when it fails or takes too long.
-async function lookup(ask) {
+// The result of an action, or undefined when it fails or takes too long.
+async function within(ms, action) {
   let timer;
-  const answer = await Promise.race([safe(ask), new Promise(resolve => { timer = setTimeout(resolve, LOOKUP_MS); })]);
+  const answer = await Promise.race([safe(action), new Promise(resolve => { timer = setTimeout(resolve, ms); })]);
   clearTimeout(timer);
+  return answer;
+}
+// What OpenCode knows of a session.
+async function lookup(ask) {
+  const answer = await within(LOOKUP_MS, ask);
   return answer?.data ?? answer;
 }
 
@@ -113,10 +119,10 @@ export async function setup(ctx, { env = process.env } = {}) {
       if (directory) await memory.close(sessionId, directory);
     }
   });
+  // OpenCode waits for this to exit, and its event stream may not end when it is aborted.
   return async () => {
     controller.abort();
-    await Promise.allSettled(registrations.map(async registration => registration?.dispose?.()));
-    await events;
+    await within(CLEANUP_MS, () => Promise.allSettled([...registrations.map(async registration => registration?.dispose?.()), events]));
   };
 }
 

@@ -18,7 +18,7 @@ Funciona igual con o sin custom-agents.
 ## Instalación
 
 - **Claude Code:** `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`.
-- **Codex:** `codex plugin marketplace add daycry/kairos-mem` y después `codex plugin add kairos-mem@kairos-mem`.
+- **Codex:** `codex plugin marketplace add daycry/kairos-mem` y después `codex plugin add kairos-mem@kairos-mem`. **Aprueba sus hooks** cuando Codex te lo pida al abrirlo: hasta entonces no los ejecuta, y `kairos-mem` no captura ni recuerda nada.
 - **OpenCode 2, o la CLI sin plugin:** instala el paquete de la [release](https://github.com/daycry/kairos-mem/releases) y registra el cliente:
 
   ```sh

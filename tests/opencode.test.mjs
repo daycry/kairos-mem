@@ -156,6 +156,16 @@ test('V2: a session that moves to another project is captured, and given context
   await cleanup();
 });
 
+test('an event stream that ignores the abort, or a dispose that never ends, does not hold the exit of OpenCode', async () => {
+  const { ctx } = fakeV2({});
+  ctx.event.subscribe = () => (async function* () { await new Promise(() => {}); yield null; })();
+  ctx.session.hook = async () => ({ dispose: () => new Promise(() => {}) });
+  const cleanup = await setup(ctx, { env });
+  const started = Date.now();
+  await cleanup();
+  assert.ok(Date.now() - started < 10000);
+});
+
 test('an OpenCode that never answers does not block the prompt', async () => {
   const { ctx, hooks } = fakeV2({});
   ctx.session.get = () => new Promise(() => {});
