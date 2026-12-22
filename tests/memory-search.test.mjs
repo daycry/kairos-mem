@@ -36,6 +36,12 @@ describe('layer 1: the index', () => {
     assert.equal(items[0].origin, 'local');
   });
 
+  test('a rare word weighs more than one that every entry has', async () => {
+    put('rare', { title: 'Otra cosa', body: 'La cache va en redis.' });
+    for (let i = 0; i < 6; i++) put(`common${i}`, { title: 'La cache del proyecto', body: 'Nada más.' });
+    assert.equal((await search(store, { query: 'cache redis' })).items[0].source.id, 'rare');
+  });
+
   test('roots match across word forms and accents', async () => {
     put('a', { body: 'Decidimos migrar la configuración.' });
     assert.equal((await search(store, { query: 'decidido configuracion' })).items.length, 1);

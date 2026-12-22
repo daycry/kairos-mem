@@ -50,19 +50,19 @@ async function project(size, linked = false) {
 const payload = event => JSON.stringify({ session_id: 'bench', hook_event_name: event, source: 'startup', reason: 'other', prompt: 'Decidimos medir antes de optimizar.' });
 const hook = event => ({ args: ['hook', '--runtime', 'claude', '--event', event], input: payload(event) });
 const COMMANDS = {
-  'session start hook': hook('SessionStart'),
+  'session start hook': { ...hook('SessionStart'), expected: 'Decidimos usar SQLite' },  // a hook always exits 0
   'prompt hook': hook('UserPromptSubmit'),
   'session end hook': hook('SessionEnd'),
-  'memory search': { args: ['memory', 'search', '--json'], input: '{"query":"cache sqlite"}' },
-  'memory context': { args: ['memory', 'context', '--json'], input: '{}' },
+  'memory search': { args: ['memory', 'search', '--json'], input: '{"query":"cache sqlite"}', expected: '"id":' },
+  'memory context': { args: ['memory', 'context', '--json'], input: '{}', expected: 'Decidimos usar SQLite' },
   'status': { args: ['status', '--json'], input: '' },
 };
-function time(command, args, input, { repo, env }) {
+function time(command, args, input, { repo, env }, expected = '') {
   const times = [];
   for (let run = 0; run <= RUNS; run++) {
     const started = performance.now();
     const result = spawnSync(command, args, { cwd: repo, env, input, encoding: 'utf8' });
-    if (result.status !== 0) throw new Error(`${args.slice(1).join(' ')}: exit ${result.status} ${result.stdout} ${result.stderr}`);
+    if (result.status !== 0 || !result.stdout.includes(expected)) throw new Error(`${args.slice(1).join(' ')}: exit ${result.status} ${result.stdout} ${result.stderr}`);
     const took = performance.now() - started;
     if (took > SLOW_MS) return took;  // slow enough to need no repetition
     if (run) times.push(took);  // the first one warms the disk and builds the index
@@ -73,7 +73,7 @@ function time(command, args, input, { repo, env }) {
 console.log(`${process.platform}, Node ${process.version}, median of ${RUNS} in ms\n`);
 console.log(`| What | Entries | ${checkouts.map((_, index) => `Checkout ${index + 1}`).join(' | ')} |\n|---|---|${checkouts.map(() => '---|').join('')}`);
 const compare = (name, label, command, place) => console.log(`| ${name} | ${label} | ${checkouts.map(path => Math.round(time(process.execPath,
-  [join(path, 'bin/kairos-mem.mjs'), ...command.args], command.input, place))).join(' | ')} |`);
+  [join(path, 'bin/kairos-mem.mjs'), ...command.args], command.input, place, command.expected))).join(' | ')} |`);
 const clean = place => { try { rmSync(place.base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a sync may still be there */ } };
 for (const size of SIZES) {
   const place = await project(size);
