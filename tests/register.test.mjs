@@ -161,7 +161,8 @@ test('without a Kairos server the capture is registered and the MCP is not', () 
 
 test('a config with an unexpected shape is left for the user, never rewritten', () => {
   for (const text of ['[mcp_servers]\nkairos = { url = "https://x/mcp" }\n', '[mcp_servers]\nkairos.url = "https://x/mcp"\n',
-    'mcp_servers = { a = { command = "x" } }\n', 'mcp_servers.kairos.url = "https://x/mcp"\n', '[mcp_servers.kairos.env]\nA = "1"\n']) usage(() => mergeCodex(text, URL_));
+    'mcp_servers = { a = { command = "x" } }\n', 'mcp_servers.kairos.url = "https://x/mcp"\n', '[mcp_servers.kairos.env]\nA = "1"\n',
+    "[mcp_servers.'kairos']\nurl = \"https://x/mcp\"\n", '["mcp_servers".kairos]\nurl = "https://x/mcp"\n']) usage(() => mergeCodex(text, URL_));
   for (const text of ['[mcp_servers]\nother = { command = "x" }\n', '[tools]\nkairos = true\n']) assert.equal(mergeCodex(text, URL_).action, 'update');
   for (const hooks of [[], 'x', { SessionStart: { hooks: [] } }]) usage(() => mergeHooks(JSON.stringify({ hooks }), 'claude', { bin: '/b/kairos-mem.mjs' }));
   for (const mcp of [[], 'x', { servers: [] }]) usage(() => mergeOpenCode(JSON.stringify({ mcp }), URL_));

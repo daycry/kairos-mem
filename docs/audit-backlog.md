@@ -22,6 +22,7 @@ Notas de partida para la auditoría que encargó el usuario el 2026-12-22: produ
 
 ## Funciones (sin evaluar)
 
+- **Contexto con iniciativa:** `selectEntries` no omite las sesiones que solo traen un número de turnos, como ya hace el contexto sin iniciativa.
 - **Varias sesiones el mismo día:** el contexto inicial solo cita la última útil de cada día; las demás se encuentran con la búsqueda. Valorar citar más decisiones del día dentro del mismo tope.
 - Que `setup` compruebe permisos y captura del proyecto antes de terminar.
 

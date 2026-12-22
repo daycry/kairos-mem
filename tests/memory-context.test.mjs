@@ -135,6 +135,6 @@ test('a session that says nothing never hides the useful one before it', () => {
   const quiet = openStore(mkdtempSync(join(repo, '..', 'quiet-')), { env });
   quiet.put(session('s3', '2026-12-16', { decisiones: [] }));
   assert.equal(memoryContext(quiet).text, '');
-  quiet.put({ ...session('s4', '2026-12-16', { decisiones: [] }), title: 'Revisión del despliegue con el equipo' });  // an AI summary does say something
-  assert.match(memoryContext(quiet).text, /Revisión del despliegue/);
+  quiet.put({ ...session('s4', '2026-12-16', { decisiones: [] }), title: 'Sesión sobre el despliegue: se validó el rollback' });  // a written summary does say something
+  assert.match(memoryContext(quiet).text, /se validó el rollback/);
 });
