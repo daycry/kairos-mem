@@ -165,6 +165,25 @@ describe('recover: early recovery by transcript inactivity', () => {
     assert.match(journal.log_hasta, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
 
+  // Codex allows its SessionEnd hook 3 s: on a loaded machine Node does not even start in time.
+  test('a Codex session whose close was cut is recovered by its own transcript', async () => {
+    const codexHome = join(home, 'codex'), before = env.CODEX_HOME;
+    env.CODEX_HOME = codexHome;
+    try {
+      const day = join(codexHome, 'sessions', '2026', '12', '22');
+      mkdirSync(day, { recursive: true });
+      const own = join(day, 'rollout-2026-12-22T19-25-59-c1.jsonl'), foreign = join(day, 'rollout-2026-12-22T19-25-59-other.jsonl');
+      for (const file of [own, foreign]) { writeFileSync(file, '{}\n'); age(file, 40 * MIN); }
+      for (const [sid, file] of [['c1', own], ['c2', foreign]]) {
+        turn('Decidimos A.', sid, file); turn('Decidimos B.', sid, file);
+        age(logOf(sid), 40 * MIN);
+      }
+      assert.equal((await rec()).recuperadas, 1);
+      assert.equal(entryOf('c1').data.journal.cierre, 'recuperado_sin_cierre');
+      assert.equal(entryOf('c2'), null);  // another session's transcript says nothing about this one
+    } finally { if (before === undefined) delete env.CODEX_HOME; else env.CODEX_HOME = before; }
+  });
+
   // test_replay_con_recover_transcript_inactivo_recupera
   test('replay --con-recover recovers it too', async () => {
     const file = transcript('e1', 40 * MIN);

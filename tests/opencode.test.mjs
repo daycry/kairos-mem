@@ -11,6 +11,7 @@ import plugin, { KairosMem, setup } from '../opencode/kairos-mem.mjs';
 import { userText } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay } from '../lib/journal/materialize.mjs';
+import { packageRoot } from '../lib/register.mjs';
 
 let home, env, repo;
 const message = text => ({ message: { role: 'user' }, parts: [{ type: 'text', text }, { type: 'file', url: 'x' }] });
@@ -177,14 +178,20 @@ test('an OpenCode that never answers does not block the prompt', async () => {
 });
 
 test('the folder setup registers has the entry OpenCode 2 looks for, and the sync runs with a real Node', async () => {
-  const { packageRoot } = await import('../lib/register.mjs');
   const { default: entry } = await import(pathToFileURL(join(packageRoot, 'index.mjs')));
   assert.equal(entry, plugin);
   const { nodePath } = await import('../lib/background.mjs');
   assert.equal(nodePath({ PATH: '' }, { execPath: '/x/node', bun: undefined }), '/x/node');
   assert.equal(nodePath({ PATH: '' }, { execPath: '/x/opencode', bun: '1.3.0' }), null);
   const found = nodePath({ PATH: [home, dirname(process.execPath)].join(delimiter) }, { execPath: '/x/opencode', bun: '1.3.0' });
-  assert.match(found, /node(\.exe)?$/);
+  assert.equal(found, join(dirname(process.execPath), process.platform === 'win32' ? 'node.exe' : 'node'));
+});
+
+test('a sync that cannot start never ends the client', () => {
+  const script = `const { startDetached } = await import(${JSON.stringify(pathToFileURL(join(packageRoot, 'lib', 'background.mjs')).href)});
+    await startDetached(${JSON.stringify(join(home, 'no-node-here'))}, [], {}); setTimeout(() => console.log('alive'), 300);`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+  assert.deepEqual([result.status, result.stdout.trim()], [0, 'alive'], result.stderr);
 });
 
 test('V2: an unknown session or a strange event never throws and writes nothing', async () => {

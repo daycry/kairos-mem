@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/kairos-mem.mjs\" hook --runtime claude --event SessionStart",
-            "timeout": 20
+            "timeout": 30
           }
         ]
       }

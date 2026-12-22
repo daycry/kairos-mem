@@ -92,7 +92,7 @@ test('as a command: setup --client all previews, then --yes writes and gives the
   assert.equal(existsSync(join(env.CODEX_HOME, 'config.toml')), false);
   const applied = await cli(...binding, '--yes');
   assert.equal(applied.json.status, 'applied');
-  assert.equal(applied.json.next_steps.length, 3);
+  assert.equal(applied.json.next_steps.length, 4);
   assert.ok(existsSync(join(env.CODEX_HOME, 'config.toml')));
   assert.equal((await cli('--client', 'codex')).code, 0);  // the binding is already in the project file
   assert.equal((await cli(...binding.slice(0, 4), '--client', 'vim')).code, 64);
@@ -156,5 +156,24 @@ test('without a Kairos server the capture is registered and the MCP is not', () 
   const plan = planRegistration(['claude', 'codex', 'opencode'], null, { env, bin: '/x/kairos-mem.mjs' });
   assert.deepEqual(plan.changes.map(change => change.client), ['claude', 'codex', 'opencode']);
   for (const change of plan.changes) assert.equal(/mcp_servers|"mcp"|null\/mcp/.test(change.after), false, change.path);
-  assert.deepEqual(plan.steps, ['Memoria solo local. Para añadir el MCP de Kairos, repite con --url y --project.']);
+  assert.deepEqual(plan.steps, [plan.steps.find(step => step.includes('/hooks')), 'Memoria solo local. Para añadir el MCP de Kairos, repite con --url y --project.']);
+});
+
+test('a config with an unexpected shape is left for the user, never rewritten', () => {
+  for (const text of ['[mcp_servers]\nkairos = { url = "https://x/mcp" }\n', '[mcp_servers]\nkairos.url = "https://x/mcp"\n',
+    'mcp_servers = { a = { command = "x" } }\n', 'mcp_servers.kairos.url = "https://x/mcp"\n', '[mcp_servers.kairos.env]\nA = "1"\n']) usage(() => mergeCodex(text, URL_));
+  for (const text of ['[mcp_servers]\nother = { command = "x" }\n', '[tools]\nkairos = true\n']) assert.equal(mergeCodex(text, URL_).action, 'update');
+  for (const hooks of [[], 'x', { SessionStart: { hooks: [] } }]) usage(() => mergeHooks(JSON.stringify({ hooks }), 'claude', { bin: '/b/kairos-mem.mjs' }));
+  for (const mcp of [[], 'x', { servers: [] }]) usage(() => mergeOpenCode(JSON.stringify({ mcp }), URL_));
+});
+
+test('OpenCode: an old entry of ours leaves the other key too, and only ours', () => {
+  const merged = JSON.parse(mergeOpenCodePlugin('{"plugin":["@daycry/kairos-mem"],"plugins":["b"]}').text);
+  assert.deepEqual([merged.plugin, merged.plugins], [undefined, ['b', packageRoot]]);
+  const kept = JSON.parse(mergeOpenCodePlugin(JSON.stringify({ plugin: ['a', '@daycry/kairos-mem'], plugins: [packageRoot] })).text);
+  assert.deepEqual([kept.plugin, kept.plugins], [['a'], [packageRoot]]);
+});
+
+test('Codex: setup says that its hooks need approval', () => {
+  assert.ok(planRegistration(['codex'], null, { env, bin: '/b/kairos-mem.mjs' }).steps.some(step => step.includes('/hooks')));
 });

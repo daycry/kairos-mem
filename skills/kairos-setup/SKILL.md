@@ -22,4 +22,4 @@ Errores habituales de `kairos-mem` (exit code):
 
 Sin navegador en esta máquina (SSH, contenedor), `kairos-mem login --device` muestra un código para aprobarlo desde otro dispositivo. `kairos-mem logout` revoca el token en Kairos y lo borra del equipo.
 
-Sin el plugin instalado, `kairos-mem setup --client claude|codex|opencode|all --yes` registra la captura y, si el proyecto está enlazado, el MCP de Kairos en cada cliente; en Claude Code indica el comando `claude mcp add` que el usuario debe ejecutar.
+Sin el plugin instalado, `kairos-mem setup --client claude|codex|opencode|all --yes` registra la captura y, si el proyecto está enlazado, el MCP de Kairos en cada cliente; en Claude Code indica el comando `claude mcp add` que el usuario debe ejecutar. En Codex, con el plugin o con `setup`, el usuario tiene que aprobar los hooks de `kairos-mem` (`/hooks`): hasta entonces no se captura nada.
