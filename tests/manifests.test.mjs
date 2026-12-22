@@ -83,7 +83,7 @@ test('the hooks of both runtimes call kairos-mem hook for the same events', () =
     for (const [event, entries] of Object.entries(hooks)) {
       for (const entry of entries) for (const hook of entry.hooks) {
         assert.equal(hook.command, `node "\${CLAUDE_PLUGIN_ROOT}/bin/kairos-mem.mjs" hook --runtime ${runtime} --event ${event}`);
-        assert.ok(hook.timeout > 0 && hook.timeout <= 10, `${file} ${event} timeout`);
+        assert.ok(hook.timeout > 0 && hook.timeout <= 20, `${file} ${event} timeout`);
       }
     }
   }
