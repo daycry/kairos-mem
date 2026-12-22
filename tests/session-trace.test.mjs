@@ -145,3 +145,20 @@ test('status answers it only when asked, and validates its options', () => {
     assert.deepEqual([result.exit, result.json.error.code], [64, 'usage'], args.join(' '));
   }
 });
+
+test('a project.json with a BOM (PowerShell writes it) captures and counts as any other', async () => {
+  mkdirSync(join(repo, '.kairos'), { recursive: true });
+  writeFileSync(join(repo, '.kairos', 'project.json'), '\uFEFF' + JSON.stringify({ schema: 1, url: 'https://kairos.example.com', project_id: 'demo', capture: 'summary', context: 'auto' }));
+  assert.equal((await start('b1')).includes('no es válido'), false);
+  assert.ok(close('b1'));
+  assert.equal(ask('b1'), true);
+});
+
+test('a broken project.json captures nothing, says so and never claims the session', async () => {
+  mkdirSync(join(repo, '.kairos'), { recursive: true });
+  writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema": 1, "url": ');
+  assert.match(await start('r1'), /project\.json no es válido/);
+  assert.equal(close('r1'), null);
+  rmSync(join(repo, '.kairos', 'project.json'));  // once fixed, the lost session is still not ours
+  assert.notEqual(ask('r1'), true);
+});
