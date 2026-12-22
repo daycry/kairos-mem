@@ -52,13 +52,13 @@ Without a binding, the memory belongs to the path of the repository. With a bind
 | You moved or renamed the folder of the repository | Move it back, link it with `kairos-mem setup --url … --project … --yes`, and move it again. With the binding, the path no longer matters |
 | It is another clone or another git worktree | Link the project: all the copies share the memory |
 | You wrote `url` and `project_id` by hand, or they arrived with `git pull`. `doctor` warns about it | Follow [these steps](#move-the-local-memory-to-a-project-already-linked) |
-| `setup` answers `the project partition … already has memory` | The project already has a store, perhaps an empty one: any search or session creates it. Follow the same steps |
+| `setup` answers `the project partition … already has memory` or `… already has a queue of sessions` | The project already has a store, perhaps an empty one: any search or session creates it. Follow the same steps |
 
 #### Move the local memory to a project already linked
 
-1. With the binding in place, run `kairos-mem doctor` and look at the line `memoria:`. If it does not say `0 entrada(s)`, stop: there is memory in both places and kairos-mem cannot join them.
-2. Close the sessions that are open in that project.
-3. In the folder `store/` of the [state folder](privacy.md#where-the-files-are), move the empty folder `<project_id>--<code>` to another place. Do not touch `local-<code>`.
+1. Close the sessions that are open in that project.
+2. With the binding in place, run `kairos-mem memory journal replay`, so that no closed session is left in the queue, and then `kairos-mem doctor`. If the line `memoria:` does not say `0 entrada(s)`, stop: there is memory in both places and kairos-mem cannot join them.
+3. The [state folder](privacy.md#where-the-files-are) has a folder `<project_id>--<code>` in `store/` and another one in `journal/`. Move **both** to another place. Do not touch the ones called `local-<code>`.
 4. Remove `url` and `project_id` from `.kairos/project.json`.
 5. Run `setup`. It puts the two keys back and moves the memory:
 

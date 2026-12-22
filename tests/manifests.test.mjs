@@ -136,3 +136,11 @@ test('the release notes are the section of that version, and a missing one stops
   assert.throws(() => releaseNotes('1.0.0', '## 1.0.0\n\n## 0.9.0\n- x'), /empty/);
   assert.match(releaseNotes(PACKAGE.version, readFileSync(path('CHANGELOG.md'), 'utf8')), /## Install/);
 });
+
+test('the installation addresses of the documentation are those of this version', () => {
+  for (const name of ['README', 'docs/getting-started', 'docs/upgrade-from-0.4']) for (const file of [`${name}.md`, `${name}.es.md`]) {
+    const found = [...readFileSync(path(file), 'utf8').matchAll(/kairos-mem--v([\d.]+)\/daycry-kairos-mem-([\d.]+)\.tgz/g)];
+    assert.ok(found.length, file);
+    for (const [, tag, version] of found) assert.deepEqual([tag, version], [PACKAGE.version, PACKAGE.version], file);
+  }
+});

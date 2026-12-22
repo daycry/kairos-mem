@@ -229,4 +229,4 @@ claude mcp add --transport http --scope user kairos https://kairos.example.com/m
 
 ## Unlink the project
 
-Remove `url` and `project_id` from `.kairos/project.json`. The project goes back to local memory, with an empty store: the previous one stays in its folder and comes back if you link the project again to the same server and id.
+Remove `url` and `project_id` from `.kairos/project.json`. The project goes back to local memory, with an empty store: the previous one stays in its folder and comes back if you link the project again to the same server and id. To link it again, put the two keys back by hand: `setup` refuses if there is already new local memory, and that memory stays apart.

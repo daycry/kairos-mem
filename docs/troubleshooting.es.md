@@ -52,13 +52,13 @@ Sin enlace, la memoria pertenece a la ruta del repositorio. Con enlace, al servi
 | Moviste o renombraste la carpeta del repositorio | Devuélvela a su sitio, enlázala con `kairos-mem setup --url … --project … --yes` y muévela otra vez. Con el enlace, la ruta ya no importa |
 | Es otro clon u otro worktree de git | Enlaza el proyecto: todas las copias comparten la memoria |
 | Escribiste `url` y `project_id` a mano, o llegaron con `git pull`. `doctor` lo avisa | Sigue [estos pasos](#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
-| `setup` responde `the project partition … already has memory` | El proyecto ya tiene un almacén, quizá vacío: lo crea cualquier búsqueda o sesión. Sigue los mismos pasos |
+| `setup` responde `the project partition … already has memory` o `… already has a queue of sessions` | El proyecto ya tiene un almacén, quizá vacío: lo crea cualquier búsqueda o sesión. Sigue los mismos pasos |
 
 #### Pasar la memoria local a un proyecto ya enlazado
 
-1. Con el enlace puesto, ejecuta `kairos-mem doctor` y mira la línea `memoria:`. Si no dice `0 entrada(s)`, no sigas: hay memoria en los dos sitios y kairos-mem no puede juntarlas.
-2. Cierra las sesiones abiertas en ese proyecto.
-3. En la carpeta `store/` de la [carpeta de estado](privacy.es.md#dónde-están-los-ficheros), mueve a otro sitio la carpeta vacía `<project_id>--<código>`. No toques `local-<código>`.
+1. Cierra las sesiones abiertas en ese proyecto.
+2. Con el enlace puesto, ejecuta `kairos-mem memory journal replay`, para que no quede ninguna sesión cerrada en la cola, y después `kairos-mem doctor`. Si la línea `memoria:` no dice `0 entrada(s)`, no sigas: hay memoria en los dos sitios y kairos-mem no puede juntarlas.
+3. La [carpeta de estado](privacy.es.md#dónde-están-los-ficheros) tiene una carpeta `<project_id>--<código>` en `store/` y otra en `journal/`. Mueve **las dos** a otro sitio. No toques las que se llaman `local-<código>`.
 4. Quita `url` y `project_id` de `.kairos/project.json`.
 5. Ejecuta `setup`. Vuelve a poner las dos claves y mueve la memoria:
 

@@ -185,7 +185,7 @@ kairos-mem setup --client codex --yes
 | `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, only with a Kairos binding |
 | `opencode` | `~/.config/opencode/opencode.json` | The folder of the package in `plugins`. With a Kairos binding, `mcp.servers.kairos` |
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`, the table `[mcp_servers.kairos]` of `config.toml` and, in Claude Code, the server with `claude mcp remove --scope user kairos`.
 
 ## The first session
 

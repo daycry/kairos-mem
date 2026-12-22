@@ -4,10 +4,11 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { journalDirs } from '../lib/journal/paths.mjs';
 import { openStore, partitionFor } from '../lib/store.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
 import { ContractError } from '../lib/errors.mjs';
@@ -65,6 +66,23 @@ test('a project partition that already has memory is never merged silently', () 
   openStore(repo, { env }).put({ kind: 'note', title: 'project', source: { plugin: 't', id: '2' } });
   writeFileSync(projectFile(), JSON.stringify({ schema: 1 }));  // back to local, which still has its own memory
   usage(() => planSetup(repo, { url: 'https://k.example.com', project: 'p' }, { env }));
+});
+
+test('a queue already in the project partition stops the move before it starts', () => {
+  const binding = { url: 'https://k.example.com', project: 'p' };
+  const local = openStore(repo, { env });
+  local.put({ kind: 'note', title: 'local', source: { plugin: 't', id: '1' } });
+  mkdirSync(journalDirs(repo, env).queue, { recursive: true });
+  mkdirSync(join(repo, '.kairos'));
+  writeFileSync(projectFile(), JSON.stringify({ schema: 1, url: binding.url, project_id: 'p' }));
+  const { queue } = journalDirs(repo, env);
+  mkdirSync(queue, { recursive: true });
+  writeFileSync(projectFile(), JSON.stringify({ schema: 1 }));
+  assert.throws(() => planSetup(repo, binding, { env }), /already has a queue of sessions/);
+  assert.ok(existsSync(local.file), 'the memory is where it was');
+  rmSync(join(queue, '..'), { recursive: true });  // the documented way: move both folders aside
+  applySetup(planSetup(repo, binding, { env }), { env });
+  assert.equal(openStore(repo, { env }).list().length, 1);
 });
 
 test('as a command: preview, then --yes, then status sees the binding', async () => {

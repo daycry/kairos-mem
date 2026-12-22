@@ -2,7 +2,7 @@
 
 # Privacidad
 
-kairos-mem trabaja en tu equipo. No tiene telemetría. Solo habla con el servidor de Kairos que configures, y solo si enlazas el proyecto e inicias sesión.
+kairos-mem trabaja en tu equipo. No tiene telemetría. Solo habla con el servidor de Kairos que configures, y solo si enlazas el proyecto e inicias sesión. La única excepción es el [resumen con IA](configuration.es.md#resumen-con-ia), que viene apagado.
 
 ## Qué se captura y qué no
 
@@ -75,11 +75,15 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 | Borrado de una entrada ya subida, sin su texto | Igual |
 | Identificadores de entradas, para preguntar por su estado | Igual |
 | Texto de una búsqueda | Solo con `--scope all` o `--scope server` |
+| El plugin y el id que `memory save` recibió como `source`, y su id de sesión | Con la entrada |
+| Iniciativa y tareas de una sesión, si las añade un enriquecedor de otro plugin | Con la entrada |
 | Lo que pasas a `kairos-mem call` | Cuando lo ejecutas. **Se envía tal cual, sin redacción** |
 
 Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memoria viajan sin cifrar: úsalo solo en tu propio equipo.
 
 La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revísala antes con `kairos-mem memory search`.
+
+**El resumen con IA no va a Kairos, sino a Anthropic.** Con `journal.ai_summary` encendido, `kairos-mem memory journal replay` le da a `claude` las decisiones y los pendientes de cada sesión, también sin un proyecto enlazado.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
 

@@ -170,5 +170,9 @@ test('many sessions that say nothing do not hide the last one that did', () => {
   const store = openStore(repo, { env });
   store.put(session('useful', '2026-12-01'));
   for (let index = 0; index < 130; index++) store.put(session(`q${index}`, '2026-12-02', { decisiones: [] }));
+  const get = store.get.bind(store);
+  let opened = 0;
+  store.get = id => { opened++; return get(id); };
   assert.match(memoryContext(store).text, /sesión: useful/);
+  assert.ok(opened < 20, `${opened} entries opened`);
 });

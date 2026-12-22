@@ -2,7 +2,7 @@
 
 # Privacy
 
-kairos-mem works on your computer. It has no telemetry. It only talks to the Kairos server you configure, and only if you link the project and log in.
+kairos-mem works on your computer. It has no telemetry. It only talks to the Kairos server you configure, and only if you link the project and log in. The one exception is the [AI summary](configuration.md#ai-summary), which is off by default.
 
 ## What is captured and what is not
 
@@ -75,11 +75,15 @@ It needs three things: a `url` and a `project_id` in `.kairos/project.json`, and
 | Deletion of an entry already uploaded, without its text | The same |
 | Identifiers of entries, to ask for their state | The same |
 | Text of a search | Only with `--scope all` or `--scope server` |
+| The plugin and the id that `memory save` received as `source`, and its session id | With the entry |
+| Initiative and tasks of a session, if an enricher of another plugin adds them | With the entry |
 | What you pass to `kairos-mem call` | When you run it. **It is sent as it is, without redaction** |
 
 It uses HTTPS if your `url` starts with `https://`. With `http://`, the token and the memory travel unencrypted: use it only on your own computer.
 
 The memory that you already had goes up too, once you link the project. Review it before with `kairos-mem memory search`.
+
+**The AI summary does not go to Kairos, but to Anthropic.** With `journal.ai_summary` on, `kairos-mem memory journal replay` gives `claude` the decisions and pending items of each session, also without a linked project.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
 

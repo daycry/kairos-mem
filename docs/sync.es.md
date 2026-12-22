@@ -229,4 +229,4 @@ claude mcp add --transport http --scope user kairos https://kairos.example.com/m
 
 ## Desenlazar el proyecto
 
-Quita `url` y `project_id` de `.kairos/project.json`. El proyecto vuelve a la memoria local, con un almacén vacío: el anterior se queda en su carpeta y reaparece si enlazas otra vez el proyecto con el mismo servidor y el mismo id.
+Quita `url` y `project_id` de `.kairos/project.json`. El proyecto vuelve a la memoria local, con un almacén vacío: el anterior se queda en su carpeta y reaparece si enlazas otra vez el proyecto con el mismo servidor y el mismo id. Para volver a enlazarlo, pon las dos claves a mano: `setup` se niega si ya hay memoria local nueva, y esa memoria se queda aparte.

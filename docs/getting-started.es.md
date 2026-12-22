@@ -185,7 +185,7 @@ kairos-mem setup --client codex --yes
 | `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, solo con el proyecto enlazado |
 | `opencode` | `~/.config/opencode/opencode.json` | La carpeta del paquete en `plugins`. Con el proyecto enlazado, `mcp.servers.kairos` |
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian esas carpetas. Antes de cambiar un fichero, deja una copia a su lado, `<fichero>.kairos-mem-<número>.bak`. No hay un comando para deshacerlo: quita a mano las entradas que contienen `kairos-mem.mjs`.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian esas carpetas. Antes de cambiar un fichero, deja una copia a su lado, `<fichero>.kairos-mem-<número>.bak`. No hay un comando para deshacerlo: quita a mano las entradas que contienen `kairos-mem.mjs`, la tabla `[mcp_servers.kairos]` de `config.toml` y, en Claude Code, el servidor con `claude mcp remove --scope user kairos`.
 
 ## La primera sesión
 

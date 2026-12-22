@@ -178,10 +178,13 @@ test('a capture that cannot be understood is off, in both files, and says where 
 test('it says that the memory from before the binding is hidden', async () => {
   const { openStore } = await import('../lib/store.mjs');
   const local = openStore(repo, { env });
+  const hidden = async () => { bind(); return JSON.parse((await doctor('--json')).out).warnings.filter(text => text.includes('antes de enlazar')); };
+  local.ensure();
+  assert.deepEqual(await hidden(), [], 'a store with nothing in it is not memory');
+  writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema":1}');
   local.put({ kind: 'decision', title: 'Antes de enlazar', body: '', source: { plugin: 'kairos-mem', id: 'a' } });
   assert.equal(JSON.parse((await doctor('--json')).out).warnings.some(text => text.includes('antes de enlazar')), false);
-  bind();
-  assert.ok(JSON.parse((await doctor('--json')).out).warnings.some(text => text.includes('antes de enlazar') && text.includes(local.partition.key)));
+  assert.ok((await hidden())[0].includes(local.partition.key));
 });
 
 test('help lists the commands and ends well', async () => {
@@ -189,4 +192,18 @@ test('help lists the commands and ends well', async () => {
   const { exit, text } = await run(['help']);
   assert.equal(exit, 0);
   for (const command of ['setup', 'login', 'sync', 'doctor', 'memory']) assert.match(text, new RegExp(`\\b${command}\\b`));
+});
+
+test('a wrong value of journal leaves the decision to the next file', async () => {
+  const { projectSettings } = await import('../lib/settings.mjs');
+  const write = (file, journal) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify({ schema: 1, journal })); };
+  const read = async (project, user) => {
+    write(join(repo, '.kairos', 'project.json'), project); write(join(home, '.kairos', 'config.json'), user);
+    return (await withHome(() => projectSettings(repo))).journal;
+  };
+  assert.equal((await read({ turns: 'off' }, {})).turns, false);
+  assert.equal((await read({ turns: 'x' }, { turns: false })).turns, false);
+  assert.equal((await read({ turns: true }, { turns: false })).turns, true);
+  assert.deepEqual([(await read({}, {})).turns, (await read({}, {})).ai_summary], [true, false]);
+  assert.equal((await read({ orphan_window_min: 'x' }, { orphan_window_min: 60 })).orphan_window_min, 60);
 });

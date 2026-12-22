@@ -35,6 +35,7 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 | Cierre de sesión, enlazado a Kairos | 0 | 43 ms | 43 ms | 141 ms | 98 ms |
 
 - **Causa:** cada lectura de una entrada volvía a analizar el índice entero, así que el coste crecía con el cuadrado. En Windows, con 3.000 entradas, la 1.0.0 supera los 30 s del hook y pierde el contexto inicial.
+- **Elegir las sesiones del contexto** se hace solo con el índice: el coste no depende de cuántas sesiones sin contenido haya entre medias.
 - **Peticiones HTTP al subir N entradas:** de 3N a N + 2, con una sola sesión MCP por envío.
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).

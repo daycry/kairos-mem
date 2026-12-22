@@ -165,9 +165,11 @@ describe('where it captures (U-5) and the opt-outs', () => {
   });
 
   test('a broken user config captures nothing: it may have said off', () => {
+    const file = capture('Decidimos usar SQLite.');
     mkdirSync(join(home, '.kairos'));
     writeFileSync(join(home, '.kairos', 'config.json'), '{broken');
     assert.equal(capture('Decidimos x.'), null);
+    assert.ok(existsSync(file), 'what was already captured stays');
   });
 });
 
