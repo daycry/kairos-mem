@@ -1015,3 +1015,53 @@ test('T33 R6 unreadable tombstones survive sync and are counted in status and do
   assert.equal((await pass()).deleted, 1);
   assert.equal(readFileSync(path, 'utf8'), broken + 'partial\n');
 });
+
+describe('one pass', () => {
+  const methods = () => kairos.requests.map(item => item.body?.method);
+  const count = (list, value) => list.filter(item => item === value).length;
+
+  test('opens one MCP session for all its calls', async () => {
+    for (const id of ['a', 'b', 'c']) save(id);
+    assert.equal((await pass()).sent, 3);
+    assert.deepEqual([count(methods(), 'initialize'), count(methods(), 'tools/call')], [1, 3]);
+  });
+
+  test('opens another one when the server has forgotten it, and sends the same event', async () => {
+    for (const id of ['a', 'b']) save(id);
+    let calls = 0;
+    kairos.state.tool = () => ++calls === 2 ? { status: 404, body: { error: { code: 'session_not_found' } } } : accepted();
+    const report = await pass();
+    assert.deepEqual([report.sent, report.rejected], [2, 0]);
+    assert.equal(count(methods(), 'initialize'), 2);
+    assert.deepEqual(remembered()[1], remembered()[2]);
+  });
+
+  test('a project that answers 404 is a refusal, not a session to open again and again', async () => {
+    save('a');
+    kairos.state.tool = () => ({ status: 404, body: { error: { code: 'not_found' } } });
+    assert.equal((await pass()).rejected, 1);
+    assert.equal(count(methods(), 'tools/call'), 1);
+  });
+
+  test('capture disabled as a JSON-RPC error keeps the entries pending', async () => {
+    for (const id of ['a', 'b']) save(id);
+    kairos.state.tool = () => ({ rpcError: { code: -32000, message: 'Capture is disabled for this project' } });
+    const report = await pass();
+    assert.deepEqual([report.rejected, report.pending], [0, 2]);
+    kairos.state.tool = accepted;
+    assert.equal((await pass()).sent, 2);
+  });
+
+  test('rewrites a store whose old versions are more than half of it', () => {
+    const entry = save('a', { body: 'T-1 toca a.js ' + 'x'.repeat(2000) });
+    save('b');
+    assert.equal(store.compactIfWasted(), false, 'a small store is left alone');
+    for (let index = 0; index < 4; index++) store.patch(entry.id, { validation_status: index % 2 ? 'observed' : 'validated' });
+    const before = store.list();
+    assert.equal(store.compactIfWasted({ minBytes: 0 }), true);
+    assert.equal(readFileSync(store.file, 'utf8').trim().split('\n').length, 3, 'the header and two entries');
+    assert.deepEqual(store.list().map(({ id, version, hash }) => ({ id, version, hash })), before.map(({ id, version, hash }) => ({ id, version, hash })));
+    assert.equal(store.get(entry.id).version, 5);
+    assert.equal(store.compactIfWasted({ minBytes: 0 }), false);
+  });
+});

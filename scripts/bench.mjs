@@ -8,12 +8,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const RUNS = 7, SIZES = [20, 500, 3000];
+const RUNS = 7, SIZES = [20, 500, 3000], SLOW_MS = 3000;
 const checkouts = process.argv.slice(2).map(path => resolve(path));
 if (!checkouts.length) { console.error('usage: node scripts/bench.mjs <checkout> [<checkout>…]'); process.exit(2); }
 
 // One project whose store holds `size` entries: two sessions for each decision, over a year.
-async function project(size) {
+async function project(size, linked = false) {
   const base = mkdtempSync(join(tmpdir(), 'kairos-bench-')), repo = join(base, 'repo');
   mkdirSync(repo);
   const env = { ...process.env, HOME: base, USERPROFILE: base, LOCALAPPDATA: join(base, 'local'), XDG_STATE_HOME: join(base, 'state') };
@@ -35,6 +35,15 @@ async function project(size) {
   }
   writeFileSync(store.file, lines.join('\n') + '\n');
   rmSync(store.indexFile, { force: true });
+  if (linked) {  // to a server that does not answer, with a stored session: what the hooks do before leaving the sync to another process
+    mkdirSync(join(repo, '.kairos'));
+    writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: 'http://127.0.0.1:9', project_id: 'bench' }));
+    const { HOME, USERPROFILE } = process.env;
+    Object.assign(process.env, { HOME: base, USERPROFILE: base });
+    const { writeToken } = await import(pathToFileURL(join(checkouts[0], 'lib/tokens.mjs')));
+    writeToken({ resource: 'http://127.0.0.1:9', token: 'bench', expires_at: '2099-01-01T00:00:00Z', scope: 'read write' });
+    for (const [name, value] of Object.entries({ HOME, USERPROFILE })) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
   return { base, repo, env };
 }
 
@@ -54,19 +63,24 @@ function time(command, args, input, { repo, env }) {
     const started = performance.now();
     const result = spawnSync(command, args, { cwd: repo, env, input, encoding: 'utf8' });
     if (result.status !== 0) throw new Error(`${args.slice(1).join(' ')}: exit ${result.status} ${result.stdout} ${result.stderr}`);
-    if (run) times.push(performance.now() - started);  // the first one warms the disk and builds the index
+    const took = performance.now() - started;
+    if (took > SLOW_MS) return took;  // slow enough to need no repetition
+    if (run) times.push(took);  // the first one warms the disk and builds the index
   }
   return times.sort((a, b) => a - b)[RUNS >> 1];
 }
 
 console.log(`${process.platform}, Node ${process.version}, median of ${RUNS} in ms\n`);
 console.log(`| What | Entries | ${checkouts.map((_, index) => `Checkout ${index + 1}`).join(' | ')} |\n|---|---|${checkouts.map(() => '---|').join('')}`);
+const compare = (name, label, command, place) => console.log(`| ${name} | ${label} | ${checkouts.map(path => Math.round(time(process.execPath,
+  [join(path, 'bin/kairos-mem.mjs'), ...command.args], command.input, place))).join(' | ')} |`);
+const clean = place => { try { rmSync(place.base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a sync may still be there */ } };
 for (const size of SIZES) {
   const place = await project(size);
   if (size === SIZES[0]) console.log(`| node alone | | ${checkouts.map(() => Math.round(time(process.execPath, ['-e', '0'], '', place))).join(' | ')} |`);
-  for (const [name, { args, input }] of Object.entries(COMMANDS)) {
-    const row = checkouts.map(path => Math.round(time(process.execPath, [join(path, 'bin/kairos-mem.mjs'), ...args], input, place)));
-    console.log(`| ${name} | ${size} | ${row.join(' | ')} |`);
-  }
-  rmSync(place.base, { recursive: true, force: true, maxRetries: 5 });
+  for (const [name, command] of Object.entries(COMMANDS)) compare(name, size, command, place);
+  clean(place);
 }
+const linked = await project(SIZES[0], true);
+for (const event of ['SessionStart', 'SessionEnd']) compare(`${event} hook`, 'linked to Kairos', hook(event), linked);
+clean(linked);

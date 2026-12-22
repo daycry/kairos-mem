@@ -135,3 +135,12 @@ test('T33 D8 doctor identifies old locks', async () => {
   writeFileSync(store.lockFile, JSON.stringify({ at: 1, pid: process.pid }));
   assert.match((await diagnose(repo, { env })).warnings.join(' '), /store.lock/);
 });
+
+test('--online tells that the project does not take captures in Kairos', async () => {
+  bind();
+  await login(iso(90));
+  kairos.state.tool = () => ({ result: { content: [], structuredContent: { project_id: 'my-project', capture_mode: 'off', capture_allowed: false }, isError: false } });
+  const json = JSON.parse((await doctor('--online', '--json')).out);
+  assert.equal(json.online.capture_mode, 'off');
+  assert.ok(json.warnings.some(text => text.includes('captura apagada en Kairos')));
+});
