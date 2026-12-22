@@ -1,5 +1,5 @@
 // T-31b: registration of Kairos's remote MCP in clients used without the plugin.
-import { beforeEach, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyRegistration, hookCommand, mergeCodex, mergeHooks, mergeOpenCode, mergeOpenCodePlugin, packageRoot, planRegistration } from '../lib/register.mjs';
+import { applyRegistration, hookCommand, mergeCodex, mergeHooks, mergeOpenCode, mergeOpenCodePlugin, packageRoot, planRegistration, toolProfile } from '../lib/register.mjs';
 import { ContractError } from '../lib/errors.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
@@ -177,4 +177,39 @@ test('OpenCode: an old entry of ours leaves the other key too, and only ours', (
 
 test('Codex: setup says that its hooks need approval', () => {
   assert.ok(planRegistration(['codex'], null, { env, bin: '/b/kairos-mem.mjs' }).steps.some(step => step.includes('/hooks')));
+});
+
+describe('the short list of tools', () => {
+  const profile = true, header = 'http_headers = { "X-Kairos-Tool-Profile" = "agent" }';
+
+  test('Codex: it is asked for, added to our entry from before, and never written twice', () => {
+    const fresh = mergeCodex(null, URL_, { profile });
+    assert.equal(fresh.text, `[mcp_servers.kairos]\nurl = "${URL_}"\n${header}\n`);
+    const before = `model = "o3"\n[mcp_servers.kairos]\n# mine\nurl = "${URL_}"\n\n[tools]\na = 1\n`;
+    const after = mergeCodex(before, URL_, { profile });
+    assert.equal(after.text, before.replace(`"${URL_}"\n`, `"${URL_}"\n${header}\n`));
+    for (const options of [{ profile }, {}]) assert.equal(mergeCodex(after.text, URL_, options).action, 'unchanged');
+    // Codex rewrites the headers as a table of their own.
+    const table = `[mcp_servers.kairos]\nurl = "${URL_}"\n\n[mcp_servers.kairos.http_headers]\nX-Kairos-Tool-Profile = "agent"\n`;
+    assert.equal(mergeCodex(table, URL_, { profile }).action, 'unchanged');
+    assert.equal(mergeCodex(table, 'https://other.example.com/mcp', { profile, replace: true }).text.includes(header), false);
+  });
+
+  test('OpenCode: it is asked for, added to our entry from before, and other headers are left alone', () => {
+    const headers = { 'X-Kairos-Tool-Profile': 'agent' };
+    const before = JSON.stringify({ mcp: { servers: { kairos: { type: 'remote', url: URL_, enabled: true } } } });
+    const after = mergeOpenCode(before, URL_, { profile });
+    assert.deepEqual(JSON.parse(after.text).mcp.servers.kairos, { type: 'remote', url: URL_, enabled: true, headers });
+    for (const options of [{ profile }, {}]) assert.equal(mergeOpenCode(after.text, URL_, options).action, 'unchanged');
+    usage(() => mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: { type: 'remote', url: URL_, headers: { Authorization: 'x' } } } } }), URL_, { profile }));
+  });
+
+  test('only a server that announces it gets it', () => {
+    const cache = features => ({ answer: { features } });
+    assert.equal(toolProfile(cache({ tool_profiles: ['agent'] })), true);
+    for (const value of [null, cache(null), cache({}), cache({ tool_profiles: 'agent' }), cache({ tool_profiles: ['other'] })]) assert.equal(toolProfile(value), false);
+    const steps = value => planRegistration(['claude'], 'https://kairos.example.com', { env, bin: BIN, profile: value }).steps[0];
+    assert.match(steps(true), /--header "X-Kairos-Tool-Profile: agent"/);
+    assert.equal(steps(false).includes('--header'), false);
+  });
 });
