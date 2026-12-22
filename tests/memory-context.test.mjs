@@ -81,6 +81,20 @@ test('when it does not all fit, the curated memory gives way by whole lines and 
   assert.equal(items.length, 2 + shown.length);
 });
 
+test('in a very small budget the pending items still come, and nothing is cut in the middle of a line', () => {
+  const store = openStore(repo, { env });
+  const long = (text, n) => Array.from({ length: n }, (_, i) => `${text} ${i} ${'x'.repeat(110)}`);
+  store.put(session('s1', '2026-12-15', { decisiones: long('Decidimos', 3), pendientes: long('Queda uno', 3) }));
+  store.put(session('s2', '2026-12-16', { decisiones: long('Decidimos', 3), pendientes: long('Queda dos', 3) }));
+  for (const maxChars of [1400, 1000, 600]) {
+    const { text, truncated, items } = memoryContext(store, { maxChars });
+    assert.ok(text.length <= maxChars && truncated, String(maxChars));
+    assert.match(text, /^- Queda dos 0 x{110}$/m, String(maxChars));
+    assert.equal(text.endsWith('…'), false);
+    assert.equal(items.length, text.match(/sesión: s\d/g)?.length ?? 0);
+  }
+});
+
 test('a session recovered without its close says so', () => {
   const store = openStore(repo, { env });
   store.put(session('s1', '2026-12-15', { cierre: 'recuperado_sin_cierre' }));

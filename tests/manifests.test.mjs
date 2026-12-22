@@ -30,7 +30,7 @@ test('npm and release-check exclude integration artifacts and keep runtime maps'
   assert.equal(PACKAGE.scripts['release:check'], 'node scripts/release-check.mjs');
   const files = [PACKAGE.bin['kairos-mem'], 'contracts/cli/v1/exit-codes.json',
     'vendor/kairos/mcp-tool-permissions.json', 'vendor/kairos/mcp-write-tools.json',
-    'opencode/kairos-mem.mjs', 'lib/privacy.mjs'].map(name => 'package/' + name);
+    'index.mjs', 'opencode/kairos-mem.mjs', 'opencode/text.mjs', 'lib/privacy.mjs'].map(name => 'package/' + name);
   checkContents(files);
   for (const missing of files) assert.throws(() => checkContents(files.filter(file => file !== missing)), /Missing/);
   for (const leak of ['vendor/kairos/kairos-it.py', 'vendor/kairos/kairos-it.json', 'docs/a', 'tests/a', '.github/a']) {

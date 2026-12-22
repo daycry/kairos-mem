@@ -18,8 +18,8 @@ Funciona igual con o sin custom-agents.
 ## Instalación
 
 - **Claude Code:** `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`.
-- **Codex:** el repositorio trae su marketplace en `.agents/plugins/marketplace.json`. Sin plugin, instala la CLI como se indica debajo y ejecuta `kairos-mem setup --client codex --yes`.
-- **OpenCode, o la CLI sin plugin:** instala el paquete de la [release](https://github.com/daycry/kairos-mem/releases) y registra el cliente:
+- **Codex:** `codex plugin marketplace add daycry/kairos-mem` y después `codex plugin add kairos-mem@kairos-mem`.
+- **OpenCode 2, o la CLI sin plugin:** instala el paquete de la [release](https://github.com/daycry/kairos-mem/releases) y registra el cliente:
 
   ```sh
   npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz

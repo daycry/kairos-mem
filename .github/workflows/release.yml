@@ -25,6 +25,11 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
     steps:
+      - name: Release only what is in main (the marketplaces install from there)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::run this workflow from main, not from $GITHUB_REF"
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
@@ -52,6 +57,7 @@ jobs:
       - name: Check local and remote tags
         run: |
           # A rerun may continue after a tag it already made on this same commit; never move or reuse another.
+          set -o pipefail
           ref="refs/tags/kairos-mem--v${VERSION}"
           remote=$(git ls-remote origin "$ref" | cut -f1)
           if [ -n "$remote" ] && [ "$remote" != "$(git rev-parse HEAD)" ]; then

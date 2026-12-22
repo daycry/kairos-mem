@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import plugin, { KairosMem, setup } from '../opencode/kairos-mem.mjs';
 import { userText } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
@@ -64,13 +65,13 @@ test('bad input never throws into OpenCode and writes nothing', async () => {
 
 // OpenCode V2. Checked against the real 2.0.12 on 2026-12-22 with a fake model: the shape of the
 // events below is the one it sends.
-function fakeV2(directories) {
+function fakeV2(directories, parents = {}) {
   const hooks = {}, disposed = [], queue = [];
   let wake;
   const push = event => { queue.push(event); wake?.(); };
   const ctx = {
     session: {
-      get: async ({ sessionID }) => { if (!directories[sessionID]) throw new Error('not found'); return { id: sessionID, location: { directory: directories[sessionID] } }; },
+      get: async ({ sessionID }) => { if (!directories[sessionID]) throw new Error('not found'); return { id: sessionID, location: { directory: directories[sessionID] }, ...(parents[sessionID] ? { parentID: parents[sessionID] } : {}) }; },
       hook: async (name, callback) => { hooks[name] = callback; return { dispose: async () => { disposed.push(name); } }; },
     },
     event: { subscribe: ({ signal }) => (async function* () {
@@ -111,6 +112,69 @@ test('V2: a session is captured in its own project, and the next one gets its co
   assert.equal(closes(other), 0);
   await cleanup();
   assert.deepEqual(disposed.sort(), ['context', 'prompt']);
+});
+
+const logs = () => readdirSync(journalDirs(repo, env).prompts).filter(name => name.endsWith('.log')).sort();
+
+test('subagents are neither captured nor given context, in V2 and in V1', async () => {
+  const { ctx, hooks, push } = fakeV2({ main: repo, child: repo }, { child: 'main' });
+  const cleanup = await setup(ctx, { env });
+  await hooks.prompt({ sessionID: 'main', prompt: { text: 'Decidimos A.' } });
+  await hooks.prompt({ sessionID: 'child', prompt: { text: 'Decidimos borrar la base.' } });
+  push({ type: 'session.execution.succeeded', data: { sessionID: 'child' } });
+  push({ type: 'session.execution.succeeded', data: { sessionID: 'main' } });
+  await until(() => closes(repo) === 1);
+  await cleanup();
+  assert.deepEqual(logs(), ['main.log']);
+  const event = { sessionID: 'child', system: [] };
+  await hooks.context(event);
+  assert.deepEqual(event.system, []);
+  let asked = 0;
+  const client = { session: { get: async ({ path }) => { asked++; return { data: { id: path.id, ...(path.id === 'kid' ? { parentID: 'top' } : {}) } }; } } };
+  const v1 = await KairosMem({ directory: repo, client }, { env });
+  for (const sessionID of ['kid', 'top', 'kid']) await v1['chat.message']({ sessionID }, message('Decidimos B.'));
+  assert.equal(asked, 2);
+  const system = [];
+  await v1['experimental.chat.system.transform']({ sessionID: 'kid' }, { system });
+  assert.deepEqual(system, []);
+  assert.deepEqual(logs(), ['main.log', 'top.log']);
+});
+
+test('V2: a session that moves to another project is captured, and given context, where it is now', async () => {
+  const other = join(home, 'moved');
+  mkdirSync(other);
+  spawnSync('git', ['-C', other, 'init', '-q']);
+  const directories = { s: repo };
+  const { ctx, hooks } = fakeV2(directories);
+  const cleanup = await setup(ctx, { env });
+  await hooks.prompt({ sessionID: 's', prompt: { text: 'Decidimos A.' } });
+  directories.s = other;
+  await hooks.prompt({ sessionID: 's', prompt: { text: 'Decidimos B.' } });
+  assert.match(readFileSync(join(journalDirs(repo, env).prompts, 's.log'), 'utf8'), /Decidimos A/);
+  const log = readFileSync(join(journalDirs(other, env).prompts, 's.log'), 'utf8');
+  assert.deepEqual([/Decidimos B/.test(log), /Decidimos A/.test(log)], [true, false]);
+  await cleanup();
+});
+
+test('an OpenCode that never answers does not block the prompt', async () => {
+  const { ctx, hooks } = fakeV2({});
+  ctx.session.get = () => new Promise(() => {});
+  const cleanup = await setup(ctx, { env });
+  const started = Date.now();
+  await hooks.prompt({ sessionID: 's', prompt: { text: 'Decidimos A.' } });
+  assert.ok(Date.now() - started < 10000);
+  await cleanup();
+});
+
+test('the folder setup registers has the entry OpenCode 2 looks for, and the sync runs with a real Node', async () => {
+  const { packageRoot } = await import('../lib/register.mjs');
+  const { default: entry } = await import(pathToFileURL(join(packageRoot, 'index.mjs')));
+  assert.equal(entry, plugin);
+  const { nodePath } = await import('../lib/background.mjs');
+  assert.equal(nodePath({ PATH: '' }, { execPath: '/x/node', bun: undefined }), '/x/node');
+  assert.equal(nodePath({ PATH: '' }, { execPath: '/x/opencode', bun: '1.3.0' }), null);
+  const found = nodePath({ PATH: [home, dirname(process.execPath)].join(delimiter) }, { execPath: '/x/opencode', bun: '1.3.0' });
+  assert.match(found, /node(\.exe)?$/);
 });
 
 test('V2: an unknown session or a strange event never throws and writes nothing', async () => {

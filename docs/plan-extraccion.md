@@ -285,7 +285,7 @@ kairos-mem/
 Comportamiento:
 
 - **Con plugin**, en cualquiera de los tres runtimes, los hooks vienen del plugin y apuntan a `node <raíz del plugin>/bin/kairos-mem.mjs hook …`. Si el proyecto no tiene `.kairos/project.json` o tiene `capture: off`, el hook no hace nada y sale enseguida. La política de captura del servidor sigue mandando: gana la más restrictiva.
-- **Sin plugin** (`npm i -g @daycry/kairos-mem`), `kairos-mem setup` escribe hooks y MCP en los ficheros de cada cliente con la fusión segura de 0.4.x.
+- **Sin plugin** (el `.tgz` de la release con `npm i -g`), `kairos-mem setup` escribe hooks y MCP en los ficheros de cada cliente con la fusión segura de 0.4.x.
 - **El MCP de Kairos** se registra como servidor **HTTP remoto**, `<url>/mcp`, y cada cliente hace su propio OAuth (P-06). El plugin no sabe la URL de cada instalación, así que el registro lo hace `kairos-mem setup` con el mecanismo de cada cliente (`claude mcp add --transport http --scope user`, `[mcp_servers.kairos]` con `url` en `~/.codex/config.toml` y `mcp` remoto en `opencode.json`). Después indica el comando de login nativo. En Claude Code, un `.mcp.json` de plugin expande variables de entorno en `url` (documentado: `"url": "${API_BASE_URL:-https://api.example.com}/mcp"`). Se descarta como vía principal porque obliga a exportar la URL antes de abrir el cliente; se decide en F2. En Codex, según la sesión kairos, `${CLAUDE_PLUGIN_ROOT}` no se expande en su `.mcp.json` (issue openai/codex#19582, por verificar).
 - **Solo, sin custom-agents** (requisito del usuario, 2026-12-16): `kairos-mem` se basta para todo lo de la memoria. Login, registro del MCP, captura de sesiones, cola, redacción, `doctor` y las skills (buscar, pedir `context`, recordar y publicar) funcionan sin custom-agents. Nada de esto lo exige.
 - **Con custom-agents** la experiencia es la misma. custom-agents solo añade lo suyo (curación, hitos y relaciones del ledger) a través de la CLI de contrato y no sustituye ninguna pieza de `kairos-mem` (§8).
@@ -424,7 +424,7 @@ Las «peticiones internas de la app» no tienen marca documentada en ningún run
 
 **Hooks sin plugin y sincronización automática** hechos el 2026-12-17:
 - `setup --client` añade los hooks (tres eventos desde el 2026-12-22) en `~/.claude/settings.json` (con `UserPromptSubmit` asíncrono) y en `$CODEX_HOME/hooks.json`, el formato que Codex lee a nivel de usuario. En los dos usa Node y el script con ruta absoluta, sin tocar hooks ajenos y reemplazando una ruta antigua propia.
-- En OpenCode añade `@daycry/kairos-mem` a `plugin`.
+- En OpenCode añade la carpeta de la instalación a `plugins` (o a `plugin`, si el fichero solo tiene la clave de la V1).
 - `SessionStart` y `SessionEnd` lanzan `kairos-mem sync --background` como proceso aparte, solo con enlace y sesión. Ese proceso usa su propio cerrojo, no se repite antes de 60 s y se apaga con `KAIROS_MEM_NO_AUTOSYNC=1`. El hook no usa la red.
 
 **F2 queda cerrado**, salvo la revisión de todo el diff (T-33 y T-34).

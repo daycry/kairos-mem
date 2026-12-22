@@ -11,7 +11,7 @@ export function checkContents(files) {
   for (const name of [
     'bin/kairos-mem.mjs', 'contracts/cli/v1/exit-codes.json',
     'vendor/kairos/mcp-write-tools.json', 'vendor/kairos/mcp-tool-permissions.json',
-    'opencode/kairos-mem.mjs', 'lib/privacy.mjs',
+    'index.mjs', 'opencode/kairos-mem.mjs', 'opencode/text.mjs', 'lib/privacy.mjs',
   ]) assert.ok(files.includes('package/' + name), `Missing from package: ${name}`);
   for (const file of files) assert.doesNotMatch(file, /^package\/(?:(?:tests|docs|\.github)\/|vendor\/kairos\/kairos-it\.)/);
 }

@@ -141,10 +141,15 @@ test('OpenCode loads kairos-mem from its folder, once, in the key its version re
   assert.deepEqual([v1.plugin, v1.plugins], [['other', ['./y.ts', {}], packageRoot], undefined]);
   assert.equal(merge({ plugins: [packageRoot] }).action, 'unchanged');
   // The npm name, a version of the plugin cache that is gone and a duplicate become one entry; others stay.
-  for (const old of ['@daycry/kairos-mem', '@daycry/kairos-mem@1.0.0', '/gone/cache/kairos-mem/1.0.0-alpha.0', 'C:\\gone\\kairos-mem', { package: '@daycry/kairos-mem' }]) {
+  for (const old of ['@daycry/kairos-mem', '@daycry/kairos-mem@1.0.0', '/gone/cache/kairos-mem/kairos-mem/1.0.0-alpha.0', 'C:\\gone\\node_modules\\@daycry\\kairos-mem', { package: '@daycry/kairos-mem' }]) {
     assert.deepEqual(merge({ plugins: [old, 'other', packageRoot] }).data.plugins, ['other', packageRoot], JSON.stringify(old));
   }
-  assert.deepEqual(merge({ plugins: ['my-kairos-memory', '/x/kairos-mem-tools'] }).data.plugins, ['my-kairos-memory', '/x/kairos-mem-tools', packageRoot]);
+  // Someone else's are never removed for their name.
+  const mine = join(home, 'fork', 'kairos-mem');
+  mkdirSync(mine, { recursive: true });
+  const theirs = ['my-kairos-memory', '/x/kairos-mem-tools', '/gone/kairos-mem', 'github:other/kairos-mem', 'git+https://github.com/other/kairos-mem', './plugins/kairos-mem', mine];
+  assert.deepEqual(merge({ plugins: theirs }).data.plugins, [...theirs, packageRoot]);
+  for (const text of ['null', '[]', '{"plugins":"x"}', '{"plugin":{}}']) usage(() => mergeOpenCodePlugin(text));
 });
 
 test('without a Kairos server the capture is registered and the MCP is not', () => {
