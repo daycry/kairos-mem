@@ -132,7 +132,7 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 | `the login was not completed in 10 minutes` | Repeat it |
 | `this Kairos server does not offer the login of kairos-mem: …` | Check that `--url` is the exact address. If it is, it needs a later version of Kairos: 0.6.0 does not have it. The local memory works without it. See [Sync with Kairos](sync.md) |
 | `Kairos could not be reached` | Check the address and the network |
-| `Kairos answered with a redirect (CODE): check --url…` | Use the final address, usually with `https` |
+| `Kairos answered with a redirect (CODE): check --url…` | Use the final address, usually with `https`. If the project is linked to the other one, link it again: `kairos-mem setup --url <final address> --project <id> --yes` |
 | `the server does not accept this resource: check --url` | Use the exact address of Kairos |
 | `cannot protect the token file (…)` | On Windows, check that you can change the permissions of `%USERPROFILE%\.kairos\tokens` |
 

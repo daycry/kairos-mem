@@ -132,7 +132,7 @@ Otro proceso está escribiendo. Inténtalo en unos segundos. Si sigue, consulta 
 | `the login was not completed in 10 minutes` | Repítelo |
 | `this Kairos server does not offer the login of kairos-mem: …` | Comprueba que `--url` es la dirección exacta. Si lo es, hace falta una versión posterior de Kairos: la 0.6.0 no lo tiene. La memoria local funciona sin él. Mira [Sincronizar con Kairos](sync.es.md) |
 | `Kairos could not be reached` | Revisa la dirección y la red |
-| `Kairos answered with a redirect (CÓDIGO): check --url…` | Usa la dirección final, normalmente con `https` |
+| `Kairos answered with a redirect (CÓDIGO): check --url…` | Usa la dirección final, normalmente con `https`. Si el proyecto está enlazado con la otra, enlázalo de nuevo: `kairos-mem setup --url <dirección final> --project <id> --yes` |
 | `the server does not accept this resource: check --url` | Usa la dirección exacta de Kairos |
 | `cannot protect the token file (…)` | En Windows, comprueba que puedes cambiar los permisos de `%USERPROFILE%\.kairos\tokens` |
 

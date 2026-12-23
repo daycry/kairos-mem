@@ -4,7 +4,7 @@
 
 `kairos-mem` 1.0 sustituye al paquete `@daycry/kairos` 0.4.x. No es compatible con él: no usa claves `mp_` ni el puente stdio, y no copia ningún runtime dentro de cada proyecto. El corte es limpio, sin convivencia.
 
-> **No actualices todavía si necesitas la memoria en Kairos.** El inicio de sesión del paso 4 necesita un Kairos posterior a la 0.6.0, la última versión. Con la 0.6.0, `kairos-mem` guarda la memoria solo en tu equipo. Sigue con el 0.4.x y su clave hasta que tu servidor tenga ese inicio de sesión. Mira [Sincronizar con Kairos](sync.es.md).
+> **No actualices todavía si necesitas la memoria en Kairos.** El inicio de sesión del paso 4 necesita un Kairos posterior a la 0.6.0, la última versión. Con la 0.6.0, `kairos-mem` guarda la memoria solo en tu equipo, salvo que le des una clave de API en `KAIROS_MEM_TOKEN`. Sigue con el 0.4.x y su clave hasta que tu servidor tenga ese inicio de sesión. Para saber si lo tiene, instala `kairos-mem` (paso 2) y ejecuta `kairos-mem login --url <url de Kairos>`: no toca el 0.4.x. Mira [Sincronizar con Kairos](sync.es.md).
 
 ## Qué cambia
 
@@ -18,13 +18,13 @@
 
 ## Pasos
 
-1. **Retira el 0.4 de cada proyecto.** Borra `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/` y el fichero de clave, y quita del `.mcp.json`, del `.codex/config.toml` o del `opencode.json` del proyecto la entrada `kairos` del puente stdio. No revoques todavía la clave `mp_`: hazlo al final.
+1. **Desconecta el 0.4 de cada proyecto.** Primero envía lo que le quede por enviar: `node .kairos/runtime/<versión>/bin/kairos.mjs sync --root .`, y míralo con el mismo comando y `status` en lugar de `sync`. Después quita del `.mcp.json`, del `.codex/config.toml` o del `opencode.json` del proyecto la entrada `kairos` del puente stdio, y los hooks de Kairos de `.claude/settings.json`, `.codex/hooks.json` o `.opencode/plugins/`. No borres todavía el fichero de clave ni `.kairos/runtime/`: sin ellos no puedes volver atrás.
 2. **Instala `kairos-mem`.** En Claude Code: `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`. En Codex: `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem`. Sin plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.4.2/daycry-kairos-mem-1.4.2.tgz` (el paquete todavía no está en el registro de npm).
 3. **Enlaza el proyecto:** `kairos-mem setup --url <url de Kairos> --project <id> --yes`. Si ya tenías memoria local en ese repositorio, pasa a la partición del proyecto.
 4. **Inicia sesión:** `kairos-mem login`, o `kairos-mem login --device` sin navegador. En el consentimiento, marca el proyecto que te indica.
 5. **Sin plugin**, registra el MCP y los hooks en cada cliente: `kairos-mem setup --client all --yes`, y ejecuta el comando de login de cada cliente que se muestra. En Codex, con o sin plugin, aprueba además los hooks de `kairos-mem` (`/hooks`).
 6. **Comprueba:** `kairos-mem doctor --online`.
-7. **Revoca la clave `mp_`** en el portal de Kairos («Claves»), cuando la comprobación diga que el inicio de sesión funciona.
+7. **Borra lo que queda del 0.4**, cuando la comprobación diga que el inicio de sesión funciona: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/` y el fichero de clave. Después revoca la clave `mp_` en el portal de Kairos («Claves»), salvo que la uses en `KAIROS_MEM_TOKEN` o en otro sitio. Kairos no vuelve a mostrar una clave.
 
 ## Si usas custom-agents
 
