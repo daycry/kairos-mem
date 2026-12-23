@@ -39,6 +39,7 @@ beforeEach(() => {
   kairos.state.devicePolls = 1;
   kairos.oauth.revoked.length = 0;
   kairos.state.metadata = () => ({});
+  kairos.state.deviceAnswer = () => ({});
 });
 
 test('loopback with PKCE: exact /callback, S256, the resource, iss checked; the token goes to the store, never to the messages', async () => {
@@ -99,12 +100,39 @@ test('the addresses come from what the server publishes, and only those of the s
   assert.deepEqual(asked.filter(path => path.startsWith('/oauth/')), []);
   assert.deepEqual([...new Set(asked.filter(path => path.startsWith('/v2/')))].sort(), ['/v2/auth/device_authorization', '/v2/auth/revoke', '/v2/auth/token']);
 
-  for (const name of Object.keys(moved(''))) for (const foreign of ['https://evil.example.com/oauth/x', 'http://127.0.0.1:1/x', 'file:///x', 7, null]) {
+  for (const name of Object.keys(moved(''))) for (const foreign of ['https://evil.example.com/oauth/x', 'http://127.0.0.1:1/x', 'file:///x', '/oauth/x', 7]) {
     kairos.state.metadata = () => ({ [name]: foreign });
     kairos.reset();
     await assert.rejects(login({ url: kairos.url, env, browser: () => assert.fail('the browser opened') }), error => error.code === 'rejected');
     assert.equal(kairos.requests.length, 1);
   }
+});
+
+test('an optional address with the value null is one that is not there', async () => {
+  kairos.state.metadata = () => ({ revocation_endpoint: null, device_authorization_endpoint: null });
+  assert.equal((await login({ url: kairos.url, env, browser })).status, 'logged_in');
+});
+
+test('the callback is compared with the issuer as the server writes it', async () => {
+  kairos.state.metadata = own => ({ issuer: `${own}/` });
+  const withSlash = async url => {
+    const location = new URL((await fetch(url, { redirect: 'manual' })).headers.get('location'));
+    assert.equal((await fetch(location)).status, 400);  // without the slash it is not the issuer
+    location.searchParams.set('iss', `${kairos.url}/`);
+    assert.equal((await fetch(location)).status, 200);
+  };
+  assert.equal((await login({ url: kairos.url, env, browser: withSlash })).status, 'logged_in');
+});
+
+test('device flow: only a page of the same server and a plain code reach the terminal', async () => {
+  for (const answer of [{ verification_uri: 'https://evil.example.com/device' }, { verification_uri: undefined }, { user_code: 'A\u001b[2J' }, { user_code: undefined }, { device_code: undefined }]) {
+    kairos.state.deviceAnswer = () => answer;
+    await assert.rejects(login({ url: kairos.url, env, useDevice: true, say: text => said.push(text), sleep: async () => assert.fail('it went on') }), error => error.code === 'rejected' && /is not valid/.test(error.message));
+  }
+  assert.deepEqual(said, []);
+  kairos.state.deviceAnswer = () => ({ verification_uri: `${kairos.url}/app/device?a=\u001b[2J`, verification_uri_complete: 'https://evil.example.com/' });
+  await login({ url: kairos.url, env, useDevice: true, say: text => said.push(text), sleep: async () => {} });
+  assert.equal(/\u001b|evil/.test(said.join('')), false);
 });
 
 test('a server with only one of the two ways names the other', async () => {
@@ -114,7 +142,7 @@ test('a server with only one of the two ways names the other', async () => {
   await assert.rejects(login({ url: kairos.url, env, browser: () => assert.fail('the browser opened') }), /login --device/);
 });
 
-test('logout of a server that no longer publishes its addresses still revokes; one that is down only loses the local token', async () => {
+test('logout still revokes when the addresses are wrong or cannot be read; a server that is down only loses the local token', async () => {
   await login({ url: kairos.url, env, browser });
   const token = readStored(kairos.url).token;
   kairos.state.metadata = () => ({ issuer: 'https://kairos.example.com' });
@@ -122,9 +150,11 @@ test('logout of a server that no longer publishes its addresses still revokes; o
   assert.equal(kairos.oauth.revoked.at(-1), token);
   kairos.state.metadata = () => ({});
   await login({ url: kairos.url, env, browser });
-  let asked = 0;
-  assert.deepEqual(await logout({ url: kairos.url, fetcher: async () => { asked++; throw new TypeError('fetch failed'); } }), { status: 'logged_out', resource: kairos.url, revoked: false, had_session: true });
-  assert.deepEqual([asked, existsSync(tokenFile(kairos.url))], [1, false]);
+  const cut = async (url, options) => { if (url.includes('/.well-known/')) throw new TypeError('fetch failed'); return fetch(url, options); };
+  assert.equal((await logout({ url: kairos.url, fetcher: cut })).revoked, true);
+  await login({ url: kairos.url, env, browser });
+  assert.deepEqual(await logout({ url: kairos.url, fetcher: async () => { throw new TypeError('fetch failed'); } }), { status: 'logged_out', resource: kairos.url, revoked: false, had_session: true });
+  assert.equal(existsSync(tokenFile(kairos.url)), false);
 });
 
 test('a declined consent is a refusal and stores nothing', async () => {
@@ -237,7 +267,7 @@ test('T33 S2 exposed token is revoked and removed', { skip: process.platform ===
 test('T33 E2 invalid device timers default to 900 and 5 seconds', async () => {
   let time = 0;
   const fetcher = async url => url.endsWith('oauth-authorization-server') ? Response.json({ issuer: kairos.url, token_endpoint: `${kairos.url}/oauth/token`, device_authorization_endpoint: `${kairos.url}/oauth/device_authorization` }) : url.endsWith('device_authorization')
-    ? Response.json({ expires_in: 'bad', interval: 1.5 })
+    ? Response.json({ device_code: 'd', user_code: 'BCDF-GHJK', verification_uri: `${kairos.url}/app/device`, expires_in: 'bad', interval: 1.5 })
     : Response.json({ error: 'authorization_pending' }, { status: 400 });
   await assert.rejects(login({ url: kairos.url, useDevice: true, fetcher, now: () => time,
     sleep: async ms => { assert.equal(ms, 5000); time += ms; assert.ok(time <= 900000); } }), { serverCode: 'expired_token' });

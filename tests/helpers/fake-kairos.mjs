@@ -42,6 +42,7 @@ export async function startFakeKairos() {
     initialize: () => null,
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
+    deviceAnswer: () => ({}),  // what the start of the device flow says instead
     metadata: () => ({}),  // what this server publishes instead of its usual addresses
     devicePolls: 1,  // pending answers before the device code is approved
     expiresIn: 7776000,
@@ -110,7 +111,7 @@ export async function startFakeKairos() {
       const deviceCode = randomBytes(8).toString('hex');
       oauth.devices.set(deviceCode, { polls: 0, scope: form.scope, denied: !state.consent(new URLSearchParams(form)).approve });
       return send(200, { device_code: deviceCode, user_code: 'BCDF-GHJK', verification_uri: `http://127.0.0.1:${server.address().port}/app/device`,
-        verification_uri_complete: `http://127.0.0.1:${server.address().port}/app/device?user_code=BCDF-GHJK`, expires_in: 600, interval: 1 });
+        verification_uri_complete: `http://127.0.0.1:${server.address().port}/app/device?user_code=BCDF-GHJK`, expires_in: 600, interval: 1, ...state.deviceAnswer() });
     }
     if (request.method === 'POST' && url.pathname === '/oauth/revoke') { oauth.revoked.push(form.token); return send(200, {}); }
     if (request.method === 'GET' && request.url === '/v1/auth/me') {

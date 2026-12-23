@@ -215,7 +215,7 @@ En Codex y OpenCode, si la registró `setup`, repítelo dentro del proyecto enla
 kairos-mem setup --client codex --yes
 ```
 
-Si añadiste una clave de API a esa entrada, `setup` no la toca: pon la barra a mano. En Claude Code, quita el servidor y añádelo otra vez con el comando de arriba:
+Si la entrada tiene otros ajustes, por ejemplo una clave de API, `setup` se niega a cambiarla: pon la barra a mano y no uses `--replace`, que los quitaría. Ponla a mano también en un `opencode.jsonc`. En Claude Code, quita el servidor y añádelo otra vez con el comando que `kairos-mem setup --client claude` muestra en `next_steps`:
 
 ```sh
 claude mcp remove --scope user kairos

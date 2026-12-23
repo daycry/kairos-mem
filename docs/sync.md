@@ -215,7 +215,7 @@ In Codex and OpenCode, if `setup` registered it, repeat it inside the linked pro
 kairos-mem setup --client codex --yes
 ```
 
-If you added an API key to that entry, `setup` does not touch it: add the slash by hand. In Claude Code, remove the server and add it again with the command above:
+If the entry has other settings, for example an API key, `setup` refuses to change it: add the slash by hand and do not use `--replace`, which would remove them. Add it by hand too in an `opencode.jsonc`. In Claude Code, remove the server and add it again with the command that `kairos-mem setup --client claude` shows in `next_steps`:
 
 ```sh
 claude mcp remove --scope user kairos
