@@ -88,7 +88,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **`sync` acaba con código 0** aunque Kairos rechace entradas o el envío se detenga: hay que mirar el JSON.
 - **Secretos ya guardados:** los que guardó en claro una versión que no conocía su formato se redactan al salir, pero siguen en `entries.jsonl` hasta olvidar la entrada. Una subida cortada antes de actualizar se repite tal cual.
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
-- **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido.
+- **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido. Tampoco se muestra como conflicto una entrada con el `source` de otro equipo si sola ya no cabe en la respuesta: queda pendiente.
 - **Olvidar una entrada cuya primera subida se cortó** envía su borrado sin saber si llegó. Si otro equipo ya había subido el mismo `source`, borraría la suya en Kairos. Hacen falta las tres cosas a la vez, y comprobarlo obligaría a guardar algo del texto olvidado o a volver a enviarlo.
 
 ## Pendiente de otros

@@ -128,7 +128,7 @@ Si el servidor lo admite, la sincronización trae la validación, la sustitució
 
 Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
 
-También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
+También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada, con las etiquetas y referencias que Kairos ya tenía. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
 
 `kairos-mem doctor` dice cuántos hay y los ids de los cinco primeros.
 

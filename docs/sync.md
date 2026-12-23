@@ -128,7 +128,7 @@ If the server supports it, the sync brings the validation, replacement and delet
 
 There is a conflict when you change an entry here and it also changed in the portal. That entry stops syncing until you choose; the rest goes on.
 
-There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. If both have the same title and the same text, there is nothing to choose and they become the same entry. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
+There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. If both have the same title and the same text, there is nothing to choose and they become the same entry, with the tags and references that Kairos already had. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
 
 `kairos-mem doctor` says how many there are and the ids of the first five.
 

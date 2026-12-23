@@ -275,7 +275,7 @@ describe('a session that cannot write', () => {
     assert.deepEqual([report.pending, report.stopped.code, store.get(old.id).validation_status], [1, 'insufficient_scope', 'validated']);
   });
 
-  test('what it could not upload anyway is not counted: sessions with the capture off, and conflicts', async () => {
+  test('what it could not upload anyway is not counted: sessions with the capture off', async () => {
     session('s1');
     const report = await syncPass(store, await loggedIn('read'), { captureOn: false });
     assert.deepEqual([report.pending, report.stopped], [0, null]);
@@ -376,6 +376,53 @@ describe('the same source from two computers', () => {
     const { sync } = store.get(entry.id);
     assert.deepEqual([report.rejected, report.pending, report.state.conflicts, sync.state, sync.version], [0, 0, 0, 'synced', 3]);
     assert.equal((await pass()).sent, 0);
+  });
+
+  for (const [name, other] of [['another text', { content: 'Otro texto' }], ['another title', { title: 'Otro' }], ['another validation', { local: 'validated' }]]) {
+    test(`${name}: a conflict, never adopted`, async () => {
+      kairos.state.authMe = () => ({ status: 200, body: capable });
+      await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+      const entry = save('shared');
+      if (other.local) store.patch(entry.id, { validation_status: other.local });
+      occupied();
+      const { tool } = kairos.state;
+      kairos.state.tool = (name, args) => name === 'get_observations'
+        ? observationReply(args, () => remote, { items: args.ids.map(id => ({ id, title: 'Hito', content: 'T-1 toca a.js', ...other })) }) : tool(name, args);
+      assert.equal((await pass()).state.conflicts, 1);
+      assert.ok(store.get(entry.id).sync.conflict);
+      // With nothing else to upload, a session that can only read has nothing to say.
+      const own = server(), report = await syncPass(store, { ...own, outOfScope: () => Object.assign(new Error('read only'), { code: 'insufficient_scope' }) });
+      assert.deepEqual([report.pending, report.stopped], [0, null]);
+    });
+  }
+
+  test('the same texts are adopted also when they do not fit in one answer', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const body = 'T-1 toca a.js ' + 'texto '.repeat(500).trim(), entries = Array.from({ length: 12 }, (_, i) => save(`shared-${i}`, { body }));
+    occupied();
+    const { tool } = kairos.state;
+    kairos.state.tool = (name, args) => name === 'get_observations'
+      ? observationReply(args, () => remote, { items: args.ids.map(id => ({ id, title: 'Hito', content: body })), maxBytes: 20000 }) : tool(name, args);
+    const report = await pass();
+    assert.deepEqual([report.state.conflicts, report.pending, entries.filter(entry => store.get(entry.id).sync.state === 'synced').length], [0, 0, 12]);
+  });
+
+  test('a second version that was cut, when the other computer uploaded its own: a conflict over the version 1', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const entry = save('shared');
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args, () => remote) : accepted();
+    await pass();
+    correct(store, entry.id, { body: 'T-1 toca b.js' });
+    const { tool } = kairos.state;
+    kairos.state.tool = (name, args) => name === 'remember' ? 'destroy' : tool(name, args);
+    assert.equal((await pass()).uncertain, 1);
+    kairos.state.tool = (name, args) => name === 'remember' ? toolError('Error executing tool remember: Conflicting event or version')
+      : name === 'get_observations' ? observationReply(args, () => ({ ...remote, version: 2 })) : accepted();
+    await pass();
+    const { sync, body } = store.get(entry.id);
+    assert.deepEqual([sync.version, sync.conflict?.remote_version, body], [1, 2, 'T-1 toca b.js']);
   });
 
   test('a first upload that was cut does not adopt the entry of the other computer', async () => {
