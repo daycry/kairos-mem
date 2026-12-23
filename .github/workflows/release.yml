@@ -42,7 +42,7 @@ jobs:
           node -e '
             const v = process.env.VERSION, read = f => JSON.parse(require("fs").readFileSync(f, "utf8"));
             const found = { package: read("package.json").version, claude: read(".claude-plugin/plugin.json").version,
-              codex: read(".codex-plugin/plugin.json").version, marketplace: read(".claude-plugin/marketplace.json").plugins[0].version,
+              codex: read(".codex-plugin/plugin.json").version, cursor: read(".cursor-plugin/plugin.json").version, marketplace: read(".claude-plugin/marketplace.json").plugins[0].version,
               codexMarketplace: read(".agents/plugins/marketplace.json").plugins[0].version };
             const wrong = Object.entries(found).filter(([, value]) => value !== v);
             if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) || wrong.length) { console.error("version mismatch", v, found); process.exit(1); }'

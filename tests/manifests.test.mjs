@@ -1,4 +1,4 @@
-// The plugin manifests of the three runtimes and the vendored Kairos files: valid JSON, one
+// The plugin manifests of the four runtimes and the vendored Kairos files: valid JSON, one
 // version everywhere, paths that exist, and vendored bytes that match SOURCE.json
 // (plan-extraccion.md, section 7, jobs plugin-manifests and vendor).
 import { test } from 'node:test';
@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { checkVendor } from '../scripts/vendor-kairos.mjs';
 import { checkContents } from '../scripts/release-check.mjs';
 import { releaseNotes } from '../scripts/release-notes.mjs';
+import { CURSOR_EVENTS } from '../lib/register.mjs';
 import { tmpdir } from 'node:os';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +45,7 @@ test('every manifest carries the version of package.json', () => {
     '.claude-plugin/marketplace.json': json('.claude-plugin/marketplace.json').plugins[0].version,
     '.claude-plugin/marketplace.json metadata': json('.claude-plugin/marketplace.json').metadata.version,
     '.codex-plugin/plugin.json': json('.codex-plugin/plugin.json').version,
+    '.cursor-plugin/plugin.json': json('.cursor-plugin/plugin.json').version,
     '.agents/plugins/marketplace.json': json('.agents/plugins/marketplace.json').plugins[0].version,
   };
   for (const [where, version] of Object.entries(versions)) assert.equal(version, PACKAGE.version, where);
@@ -54,12 +56,13 @@ test('the marketplaces list exactly kairos-mem from this repository', () => {
   const claude = json('.claude-plugin/marketplace.json'), codex = json('.agents/plugins/marketplace.json');
   assert.deepEqual(claude.plugins.map(item => [item.name, item.source]), [['kairos-mem', './']]);
   assert.deepEqual(codex.plugins.map(item => [item.name, item.source]), [['kairos-mem', { source: 'local', path: './' }]]);
-  for (const name of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json']) assert.equal(json(name).name, 'kairos-mem', name);
+  for (const name of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.cursor-plugin/plugin.json']) assert.equal(json(name).name, 'kairos-mem', name);
 });
 
 test('the paths the manifests declare exist', () => {
   const codex = json('.codex-plugin/plugin.json');
-  for (const item of [...codex.skills, codex.hooks]) assert.ok(existsSync(path(item)), item);
+  const cursor = json('.cursor-plugin/plugin.json');
+  for (const item of [...codex.skills, codex.hooks, cursor.skills, cursor.hooks]) assert.ok(existsSync(path(item)), item);
   assert.ok(existsSync(path(PACKAGE.bin['kairos-mem'])));
   for (const target of Object.values(PACKAGE.exports)) assert.ok(existsSync(path(target)), target);
 });
@@ -74,7 +77,7 @@ test('every skill has a SKILL.md with name and description', () => {
   }
 });
 
-test('the hooks of both runtimes call kairos-mem hook for the same events', () => {
+test('the hooks of Claude Code and Codex call kairos-mem hook for the same events', () => {
   // Only events with work to do: each one starts a process, PostToolUse on every tool call.
   const events = ['SessionStart', 'UserPromptSubmit', 'SessionEnd'];
   for (const [file, runtime] of [['hooks/hooks.json', 'claude'], ['hooks/codex-hooks.json', 'codex']]) {
@@ -86,6 +89,16 @@ test('the hooks of both runtimes call kairos-mem hook for the same events', () =
         assert.ok(hook.timeout > 0 && hook.timeout <= 30, `${file} ${event} timeout`);
       }
     }
+  }
+});
+
+test('Cursor gets the same three events under its own names, with a path every shell understands', () => {
+  const { version, hooks } = json('hooks/cursor-hooks.json');
+  assert.equal(version, 1);
+  assert.deepEqual(Object.keys(hooks), Object.keys(CURSOR_EVENTS));
+  for (const [name, entries] of Object.entries(hooks)) {
+    assert.deepEqual(entries.map(hook => hook.command), [`node ./bin/kairos-mem.mjs hook --runtime cursor --event ${CURSOR_EVENTS[name]}`]);
+    assert.ok(entries[0].timeout > 0 && entries[0].timeout <= 30, name);
   }
 });
 

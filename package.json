@@ -34,6 +34,7 @@
     "skills/",
     ".claude-plugin/",
     ".codex-plugin/",
+    ".cursor-plugin/",
     "LICENSE",
     "CHANGELOG.md",
     "CHANGELOG.es.md",

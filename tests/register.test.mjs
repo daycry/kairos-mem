@@ -112,11 +112,11 @@ test('as a command: setup --client all previews, then --yes writes and gives the
   const binding = ['--url', 'https://kairos.example.com', '--project', 'my-project', '--client', 'all'];
   const preview = await cli(...binding);
   assert.equal(preview.json.status, 'preview');
-  assert.deepEqual(preview.json.clients.map(item => item.client), ['claude', 'codex', 'codex', 'opencode']);
+  assert.deepEqual(preview.json.clients.map(item => item.client), ['claude', 'codex', 'codex', 'opencode', 'cursor', 'cursor']);
   assert.equal(existsSync(join(env.CODEX_HOME, 'config.toml')), false);
   const applied = await cli(...binding, '--yes');
   assert.equal(applied.json.status, 'applied');
-  assert.equal(applied.json.next_steps.length, 4);
+  assert.equal(applied.json.next_steps.length, 5);
   assert.ok(existsSync(join(env.CODEX_HOME, 'config.toml')));
   assert.equal((await cli('--client', 'codex')).code, 0);  // the binding is already in the project file
   assert.equal((await cli(...binding.slice(0, 4), '--client', 'vim')).code, 64);
