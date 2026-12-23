@@ -10,7 +10,9 @@
 - With a session that cannot write in the project, or does not reach it, the entries stay pending and go up after a login that can. Until now they were marked as rejected and needed `--retry-rejected`.
 - When two computers save an entry with the same `source`, the second one is a conflict that you can resolve. Until now it was rejected with no way out.
 - `memory search --scope server` says that the session cannot read, instead of finding nothing.
-- `kairos-mem login --device` says that the server does not offer it when the server answers so.
+- `kairos-mem login --device` says that the server does not offer it when the server answers so. A cut of the network or a busy server no longer ends it: it goes on until the code expires.
+- `kairos-mem login` says whose account it is.
+- A private key without its end is also refused when a token is glued in front of it. Until now the token could hide the start of the key, and its text stayed.
 - `setup --client codex` registers `SessionEnd` with 3 seconds, the most that Codex gives, so Codex no longer warns. Repeat it to correct a previous one.
 
 ## 1.4.3

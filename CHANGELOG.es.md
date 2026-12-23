@@ -10,7 +10,9 @@
 - Con una sesión que no puede escribir en el proyecto, o que no llega a él, las entradas quedan pendientes y suben tras un inicio de sesión que pueda. Hasta ahora se marcaban como rechazadas y necesitaban `--retry-rejected`.
 - Cuando dos equipos guardan una entrada con el mismo `source`, la segunda es un conflicto que puedes resolver. Hasta ahora se rechazaba sin salida.
 - `memory search --scope server` dice que la sesión no puede leer, en lugar de no encontrar nada.
-- `kairos-mem login --device` dice que el servidor no lo ofrece cuando el servidor responde eso.
+- `kairos-mem login --device` dice que el servidor no lo ofrece cuando el servidor responde eso. Un corte de red o un servidor ocupado ya no lo terminan: sigue hasta que caduca el código.
+- `kairos-mem login` dice de quién es la cuenta.
+- Una clave privada sin su final se rechaza también cuando lleva un token pegado delante. Hasta ahora el token podía esconder el principio de la clave, y su texto se quedaba.
 - `setup --client codex` registra `SessionEnd` con 3 segundos, lo máximo que da Codex, así que Codex deja de avisar. Repítelo para corregir uno anterior.
 
 ## 1.4.3

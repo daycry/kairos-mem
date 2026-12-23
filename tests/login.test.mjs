@@ -4,11 +4,11 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startFakeKairos } from './helpers/fake-kairos.mjs';
+import { AUTH_ME, startFakeKairos } from './helpers/fake-kairos.mjs';
 import { login, logout } from '../lib/auth/login.mjs';
 import { readStored, tokenFile } from '../lib/tokens.mjs';
 import { ContractError } from '../lib/errors.mjs';
@@ -211,6 +211,36 @@ test('device flow: shows the code, polls past authorization_pending, and stores 
   assert.equal(sleeps.length, 3);
   assert.ok(said.some(text => text.includes('BCDF-GHJK') && text.includes('/app/device')));
   assert.ok(readStored(kairos.url));
+});
+
+test('device flow: a cut or a busy server does not end it; the wait grows up to 30 s, until the code expires', async () => {
+  kairos.state.devicePolls = 0;
+  const sleeps = [], bad = ['cut', 503, 429, 503, 503, 503, 503];
+  const fetcher = async (url, options) => {
+    if (!url.endsWith('/oauth/token') || !bad.length) return fetch(url, options);
+    const next = bad.shift();
+    if (next === 'cut') throw new TypeError('fetch failed');
+    return new Response('{}', { status: next });
+  };
+  const device = more => login({ url: kairos.url, env, useDevice: true, fetcher, sleep: async ms => { sleeps.push(ms / 1000); }, ...more });
+  assert.equal((await device()).status, 'logged_in');
+  assert.deepEqual(sleeps, [1, 2, 4, 8, 16, 30, 30, 30]);
+  let clock = Date.now();
+  bad.push(...Array(100).fill(503));
+  await assert.rejects(device({ now: () => clock, sleep: async ms => { clock += ms; } }), error => error.serverCode === 'expired_token');
+});
+
+test('says whose session it is, without control characters, and keeps the name nowhere', async () => {
+  const me = kairos.state.authMe;
+  kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, actor: { username: 'ana\u001b[31m\u202e@example.org' } } });
+  try {
+    const result = await login({ url: kairos.url, env, browser, say: text => said.push(text) });
+    assert.equal(result.account, 'ana[31m@example.org');
+    assert.ok(said.includes('Sesión iniciada como ana[31m@example.org.'));
+    const kept = readdirSync(home, { recursive: true, withFileTypes: true }).filter(item => item.isFile()).map(item => readFileSync(join(item.parentPath ?? item.path, item.name), 'utf8')).join('');
+    assert.ok(kept.includes('mpo_FAKE_'));
+    assert.equal(kept.includes('example.org'), false);
+  } finally { kairos.state.authMe = me; }
 });
 
 test('device flow: a declined code stops with access_denied', async () => {

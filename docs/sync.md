@@ -52,7 +52,7 @@ If `permissions` is empty, the token does not reach the project: log in again an
 kairos-mem login --device
 ```
 
-It shows an address and a code, which you approve on any device. Approve only a code that you asked for.
+It shows an address and a code, which you approve on any device. Approve only a code that you asked for. At the end it says whose account it is: if it is not yours, run `kairos-mem logout`, because the memory would go up to it.
 
 ### Log in again
 

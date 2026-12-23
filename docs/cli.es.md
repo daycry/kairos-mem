@@ -113,7 +113,7 @@ Abre una sesión con Kairos. Consulta los [pasos](sync.es.md#2-inicia-sesión).
 | `--json` | Se acepta; la salida siempre es JSON |
 
 ```json
-{"status":"logged_in","resource":"https://kairos.example.com","expires_at":"2027-03-22T21:27:11Z","scope":"read write","project":{"project_id":"my-project","permissions":["read","write","publish","validate"]}}
+{"status":"logged_in","resource":"https://kairos.example.com","expires_at":"2027-03-22T21:27:11Z","scope":"read write","account":"ana@example.com","project":{"project_id":"my-project","permissions":["read","write","publish","validate"]}}
 ```
 
 `"auth_me":"unavailable"` quiere decir que la sesión está abierta, pero no se pudieron leer los permisos. `previous_revoked` aparece si había otra sesión: `true` si Kairos la revocó, `false` si allí sigue abierta.

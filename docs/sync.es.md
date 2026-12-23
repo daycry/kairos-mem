@@ -52,7 +52,7 @@ Si `permissions` está vacío, el token no llega al proyecto: inicia sesión otr
 kairos-mem login --device
 ```
 
-Muestra una dirección y un código, que apruebas en cualquier dispositivo. Aprueba solo un código que hayas pedido tú.
+Muestra una dirección y un código, que apruebas en cualquier dispositivo. Aprueba solo un código que hayas pedido tú. Al final dice de quién es la cuenta: si no es la tuya, ejecuta `kairos-mem logout`, porque la memoria subiría a ella.
 
 ### Volver a iniciar sesión
 
