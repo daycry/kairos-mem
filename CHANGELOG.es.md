@@ -17,6 +17,7 @@
 - Un valor de `capture` que no es válido, o un fichero de configuración que no se puede leer, ahora apaga la captura y lo dice. Hasta ahora se ignoraba y la captura seguía encendida.
 - `setup --client` no añade los hooks donde el plugin está activo, y quita los que había añadido: cada mensaje contaba dos veces.
 - `kairos-mem doctor` lista los ids de los conflictos de sincronización y dice si hay memoria de antes de enlazar el proyecto. `kairos-mem help` lista todos los comandos.
+- Una sesión que termina en la carpeta de otro repositorio ya no guarda los nombres de los ficheros cambiados allí. Con la sincronización activa, subían al proyecto de Kairos de la sesión.
 - La documentación está en inglés y en español, con páginas nuevas sobre configuración, comandos, privacidad, sincronización y problemas.
 
 ## 1.0.0

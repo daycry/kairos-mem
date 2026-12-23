@@ -750,14 +750,27 @@ test('T33 D11 purge orphan log temporaries', async () => {
 });
 test('T33 D13 replay uses the envelope worktree', async () => {
   const other = join(home, 'other');
-  mkdirSync(other);
-  spawnSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore' });
+  git('worktree', 'add', '-q', other);
   writeFileSync(join(other, 'other.txt'), 'x');
   turn('Decidimos usar otro fichero.');
   turn('Queda revisarlo.');
   enqueue('s1', { cwd: other });
   await run();
   assert.ok(entryOf('s1')?.files.includes('other.txt'));
+});
+
+test('a session that closed in another repository never brings its file names', async () => {
+  const other = join(home, 'other-repo');
+  mkdirSync(other);
+  spawnSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore' });
+  writeFileSync(join(other, 'secret-client.md'), 'x');
+  writeFileSync(join(repo, 'mine.txt'), 'x');
+  turn('Decidimos A.'); turn('Decidimos B.');
+  enqueue('s1', { cwd: other });
+  await run();
+  const entry = entryOf('s1');
+  assert.ok(entry.files.includes('mine.txt'));
+  assert.equal(JSON.stringify(entry).includes('secret-client'), false);
 });
 
 test('T33 R7 resumed materialized session expires even after its done envelope was purged', async () => {
