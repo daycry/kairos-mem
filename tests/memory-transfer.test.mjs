@@ -220,6 +220,14 @@ test('--join while changing the project moves the old one and joins the local me
   assert.equal(existsSync(localPartitionDir(repo, env)), false);
 });
 
+test('a change of project whose queue already exists does not suggest --join', () => {
+  link(); note('old');
+  mkdirSync(journalDirs(repo, env).queue, { recursive: true });
+  const theirs = journalDirs(repo, env).base.replace('p--', 'q--');
+  mkdirSync(theirs, { recursive: true });
+  usage(() => planSetup(repo, { url: binding.url, project: 'q', join: true }, { env }), /yours stays in p--/);
+});
+
 test('after a join with a damaged line, joining again does not bring back what was forgotten', () => {
   const mine = note('mine'), other = note('other');
   appendFileSync(store().file, '{"id":"km_broken\n');
