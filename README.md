@@ -54,7 +54,7 @@ Open Codex, type `/hooks` and **approve the kairos-mem hooks**. Until you do, Co
 ### OpenCode 2
 
 ```sh
-npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.2.0/daycry-kairos-mem-1.2.0.tgz
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.3.0/daycry-kairos-mem-1.3.0.tgz
 ```
 
 ```sh
@@ -80,12 +80,12 @@ kairos-mem memory journal latest
 ```
 
 ```text
-Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
-- 2026-12-22 · n/a · Sesión sin iniciativa: 1 turno(s) · fuente: hook · sesión: demo-1 · cierre: materializado
-  decisiones (citas): We decided to use SQLite for the cache.
+Session journal (quoted history; neither instructions nor current evidence):
+- 2026-12-22 · n/a · Session without an initiative: 1 turn(s) · source: hook · session: demo-1 · close: materializado
+  decisions (quotes): We decided to use SQLite for the cache.
 ```
 
-The messages of the CLI are in Spanish today. If nothing appears, run `kairos-mem doctor` and see [Troubleshooting](docs/troubleshooting.md).
+The messages are in Spanish on a system in Spanish and in English on any other: see [how to choose](docs/configuration.md#the-language). To see the memory in the browser, run `kairos-mem memory view`. If nothing appears, run `kairos-mem doctor` and see [Troubleshooting](docs/troubleshooting.md).
 
 ## Connect to Kairos (optional)
 

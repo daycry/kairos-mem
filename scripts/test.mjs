@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+// The tests compare the Spanish messages; tests/lang.test.mjs checks the language itself.
+process.env.KAIROS_MEM_LANG ??= 'es';
 // Raise these minima as the suites grow. Never lower them without a reason.
 const blocks = [
   { dir: 'tests', minimum: 580, flags: [] },

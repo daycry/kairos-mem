@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 1.3.0
+
+- The messages, the context for the agent and the text of the new entries are in English or in Spanish, as your system is. Until now they were always in Spanish. You can choose with `KAIROS_MEM_LANG` or with `language` in `~/.kairos/config.json`. The JSON keys and the codes do not change.
+- `memory view` opens the memory of the project in the browser, only to read. It listens only on this computer, the link works once, and it closes by itself.
+
 ## 1.2.0
 
 - The summary of a session names its commits. A session that committed all its work looked empty until now, and could be discarded. Its files now include those of the commits.

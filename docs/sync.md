@@ -75,13 +75,13 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.2.0 · 1 aviso(s)
-proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
-sesión: activa hasta 2027-03-22T21:27:11Z
-memoria: 3 entrada(s), la última del 2026-12-22
-sincronización: 3 pendiente(s) · última nunca
-servidor: /v1/auth/me ok · MCP ok
-- el proyecto my-project tiene la captura apagada en Kairos y no admite entradas: quien lo administra la activa en el portal de Kairos
+kairos-mem 1.3.0 · 1 warning(s)
+project: /home/ana/shop · capture summary · context auto · my-project at https://kairos.example.com
+login: active until 2027-03-22T21:27:11Z
+memory: 3 entries, the last one of 2026-12-22
+sync: 3 pending · last never
+server: /v1/auth/me ok · MCP ok
+- the capture of the project my-project is off in Kairos and it accepts no entries: its administrator turns it on in the Kairos portal
 ```
 
 `--online` checks the token, the access to the project, the connection and the capture of the project **in Kairos**. A new Kairos project has it off by default. Whoever manages the project turns it on in the portal. Meanwhile, the entries wait and are not lost. This check is new in 1.1.

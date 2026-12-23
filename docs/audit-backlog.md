@@ -40,6 +40,15 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
 
+## Hecho en la 1.3
+
+| Función | Qué hace |
+|---|---|
+| Mensajes en inglés | Los mensajes, el contexto y las entradas nuevas están en inglés o en español: `KAIROS_MEM_LANG`, `language` de `~/.kairos/config.json` o el idioma del sistema. Cada entrada en inglés lleva `journal.idioma`, porque una subida cortada se repite con el mismo texto aunque cambie el idioma. Las claves JSON, los códigos y los contratos no cambian |
+| Vista local de la memoria | `memory view`: páginas sin scripts en `127.0.0.1`, solo para leer. El enlace sirve una vez y pasa a ser una cookie. Para curar, enseña el comando |
+
+Límite: los errores de la CLI (`error.message`) están siempre en inglés, también con los mensajes en español.
+
 ## Hecho en la 1.2
 
 | Función o hallazgo | Qué hace |
@@ -73,12 +82,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 
 ## Funciones nuevas propuestas
 
-Sin empezar: las decide el usuario. El coste es una estimación en horas de trabajo de una persona, sin contrastar.
-
-| Prioridad | Función | Para qué | Coste |
-|---|---|---|---|
-| 1 | Mensajes en inglés | La documentación ya está en los dos idiomas; los avisos y el contexto, solo en español | 10-16 h |
-| 2 | Vista local de la memoria | Página local de solo lectura para ver, buscar y curar sin la CLI. Se solapa con el portal y con el panel de custom-agents | 20-30 h |
+Ninguna sin empezar. Las dos últimas, los mensajes en inglés y la vista local, están en la 1.3.
 
 ## Hecho en la 1.0.0 (2026-12-22)
 

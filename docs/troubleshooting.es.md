@@ -140,7 +140,7 @@ Otro proceso está escribiendo. Inténtalo en unos segundos. Si sigue, consulta 
 
 ## Avisos de `doctor`
 
-`doctor` los escribe en español. Las mayúsculas representan las partes que cambian.
+Están aquí en español; `doctor` los escribe en [tu idioma](configuration.es.md#el-idioma). Las mayúsculas representan las partes que cambian.
 
 ### Instalación
 

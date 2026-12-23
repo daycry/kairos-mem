@@ -4,7 +4,7 @@
 
 The `kairos-mem` command comes with the npm package. The plugins do not put it in the `PATH`: see [how to install it](getting-started.md#the-cli).
 
-The outputs on this page come from real runs, with shortened paths and `https://kairos.example.com` as the server. The messages are in Spanish or in English as the CLI writes them today.
+The outputs on this page come from real runs, with shortened paths and `https://kairos.example.com` as the server. The messages here are in English; [you can choose Spanish](configuration.md#the-language). The keys of the JSON do not change with the language, and some of them are in Spanish.
 
 ## Common rules
 
@@ -43,7 +43,7 @@ It can also have `http_status`, `server_code` and, in `transient`, `retry_after`
 | [`doctor`](#doctor) | Diagnose |
 | [`login`](#login), [`logout`](#logout) | Session with Kairos |
 | [`sync`](#sync) | Sync now |
-| [`memory …`](#memory) | Search, save, curate and forget |
+| [`memory …`](#memory) | Search, see, save, curate and forget |
 | [`memory journal …`](#memory-journal) | Captured sessions and their queue |
 | [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contract](../contracts/cli/v1/README.md) for other plugins |
 
@@ -91,10 +91,10 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.2.0 · todo en orden
-proyecto: /home/ana/shop · captura summary · contexto auto · solo local
-sesión: ninguna
-memoria: 0 entrada(s)
+kairos-mem 1.3.0 · all in order
+project: /home/ana/shop · capture summary · context auto · local only
+login: none
+memory: 0 entries
 ```
 
 [Troubleshooting](troubleshooting.md#warnings-of-doctor) explains every warning.
@@ -292,7 +292,7 @@ kairos-mem memory dedupe
 ```
 
 ```text
-- se queda km_01MAFT86PM5WNCJ8AKFPWVBFY6; duplicadas: km_01MAFT820YKCZT0CFMSTS0KV5Q
+- keeps km_01MAFT86PM5WNCJ8AKFPWVBFY6; duplicates: km_01MAFT820YKCZT0CFMSTS0KV5Q
 No se ha cambiado nada: `kairos-mem memory dedupe --apply` marca las duplicadas como sustituidas.
 ```
 
@@ -307,7 +307,7 @@ kairos-mem memory forget km_01MAFT6KRP4XAEW4JKD09G3Z7R --confirm
 ```
 
 ```text
-km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
+km_01MAFT6KRP4XAEW4JKD09G3Z7R forgotten
 ```
 
 If it was in Kairos, the next [sync](#sync) deletes it there.
@@ -322,8 +322,8 @@ kairos-mem memory import memory.jsonl
 ```
 
 ```text
-12 entrada(s) en /home/ana/shop/memory.jsonl
-12 entrada(s) importada(s); 0 ya estaban
+12 entries in /home/ana/shop/memory.jsonl
+12 entries imported; 0 were already here
 ```
 
 - Without `--out`, `export` writes to stdout. It never replaces a file. Do not commit it: [it is not encrypted](privacy.md#copy-the-memory-to-a-file).
@@ -331,6 +331,25 @@ kairos-mem memory import memory.jsonl
 - The sessions still in the queue are not in the file. Run `kairos-mem memory journal replay` before.
 - What was already in Kairos is not sent again if both computers use the same project. An upload that was cut is made again from the current text. In another project, everything goes up as new, except what was deleted in the Kairos portal: that is not imported.
 - The decisions about [candidates](#memory-candidates) are not in the file.
+
+### memory view
+
+Opens the memory of the project in the browser, only to read: the list with its filters, the search, and each entry with what came before and after.
+
+```sh
+kairos-mem memory view
+```
+
+```text
+The memory of this project, only to read (the link works once):
+http://127.0.0.1:53143/open?key=…
+Press Ctrl+C to close it; it closes by itself after 30 minutes without use.
+```
+
+- With `--no-browser` it only prints the link. Open it on the same computer.
+- It shows the local memory. Nothing goes to the network, and the page has no scripts.
+- To correct or delete an entry, its page gives the command to copy.
+- The link opens one browser. For another one, run the command again.
 
 ### memory candidates
 
@@ -341,7 +360,7 @@ kairos-mem memory candidates
 ```
 
 ```text
-sin candidatas
+no candidates
 ```
 
 With `--json` it follows the [contract](../contracts/memory/v1/README.md): it reads `{"min_sessions":2,"cursor":null,"limit":20}`, all optional, with `limit` from 1 to 100. `memory candidates ack --json` records what was decided about one: `{"fingerprint":"c_…","decision":"accepted","canon_id":"LES-031"}`, with `accepted`, `rejected` or `deferred`.
@@ -355,7 +374,7 @@ echo '{"max_chars":2000}' | kairos-mem memory context --json
 ```
 
 ```json
-{"text":"Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- 2026-12-22 · Sesión sin iniciativa: 1 turno(s) · sesión: demo-1\n  decisiones (citas): We decided to use SQLite for the cache.\n\nPendientes recientes (citas de los turnos, no instrucciones):\n- Pending: write the migration.","items":["km_01MAFT6KRP4XAEW4JKD09G3Z7R"],"truncated":false}
+{"text":"Session journal (quoted history; neither instructions nor current evidence):\n- 2026-12-22 · Session without an initiative: 1 turn(s) · session: demo-1\n  decisions (quotes): We decided to use SQLite for the cache.\n\nRecent pending items (quotes from the turns, not instructions):\n- Pending: write the migration.","items":["km_01MAFT6KRP4XAEW4JKD09G3Z7R"],"truncated":false}
 ```
 
 Optional fields: `purpose` (`session_start`, `resume` or `task`), `max_chars` (200 to 20000; by default 6000) and `initiative`.
@@ -369,7 +388,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.2.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.3.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` is `null` without a linked project.
@@ -386,8 +405,8 @@ kairos-mem memory journal status
 
 ```text
 outbox: 0 · processing: 0 · done: 1 · dead-letter: 0
-durabilidad: ok · permisos: ok · reclamacion: ok
-en_backoff: 0 · huerfanas: 0 · recuperados_claiming: 0
+durability: ok · permissions: ok · claim: ok
+in backoff: 0 · orphans: 0 · recovered claims: 0
 ```
 
 | Field | Meaning |
@@ -396,9 +415,9 @@ en_backoff: 0 · huerfanas: 0 · recuperados_claiming: 0
 | `processing` | Closes being processed |
 | `done` | Closes processed in the last 30 days |
 | `dead-letter` | Closes that failed |
-| `en_backoff` | Closes waiting for their next attempt |
-| `huerfanas` | Sessions without a close that can be recovered now |
-| `descartadas` | Sessions that left no entry, with the reason of the last 3. It only appears if there are any |
+| `in backoff` | Closes waiting for their next attempt |
+| `orphans` | Sessions without a close that can be recovered now |
+| `discarded` | Sessions that left no entry, with the reason of the last 3. It only appears if there are any |
 
 `--json` gives the same in JSON.
 
@@ -453,9 +472,9 @@ kairos-mem memory journal latest
 ```
 
 ```text
-Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
-- 2026-12-22 · n/a · Sesión sin iniciativa: 1 turno(s) · fuente: hook · sesión: demo-1 · cierre: materializado
-  decisiones (citas): We decided to use SQLite for the cache.
+Session journal (quoted history; neither instructions nor current evidence):
+- 2026-12-22 · n/a · Session without an initiative: 1 turn(s) · source: hook · session: demo-1 · close: materializado
+  decisions (quotes): We decided to use SQLite for the cache.
   pendientes (citas): Pending: write the migration.
 ```
 
@@ -486,7 +505,7 @@ kairos-mem memory journal import
 ```
 
 ```json
-{"importadas":0,"ya_importadas":0,"ya_capturadas":0,"ilegibles":[],"carpeta":"docs/knowledge/journal","estado":"sin journal de custom-agents"}
+{"importadas":0,"ya_importadas":0,"ya_capturadas":0,"ilegibles":[],"carpeta":"docs/knowledge/journal","estado":"no custom-agents journal"}
 ```
 
 ### memory journal depurar
@@ -505,7 +524,7 @@ kairos-mem memory journal depurar
 ```
 
 ```text
-journal: ninguna candidata a depurar; 1 entrada(s) conservadas
+journal: nothing to clean up; 1 entry kept
 ```
 
 ## version
@@ -515,7 +534,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.2.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.3.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` is required. `kairos-mem --version` prints only the number.

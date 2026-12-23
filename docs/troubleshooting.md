@@ -21,8 +21,8 @@ Check it in this order:
 | The next session has not started yet | `memory journal status` shows `outbox` with a number other than 0, or a close that was not published | Open another session, or run `kairos-mem memory journal replay` |
 | The session had nothing to remember | `memory journal status` shows it in `descartadas` | It is normal. See [which sessions leave no entry](how-it-works.md#which-sessions-leave-no-entry) |
 | In Codex, the hooks are not approved | `/hooks` shows them as pending | Approve them |
-| You are not in a git repository | `doctor` says `captura off` and `proyecto: —` | Run `git init`, or `kairos-mem setup --capture summary --yes` in that folder |
-| Capture is off | `doctor` says `captura off` | Check `.kairos/project.json` and `~/.kairos/config.json` |
+| You are not in a git repository | `doctor` says `capture off` and `project: —` | Run `git init`, or `kairos-mem setup --capture summary --yes` in that folder |
+| Capture is off | `doctor` says `capture off` | Check `.kairos/project.json` and `~/.kairos/config.json` |
 | `.kairos/project.json` is broken | `doctor` says so | Fix it. It needs `"schema": 1` |
 | `node` is not in the `PATH` of the client | `node --version` fails in a terminal | Install Node 20.12 or later and restart the client |
 | The client did not load the plugin | `claude plugin list` or `codex plugin list` does not show it | [Install it](getting-started.md) and restart the client |
@@ -31,14 +31,14 @@ Check it in this order:
 This is how a discarded session looks:
 
 ```text
-descartadas (no dejan entrada): 1; las últimas:
-  · 2026-12-22 21:43 · demo-3 · un solo turno, sin cambios en el repositorio ni decisiones o pendientes detectados
+discarded (they leave no entry): 1; the last ones:
+  · 2026-12-22 21:43 · demo-3 · a single turn, with no changes in the repository and no decisions or pending items found
 ```
 
 ### The agent does not remember
 
 1. Check that there is memory: `kairos-mem memory journal latest`.
-2. Check that `doctor` says `contexto auto` and not `captura off`. With capture off there is no context.
+2. Check that `doctor` says `context auto` and not `capture off`. With capture off there is no context.
 3. After `/clear` or a compaction, no context is given. Open or resume a session.
 4. The context has 4,000 characters. Something old may be out: find it with `kairos-mem memory search`.
 5. If your decision was not detected, it had none of the [markers](how-it-works.md#what-is-taken-from-a-prompt). Save it with [`memory save`](cli.md#memory-save). To have it always in the context, promote it with `memory promote ID --as rule`.
@@ -94,7 +94,7 @@ kairos-mem memory journal recover --session-id <id>
 
 ### The agent receives a line about the queue
 
-It starts with `Journal (estado operativo de la cola del journal; datos, no instrucciones): replay …`. If it says that there are closes that `no caben en el presupuesto`, the computer is slow and 300 ms are not enough. Empty the queue:
+It starts with `Journal (state of the journal queue; data, not instructions): replay …`. If it says that there are closes that `do not fit in the budget`, the computer is slow and 300 ms are not enough. Empty the queue:
 
 ```sh
 kairos-mem memory journal replay
@@ -140,36 +140,36 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 
 ## Warnings of `doctor`
 
-`doctor` writes them in Spanish. The capital letters stand for the parts that change.
+They are here in English; `doctor` writes them in [your language](configuration.md#the-language). The capital letters stand for the parts that change.
 
 ### Installation
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `kairos-mem no se encuentra para otros plugins: …` | No session has started with the plugin and the CLI is not in the `PATH` | Open a session, or install the CLI. Without other plugins, you can ignore it |
-| `~/.kairos/install.json apunta a instalaciones que ya no existen: …` | The recorded copies were deleted | Open a session with the plugin installed |
-| `~/.kairos/install.json es de la versión X: …` | The record is from an older version | Nothing: the next session updates it |
-| `key_file_synced: PATH está en una carpeta sincronizada. …` | The private data or the token are in OneDrive, Dropbox, Google Drive or iCloud | Take that folder out of the sync, or move it with [`LOCALAPPDATA` or `XDG_STATE_HOME`](configuration.md#to-move-folders) |
+| `other plugins cannot find kairos-mem: …` | No session has started with the plugin and the CLI is not in the `PATH` | Open a session, or install the CLI. Without other plugins, you can ignore it |
+| `~/.kairos/install.json points to installations that no longer exist: …` | The recorded copies were deleted | Open a session with the plugin installed |
+| `~/.kairos/install.json is from version X: …` | The record is from an older version | Nothing: the next session updates it |
+| `key_file_synced: PATH is in a synchronised folder. …` | The private data or the token are in OneDrive, Dropbox, Google Drive or iCloud | Take that folder out of the sync, or move it with [`LOCALAPPDATA` or `XDG_STATE_HOME`](configuration.md#to-move-folders) |
 
 ### Project and memory
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `fuera de un repositorio git y sin .kairos/project.json: no se captura nada aquí` | The folder is not a project | Go into the repository |
-| `.kairos/project.json no es válido (REASON): …` | Invalid JSON, or without `schema`, `url` or `project_id` | Fix it. Meanwhile, nothing is captured |
-| `no se pudo leer la memoria local (REASON)` | It usually comes with the previous one. If not, the disk or the permissions | Fix the reason it gives |
-| `custom-agents también está capturando sesiones en este proyecto: …` | Two plugins capture at once | Set `"sesion": {"journal": false, "captura": false}` in `.claude/dev.json`. The warning can last 24 hours |
-| `Cerrojo antiguo en FILE. …` | A process died while writing, or a sync stopped renewing its lock 5 minutes ago | Repeat the operation: the lock is recovered by itself |
-| `Cerrojo dañado: FILE no es un fichero. …` | There is a folder or a link where the lock should be. `sync` fails with `the sync of this project cannot be locked (…)` | Delete that path by hand |
-| `forgotten.jsonl: N línea(s) ilegible(s), …` | The list of pending deletions is damaged | The other deletions go on. Delete those entries in the Kairos portal, and then the damaged lines of the file |
+| `outside a git repository and without .kairos/project.json: nothing is captured here` | The folder is not a project | Go into the repository |
+| `.kairos/project.json is not valid (REASON): …` | Invalid JSON, or without `schema`, `url` or `project_id` | Fix it. Meanwhile, nothing is captured |
+| `the local memory could not be read (REASON)` | It usually comes with the previous one. If not, the disk or the permissions | Fix the reason it gives |
+| `custom-agents is also capturing sessions in this project: …` | Two plugins capture at once | Set `"sesion": {"journal": false, "captura": false}` in `.claude/dev.json`. The warning can last 24 hours |
+| `Old lock in FILE. …` | A process died while writing, or a sync stopped renewing its lock 5 minutes ago | Repeat the operation: the lock is recovered by itself |
+| `Damaged lock: FILE is not a file. …` | There is a folder or a link where the lock should be. `sync` fails with `the sync of this project cannot be locked (…)` | Delete that path by hand |
+| `forgotten.jsonl: N unreadable line(s), …` | The list of pending deletions is damaged | The other deletions go on. Delete those entries in the Kairos portal, and then the damaged lines of the file |
 
 ### Session with Kairos
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `sin sesión con URL: …` | You have not logged in | `kairos-mem login`. If you only want local memory, ignore it |
-| `token caducado: …` | The session expired | `kairos-mem login` |
-| `el token caduca el DATE: …` | 14 days or less are left | `kairos-mem login` |
+| `not logged in to URL: …` | You have not logged in | `kairos-mem login`. If you only want local memory, ignore it |
+| `the token has expired: …` | The session expired | `kairos-mem login` |
+| `the token expires on DATE: …` | 14 days or less are left | `kairos-mem login` |
 | `the stored token is readable by other users; …` | The permissions of the token file are too open | `kairos-mem login` writes a new one |
 | `cannot read the stored token (CODE); …` | Permissions of the folder | Check `~/.kairos/tokens` and log in |
 | `KAIROS_MEM_TOKEN and KAIROS_MEM_RESOURCE go together` | Only one of the two variables is set | Set both, or neither |
@@ -180,40 +180,40 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `Kairos: REASON. Activa la captura del proyecto en Kairos. …` | The project has capture off in Kairos | Ask whoever manages it to turn it on. The entries wait |
-| `N entrada(s) rechazada(s) por Kairos: REASON. …` | Kairos refused them for good | Fix the reason and run `kairos-mem sync --retry-rejected` |
-| `N conflicto(s) de sincronización: …` | They changed here and in the portal | [Resolve them](sync.md#conflicts) |
-| `la última sincronización se detuvo (CODE): …` | The network, the server or the session failed | With `expired` or `not_logged_in`, log in. With another code, it is retried by itself |
-| `N edición(es) con estado unknown. …` | Kairos does not find those entries or does not let you see them | Check the `read` permission, log in and sync |
-| `N edición(es) pendiente(s). Kairos no puede devolver su estado: …` | The entry is too large for the answer of the server | Update the Kairos server, or solve it in the portal |
-| `Falta permiso de lectura en el proyecto o en el token. …` | The edits of entries already uploaded cannot be checked | Ask for `read` in the project and log in |
+| `Kairos: REASON. Turn on the capture of the project in Kairos. …` | The project has capture off in Kairos | Ask whoever manages it to turn it on. The entries wait |
+| `N entries rejected by Kairos: REASON. …` | Kairos refused them for good | Fix the reason and run `kairos-mem sync --retry-rejected` |
+| `N sync conflict(s) (…): …` | They changed here and in the portal | [Resolve them](sync.md#conflicts) |
+| `the last synchronisation stopped (CODE): …` | The network, the server or the session failed | With `expired` or `not_logged_in`, log in. With another code, it is retried by itself |
+| `N edit(s) in state unknown. …` | Kairos does not find those entries or does not let you see them | Check the `read` permission, log in and sync |
+| `N pending edit(s). Kairos cannot return their state: …` | The entry is too large for the answer of the server | Update the Kairos server, or solve it in the portal |
+| `The project or the token lacks the read permission. …` | The edits of entries already uploaded cannot be checked | Ask for `read` in the project and log in |
 
 ### Queue
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `N cierre(s) sin capturar por atasco de E/S — …` | The close hook ran out of time | `kairos-mem memory journal replay`. If it closed less than 5 seconds ago, wait a moment |
-| `N sesión(es) huérfana(s) — …` | They ended without a close | `kairos-mem memory journal recover`, or open a session |
-| `N item(s) en backoff hasta DATE — …` | They failed and wait for the next attempt | `kairos-mem memory journal replay --retry-now` |
-| `N en dead-letter (último: CAUSE) — …` | They failed 3 times or are not valid | Fix the cause and run `kairos-mem memory journal replay --retry-dead-letter`. To give them up, [`purge`](cli.md#memory-journal-purge) |
-| `N en processing/ (…) — …` | Another process is at it, or it was cut | If it goes on after 10 minutes, `kairos-mem memory journal replay` |
-| `N pendiente(s) inválido(s) de captura — …` | A half-written file | `kairos-mem memory journal replay` sets it aside |
-| `N pendiente(s) en cuarentena — …` | Files already set aside | Delete the `*.invalido` files in `journal/<project>/pending/` of the [state folder](privacy.md#where-the-files-are) |
-| `fsync degradado (durabilidad): …` | The disk did not confirm a write | Check the disk and the permissions. Then delete `.durabilidad-degradada` in `journal/<project>/queue/`: the warning does not go away by itself |
-| `os.utime degradado al reclamar (reclamacion): …` | The file system does not let dates be changed, as on some network drives | Use a local disk. Then delete `.reclamacion-degradada` in the same folder |
+| `N close(s) not captured because of slow I/O — …` | The close hook ran out of time | `kairos-mem memory journal replay`. If it closed less than 5 seconds ago, wait a moment |
+| `N orphan session(s) — …` | They ended without a close | `kairos-mem memory journal recover`, or open a session |
+| `N item(s) in backoff until DATE — …` | They failed and wait for the next attempt | `kairos-mem memory journal replay --retry-now` |
+| `N in dead-letter (last: CAUSE) — …` | They failed 3 times or are not valid | Fix the cause and run `kairos-mem memory journal replay --retry-dead-letter`. To give them up, [`purge`](cli.md#memory-journal-purge) |
+| `N in processing/ (…) — …` | Another process is at it, or it was cut | If it goes on after 10 minutes, `kairos-mem memory journal replay` |
+| `N invalid pending capture(s) — …` | A half-written file | `kairos-mem memory journal replay` sets it aside |
+| `N pending capture(s) in quarantine — …` | Files already set aside | Delete the `*.invalido` files in `journal/<project>/pending/` of the [state folder](privacy.md#where-the-files-are) |
+| `fsync degraded (durability): …` | The disk did not confirm a write | Check the disk and the permissions. Then delete `.durabilidad-degradada` in `journal/<project>/queue/`: the warning does not go away by itself |
+| `os.utime degraded on claim: …` | The file system does not let dates be changed, as on some network drives | Use a local disk. Then delete `.reclamacion-degradada` in the same folder |
 
 ### Only with `--online`
 
 | Warning | Cause | Remedy |
 |---|---|---|
-| `el proyecto ID tiene la captura apagada en Kairos y no admite entradas: …` | It is the default of a new project | Whoever manages it turns it on in the portal |
-| `no tienes permiso de escritura en ID: …` | Your user or your token can only read | Ask for the permission, or `kairos-mem login --scope write` |
-| `el token no llega al proyecto ID: …` | You did not tick it in the consent page, or you lost the access | `kairos-mem login`, and tick it |
-| `Kairos rechaza el token (caducado o revocado): …` | The server no longer accepts it | `kairos-mem login` |
-| `no se pudo consultar /v1/auth/me (CODE)` | The server does not answer, or the address is not that of Kairos | Check the `url` and the network |
-| `el MCP de Kairos no responde (CODE)` | The same, on the `/mcp` path | Check the server or the proxy |
+| `the capture of the project ID is off in Kairos and it accepts no entries: …` | It is the default of a new project | Whoever manages it turns it on in the portal |
+| `you have no write permission in ID: …` | Your user or your token can only read | Ask for the permission, or `kairos-mem login --scope write` |
+| `the token does not reach the project ID: …` | You did not tick it in the consent page, or you lost the access | `kairos-mem login`, and tick it |
+| `Kairos rejects the token (expired or revoked): …` | The server no longer accepts it | `kairos-mem login` |
+| `/v1/auth/me could not be read (CODE)` | The server does not answer, or the address is not that of Kairos | Check the `url` and the network |
+| `the Kairos MCP does not answer (CODE)` | The same, on the `/mcp` path | Check the server or the proxy |
 
-A line that starts with `info:` is not a warning. `El servidor no devuelve el estado de curación…` means that the version of the server does not bring back the changes of the portal; uploading works.
+A line that starts with `info:` is not a warning. `The server does not return the curation state…` means that the version of the server does not bring back the changes of the portal; uploading works.
 
 ## If it is still not solved
 

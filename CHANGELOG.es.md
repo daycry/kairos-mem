@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## 1.3.0
+
+- Los mensajes, el contexto para el agente y el texto de las entradas nuevas están en inglés o en español, según tu sistema. Hasta ahora estaban siempre en español. Puedes elegirlo con `KAIROS_MEM_LANG` o con `language` en `~/.kairos/config.json`. Las claves del JSON y los códigos no cambian.
+- `memory view` abre la memoria del proyecto en el navegador, solo para leer. Escucha únicamente en este equipo, el enlace sirve una vez y se cierra sola.
+
 ## 1.2.0
 
 - El resumen de una sesión nombra sus commits. Hasta ahora, una sesión que había confirmado todo su trabajo parecía vacía y se podía descartar. Sus ficheros incluyen ahora los de los commits.

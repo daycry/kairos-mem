@@ -4,7 +4,7 @@
 
 El comando `kairos-mem` viene con el paquete npm. Los plugins no lo ponen en el `PATH`: consulta [cómo instalarlo](getting-started.es.md#la-cli).
 
-Las salidas de esta página vienen de ejecuciones reales, con las rutas acortadas y `https://kairos.example.com` como servidor. Los mensajes están en español o en inglés, tal como los escribe hoy la CLI.
+Las salidas de esta página vienen de ejecuciones reales, con las rutas acortadas y `https://kairos.example.com` como servidor. Los mensajes están aquí en español; [puedes elegir inglés](configuration.es.md#el-idioma). Las claves del JSON no cambian con el idioma.
 
 ## Reglas comunes
 
@@ -43,7 +43,7 @@ También puede llevar `http_status`, `server_code` y, en `transient`, `retry_aft
 | [`doctor`](#doctor) | Diagnosticar |
 | [`login`](#login), [`logout`](#logout) | Sesión con Kairos |
 | [`sync`](#sync) | Sincronizar ahora |
-| [`memory …`](#memory) | Buscar, guardar, curar y olvidar |
+| [`memory …`](#memory) | Buscar, ver, guardar, curar y olvidar |
 | [`memory journal …`](#memory-journal) | Sesiones capturadas y su cola |
 | [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contrato](../contracts/cli/v1/README.es.md) para otros plugins |
 
@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.2.0 · todo en orden
+kairos-mem 1.3.0 · todo en orden
 proyecto: /home/ana/shop · captura summary · contexto auto · solo local
 sesión: ninguna
 memoria: 0 entrada(s)
@@ -332,6 +332,25 @@ kairos-mem memory import memory.jsonl
 - Lo que ya estaba en Kairos no se vuelve a enviar si los dos equipos usan el mismo proyecto. Un envío que se cortó se repite con el texto actual. En otro proyecto, todo sube como nuevo, salvo lo que se borró en el portal de Kairos: eso no se importa.
 - Las decisiones sobre [candidatas](#memory-candidates) no están en el fichero.
 
+### memory view
+
+Abre la memoria del proyecto en el navegador, solo para leer: la lista con sus filtros, la búsqueda y cada entrada con lo que hubo antes y después.
+
+```sh
+kairos-mem memory view
+```
+
+```text
+La memoria de este proyecto, solo para leer (el enlace sirve una vez):
+http://127.0.0.1:53143/open?key=…
+Pulsa Ctrl+C para cerrarla; se cierra sola tras 30 minutos sin uso.
+```
+
+- Con `--no-browser` solo escribe el enlace. Ábrelo en el mismo equipo.
+- Muestra la memoria local. Nada sale a la red y la página no tiene scripts.
+- Para corregir o borrar una entrada, su página da el comando para copiarlo.
+- El enlace abre un solo navegador. Para otro, vuelve a ejecutar el comando.
+
 ### memory candidates
 
 Lista decisiones y pendientes que se repiten en varias sesiones, por si merecen ser una lección. `--min N` cambia el mínimo de sesiones; por defecto, 2.
@@ -369,7 +388,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.2.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.3.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` es `null` sin un proyecto enlazado.
@@ -515,7 +534,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.2.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.3.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` es obligatoria. `kairos-mem --version` muestra solo el número.

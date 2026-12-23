@@ -34,6 +34,16 @@ Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuar
 - Cada clave de `journal` se toma por separado del proyecto o de tu fichero de usuario. `journal.replay` se toma entera: si el proyecto la tiene, la tuya no se lee.
 - Con `0` en `budget_ms` o en `max`, el inicio de una sesión no procesa nada. Tienes que ejecutar `kairos-mem memory journal replay`.
 
+## El idioma
+
+Los mensajes, el contexto para el agente y el texto de cada entrada nueva están en inglés o en español. Decide lo primero que esté puesto de esta lista:
+
+1. La variable `KAIROS_MEM_LANG`, con `en` o `es`.
+2. `language` en `~/.kairos/config.json`, con `en` o `es`. Por ejemplo, `{ "language": "en" }`.
+3. El idioma del sistema: español si es español, e inglés si es cualquier otro.
+
+Es tuyo y no del proyecto: `language` en `.kairos/project.json` se ignora. Las entradas que ya existen se quedan como se escribieron. Lo que escribís tú y el agente nunca se traduce. Los errores de la CLI y las claves del JSON son siempre los mismos.
+
 ## Claves solo para `.kairos/project.json`
 
 | Clave | Tipo | Valor | Qué hace |
@@ -128,6 +138,7 @@ En Codex, quítalo con `codex plugin remove kairos-mem@kairos-mem`.
 | `KAIROS_MEM_TOKEN` | Credencial para CI. Nunca se guarda. Va junto con la siguiente |
 | `KAIROS_MEM_RESOURCE` | Dirección del servidor de Kairos al que pertenece la credencial |
 | `KAIROS_MEM_NO_AUTOSYNC` | Con el valor `1`, los hooks no lanzan la sincronización |
+| `KAIROS_MEM_LANG` | [El idioma](#el-idioma) de los mensajes: `en` o `es` |
 | `KAIROS_MEM_BIN` | Ruta de la CLI que deben usar otros plugins, antes que el `PATH` e `install.json` |
 | `ANTHROPIC_API_KEY` | Solo para el resumen con IA |
 
