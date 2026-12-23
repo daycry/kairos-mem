@@ -2,7 +2,7 @@
 
 # Sincronizar con Kairos
 
-> **Todavía no con una versión publicada de Kairos.** `kairos-mem login` necesita el inicio de sesión para clientes, que Kairos aún no tiene: la última versión, la 0.6.0, no lo trae. Hasta entonces solo sirve una credencial de Kairos en `KAIROS_MEM_TOKEN`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
+> **Todavía no con una versión publicada de Kairos.** `kairos-mem login` necesita el inicio de sesión para clientes, que Kairos aún no tiene: la última versión, la 0.6.0, no lo trae. Hasta entonces solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
 
 Sincronizar es opcional. Sirve para usar la misma memoria en varios equipos y verla en el portal de Kairos. Necesitas la dirección de un servidor de Kairos y el id de un proyecto en el que puedas escribir.
 
@@ -175,6 +175,8 @@ kairos-mem sync
 
 ## Las herramientas de Kairos en el agente (MCP)
 
+> **Los inicios de sesión de esta sección también necesitan un Kairos posterior a la 0.6.0.** Con la 0.6.0, registra el servidor a mano con una clave de API, como dice la [guía de Kairos](https://github.com/daycry/kairos/blob/v0.6.0/docs/integration.es.md). kairos-mem no pasa a los clientes la clave de `KAIROS_MEM_TOKEN`.
+
 La sincronización no necesita esto. Sirve para que el agente use directamente las herramientas de Kairos. Cada cliente inicia su propia sesión. El plugin no registra el servidor; hazlo una vez.
 
 Claude Code. Después escribe `/mcp` para iniciar sesión:
@@ -205,7 +207,7 @@ opencode mcp auth kairos
 
 ### La lista corta de herramientas
 
-Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. Kairos la tiene desde la 0.6.0.
+Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. Kairos la tiene desde la 0.6.0; si registraste el servidor con una clave de API, añade la cabecera a mano en esa entrada.
 
 kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el servidor dijo que la tiene la última vez que se le preguntó, y para preguntarle hace falta una sesión o una credencial. Después de actualizar Kairos, pregúntale otra vez:
 

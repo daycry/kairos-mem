@@ -130,8 +130,9 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 | The computer has no browser, or you are connected by SSH | `kairos-mem login --device` |
 | `could not listen on 127.0.0.1 or [::1]…` | `kairos-mem login --device` |
 | `the login was not completed in 10 minutes` | Repeat it |
-| `this Kairos server does not offer the login of kairos-mem: …` | It needs a later version of Kairos: 0.6.0 does not have it. The local memory works without it. See [Sync with Kairos](sync.md) |
+| `this Kairos server does not offer the login of kairos-mem: …` | Check that `--url` is the exact address. If it is, it needs a later version of Kairos: 0.6.0 does not have it. The local memory works without it. See [Sync with Kairos](sync.md) |
 | `Kairos could not be reached` | Check the address and the network |
+| `Kairos answered with a redirect (CODE): check --url…` | Use the final address, usually with `https` |
 | `the server does not accept this resource: check --url` | Use the exact address of Kairos |
 | `cannot protect the token file (…)` | On Windows, check that you can change the permissions of `%USERPROFILE%\.kairos\tokens` |
 

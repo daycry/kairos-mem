@@ -63,11 +63,11 @@ test('a reduced consent is what is stored: the answer decides, not the request',
 
 test('a server without this login says so at once, and no browser opens', async () => {
   const answers = [[() => new Response('{"detail":"Not Found"}', { status: 404 }), 'rejected'], [() => new Response('<html>portal</html>'), 'rejected'], [() => Response.json({}), 'rejected'],
-    [() => new Response('null'), 'rejected'], [() => new Response(null, { status: 302, headers: { Location: '/login' } }), 'rejected'], [() => new Response('', { status: 503 }), 'transient'], [() => { throw new TypeError('fetch failed'); }, 'transient']];
+    [() => new Response('null'), 'rejected'], [() => new Response(null, { status: 302, headers: { Location: '/login' } }), 'rejected'], [() => new Response('{"token_endpoint":"' + 'x'.repeat(70000) + '"}'), 'rejected'], [() => new Response('', { status: 503 }), 'transient'], [() => { throw new TypeError('fetch failed'); }, 'transient']];
   for (const [answer, code] of answers) for (const useDevice of [false, true]) {
     const asked = [];
     await assert.rejects(login({ url: kairos.url, env, useDevice, fetcher: async url => { asked.push(url); return answer(); }, browser: () => assert.fail('the browser opened'), say: text => said.push(text) }),
-      error => error instanceof ContractError && error.code === code);
+      error => error instanceof ContractError && error.code === code && (error.httpStatus !== 302 || /redirect \(302\): check --url/.test(error.message)));
     assert.deepEqual(asked, [`${kairos.url}/.well-known/oauth-authorization-server`]);
   }
   assert.deepEqual(said, []);
