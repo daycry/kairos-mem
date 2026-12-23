@@ -128,7 +128,7 @@ kairos-mem memory journal recover --session-id <id>
 
 Each project has its folder in the state folder. The entries are in `entries.jsonl`, a file where each change adds a line. Only the last version of each entry counts.
 
-**Compaction.** At the end of a sync, if the file is 1 MiB or more and the old versions take half of it or more, it is rewritten without them. It is not done if the file has a damaged line, which could still be repaired. `memory forget` also rewrites it. A project without Kairos is not compacted by itself.
+**Compaction.** At the end of a sync, or on saving a session in a project without Kairos, if the file is 1 MiB or more and the old versions take half of it or more, it is rewritten without them. It is not done if the file has a damaged line, which could still be repaired. `memory forget` also rewrites it.
 
 **Several processes.** A lock lets only one write at a time. A lock whose process has died is recovered automatically. That of the sync is also recovered if it was not renewed for 5 minutes.
 

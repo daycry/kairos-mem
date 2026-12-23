@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from '../lib/store.mjs';
 import { search, searchLocal, timeline, validateQuery } from '../lib/memory/search.mjs';
+import { rootFinder, roots } from '../lib/memory/text.mjs';
 import { ContractError } from '../lib/errors.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
@@ -45,6 +46,35 @@ describe('layer 1: the index', () => {
   test('roots match across word forms and accents', async () => {
     put('a', { body: 'Decidimos migrar la configuración.' });
     assert.equal((await search(store, { query: 'decidido configuracion' })).items.length, 1);
+  });
+
+  test('any alphabet is searched by its words, and by pairs of letters where words have no spaces', async () => {
+    put('es', { title: 'Caché en SQLite', body: 'Decidimos usarla.' });
+    put('ru', { title: 'База данных', body: 'Мы решили использовать базу для кэша.' });
+    put('zh', { title: '使用SQLite数据库', body: '我们决定使用缓存。'.repeat(60) + '最后选择了索引。' });
+    put('ja', { title: 'データベース', body: '結果はキャッシュに保存する。' });
+    put('ko', { title: '데이터베이스를 사용', body: '캐시에 저장.' });
+    put('hi', { title: 'डेटाबेस', body: 'हम कैश का उपयोग करेंगे।' });
+    for (const [query, ids] of Object.entries({ базу: ['ru'], 缓存: ['zh'], キャッシュ: ['ja'], 데이터베이스: ['ko'], कैश: ['hi'], sqlite: ['es', 'zh'], 库: ['zh'], Ελλάδα: [], '¿?': [] })) {
+      assert.deepEqual((await search(store, { query })).items.map(item => item.source.id).sort(), ids, query);
+    }
+    assert.match((await search(store, { query: '索引' })).items[0].excerpt, /索引/, 'far inside a text without spaces');
+  });
+
+  test('a query of only common or short words finds the entries that have them, not all', async () => {
+    put('c', { title: 'Compilar en C', body: 'neutro' });
+    put('other', { title: 'Compilar en Rust', body: 'neutro' });
+    put('area-c', { area: 'C', body: 'neutro' });
+    put('area-go', { area: 'Go', body: 'neutro' });
+    assert.deepEqual((await search(store, { query: 'C' })).items.map(item => item.source.id).sort(), ['area-c', 'c']);
+    assert.deepEqual((await search(store, { query: 'the' })).items, []);
+    assert.deepEqual((await search(store, { area: 'C' })).items.map(item => item.source.id), ['area-c']);
+  });
+
+  test('the fast search finds the same words as splitting every text', () => {
+    const texts = ['Decidimos migrar las migraciones', 'unas cachés, cacheado y caching', 'prefix_cache-es', 'nada', 'Straße Łódź', '缓存数据库 cache', '', null];
+    const wanted = roots('cache migrar decidido straße lodz 数据');
+    for (const text of texts) assert.deepEqual(new Set(rootFinder(wanted)(text)), new Set([...roots(text)].filter(item => wanted.has(item))), String(text));
   });
 
   test('the excerpt is at most 240 characters around the first match', async () => {

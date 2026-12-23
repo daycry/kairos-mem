@@ -128,7 +128,7 @@ kairos-mem memory journal recover --session-id <id>
 
 Cada proyecto tiene su carpeta en la carpeta de estado. Las entradas están en `entries.jsonl`, un fichero donde cada cambio añade una línea. Solo cuenta la última versión de cada entrada.
 
-**Compactación.** Al final de una sincronización, si el fichero ocupa 1 MiB o más y las versiones antiguas son la mitad o más, se reescribe sin ellas. No se hace si el fichero tiene una línea dañada, que aún se podría reparar. `memory forget` también lo reescribe. Un proyecto sin Kairos no se compacta solo.
+**Compactación.** Al final de una sincronización, o al guardar una sesión en un proyecto sin Kairos, si el fichero ocupa 1 MiB o más y las versiones antiguas son la mitad o más, se reescribe sin ellas. No se hace si el fichero tiene una línea dañada, que aún se podría reparar. `memory forget` también lo reescribe.
 
 **Varios procesos.** Un cerrojo deja escribir solo a uno cada vez. El cerrojo de un proceso que ha muerto se recupera solo. El de la sincronización se recupera también si lleva 5 minutos sin renovarse.
 

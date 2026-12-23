@@ -40,6 +40,16 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
 
+## Hecho después de la 1.3, sin publicar
+
+| Hallazgo | Arreglo |
+|---|---|
+| La búsqueda solo reconocía letras latinas: en ruso, griego, chino o japonés devolvía toda la memoria | Palabras de cualquier alfabeto, y pares de letras donde no hay espacios |
+| Tres cuartas partes de una búsqueda grande se iban en partir en palabras textos que no la contienen | Solo se parten los que la contienen: entre 2 y 4 veces menos con 20.000 entradas |
+| Un secreto guardado por una versión que no conocía su formato salía en claro al subir, en el JSON de la búsqueda, en la vista y en la exportación | Cada entrada se redacta otra vez al salir |
+| Un proyecto sin Kairos no compactaba | Compacta al guardar una sesión |
+| `npm i -g` del paquete no terminaba en un equipo | Era su caché de npm: con una copia en otra carpeta se instala. Está en la página de problemas |
+
 ## Hecho en la 1.3
 
 | Función | Qué hace |
@@ -69,7 +79,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **`.git` vacío dentro de otro repositorio:** si la ruta de la carpeta que lo contiene lleva `;` (`:` en Linux y macOS), git puede responder sobre el repositorio exterior.
 - **`ai_summary`:** los hooks nunca lo ejecutan; solo actúa con `memory journal replay` a mano.
 - **`sync` acaba con código 0** aunque Kairos rechace entradas o el envío se detenga: hay que mirar el JSON.
-- **Compactación:** solo al enviar, así que un proyecto sin Kairos no compacta.
+- **Secretos ya guardados:** los que guardó en claro una versión que no conocía su formato se redactan al salir, pero siguen en `entries.jsonl` hasta olvidar la entrada. Una subida cortada antes de actualizar se repite tal cual.
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido.
 

@@ -185,7 +185,7 @@ Necesita un texto entre comillas, `--area` o `--file`.
 | `--scope` | `local`, `all`, `server` | Este equipo (por defecto), también Kairos, o solo Kairos |
 | `--include-superseded` | — | También las sustituidas y las borradas en Kairos |
 
-Encuentra palabras con la misma raíz, sin tener en cuenta acentos ni mayúsculas. El título pesa más que el área, las etiquetas y los ficheros, y estos más que el cuerpo. Una palabra que tienen pocas entradas pesa más que una común. En Kairos solo usa el texto y `--limit`: los demás filtros no se aplican allí. Con `--scope all` y sin sesión, da los resultados locales y lo dice. Con `--scope server` y sin sesión, termina con el código de salida 2.
+Encuentra palabras con la misma raíz, sin tener en cuenta acentos ni mayúsculas, en cualquier alfabeto. En chino, japonés, coreano, tailandés y otras escrituras que juntan las palabras, busca por pares de letras. El título pesa más que el área, las etiquetas y los ficheros, y estos más que el cuerpo. Una palabra que tienen pocas entradas pesa más que una común. En Kairos solo usa el texto y `--limit`: los demás filtros no se aplican allí. Con `--scope all` y sin sesión, da los resultados locales y lo dice. Con `--scope server` y sin sesión, termina con el código de salida 2.
 
 **Con JSON por stdin** (contrato), pasa `--json` y ningún texto:
 

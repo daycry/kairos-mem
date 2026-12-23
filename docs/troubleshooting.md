@@ -76,6 +76,10 @@ The entries keep their id, dates and curation. What the project already had stay
 
 The plugin does not put the command in the `PATH`. Install the [CLI](getting-started.md#the-cli). If you did, check that the folder shown by `npm prefix -g` (on Linux and macOS, its `bin` subfolder) is in your `PATH`.
 
+### `npm i -g` does not finish
+
+If npm stops without any message, its cache may be the cause. Repeat the command with another folder for it: add `--cache <new folder>`.
+
 ### Each prompt counts as two
 
 The plugin and `setup --client` are both active in the same client. Run `kairos-mem setup --client claude --yes` (or `codex`): if it finds the plugin on in your user settings, it removes the hooks it had added. If the plugin is only on in one project, remove from `~/.claude/settings.json` or `~/.codex/hooks.json` the hooks that contain `kairos-mem.mjs`.

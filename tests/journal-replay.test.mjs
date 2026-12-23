@@ -211,6 +211,30 @@ describe('replay: result and budget (sections 6.1 and 6.2)', () => {
 
 describe('replay: concurrency (section 6.2)', () => {
   // test_replay_dos_procesos_concurrentes_no_pierden_entradas
+  test('a project without Kairos drops the old versions of its entries on saving a session, and one with it leaves that to the sync', async () => {
+    const lines = () => readFileSync(store().file, 'utf8').trim().split('\n').length;
+    const grow = () => {
+      const { entry } = store().put({ kind: 'note', title: 'Nota', body: 'x'.repeat(60000), source: { plugin: 't', id: 'n' } });
+      for (let index = 0; index < 24; index++) store().patch(entry.id, { validation_status: index % 2 ? 'observed' : 'validated' });
+    };
+    grow();
+    await run();
+    assert.equal(lines(), 26, 'nothing was saved: nothing is rewritten');
+    turn('Decidimos usar SQLite');
+    close();
+    assert.equal((await run()).materializados, 1);
+    assert.equal(lines(), 3, 'the header, the note and the session');
+    assert.equal(sessions().length, 1);
+    mkdirSync(join(repo, '.kairos'), { recursive: true });
+    writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: 'https://kairos.example.com', project_id: 'p' }));
+    dirs = journalDirs(repo, env);
+    grow();
+    turn('Decidimos usar SQLite', 's2');
+    close('s2');
+    assert.equal((await run()).materializados, 1);
+    assert.ok(lines() > 25);
+  });
+
   test('two replay processes at once lose no envelope and write each entry once', async () => {
     const ids = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
     for (const sid of ids) { turn('Decidimos A.', sid); turn('Decidimos B.', sid); close(sid); }

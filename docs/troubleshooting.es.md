@@ -76,6 +76,10 @@ Las entradas conservan su id, sus fechas y su curación. Lo que el proyecto ya t
 
 El plugin no pone el comando en el `PATH`. Instala la [CLI](getting-started.es.md#la-cli). Si ya lo hiciste, comprueba que la carpeta que muestra `npm prefix -g` (en Linux y macOS, su subcarpeta `bin`) está en tu `PATH`.
 
+### `npm i -g` no termina
+
+Si npm se queda parado sin decir nada, la causa puede ser su caché. Repite el comando con otra carpeta para ella: añade `--cache <carpeta nueva>`.
+
 ### Cada mensaje cuenta como dos
 
 El plugin y `setup --client` están activos a la vez en el mismo cliente. Ejecuta `kairos-mem setup --client claude --yes` (o `codex`): si encuentra el plugin activo en tu configuración de usuario, quita los hooks que había añadido. Si el plugin solo está activo en un proyecto, quita de `~/.claude/settings.json` o de `~/.codex/hooks.json` los hooks que contienen `kairos-mem.mjs`.
