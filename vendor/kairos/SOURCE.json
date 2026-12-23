@@ -16,9 +16,9 @@
     },
     "redaction-cases.json": {
       "source": "docs/contracts/redaction-cases.json",
-      "branch": "feat/oauth-identity",
-      "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
-      "sha256": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5"
+      "branch": "feat/oauth-h2",
+      "commit": "4a36ab589c1d90548e9d987976ae21ab8bf97b1d",
+      "sha256": "207735411ef9f24e6df337b7854c7e9ba0a4eced2dd9c49561fc8fba8f8f934b"
     },
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",

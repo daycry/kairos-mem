@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- Se redactan dos secretos más: el token de un enlace de invitación de Kairos (`kinv_…`) y el secreto de un cliente OAuth de Google (`GOCSPX-…`).
+
 ## 1.3.0
 
 - Los mensajes, el contexto para el agente y el texto de las entradas nuevas están en inglés o en español, según tu sistema. Hasta ahora estaban siempre en español. Puedes elegirlo con `KAIROS_MEM_LANG` o con `language` en `~/.kairos/config.json`. Las claves del JSON y los códigos no cambian.

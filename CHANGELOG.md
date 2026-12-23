@@ -2,6 +2,10 @@
 
 # Changelog
 
+## Unreleased
+
+- Two more secrets are redacted: the token of a Kairos invitation link (`kinv_…`) and the client secret of a Google OAuth client (`GOCSPX-…`).
+
 ## 1.3.0
 
 - The messages, the context for the agent and the text of the new entries are in English or in Spanish, as your system is. Until now they were always in Spanish. You can choose with `KAIROS_MEM_LANG` or with `language` in `~/.kairos/config.json`. The JSON keys and the codes do not change.

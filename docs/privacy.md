@@ -23,7 +23,7 @@ The sentences are **literal quotes** of what you wrote. They are in the local st
 Before writing to disk, the text goes through a filter that replaces secrets with `[REDACTED]`. It looks for known formats, for example:
 
 - values with a secret name: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
-- access tokens and random-looking strings;
+- access tokens, the token of a Kairos invitation link, Google OAuth client secrets and random-looking strings;
 - private keys, credentials in addresses and in commands such as `curl`, `mysql` or `docker login`.
 
 It is applied again before sending to Kairos, and on showing results. If the filter cannot analyse a text, it replaces the whole of it.

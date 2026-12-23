@@ -1,7 +1,7 @@
 {
   "schema": "kairos/redaction-cases/v2",
   "notes": "Provider prefix separators are escaped as Unicode code points in this file. Read the contract with a JSON parser before using its strings.",
-  "token_boundaries": {"separators": ["\\a", "\\b", "\u009b31m", "\u001b[31!m", "\u001b[31~", "\u001b[31_", "\\u001b[1;32m", "\\x1b[32m", "\\e[31!m", "\\033[32m", "%2520", "%u000a", "\\U0000000A", "\\n", "\\t", "\\r", "\\f", "\\v", "%22", "%27", "%0A", "%20", "%5D", "\\u000a", "\\x0a", "\u001b[31m", "\u001b[38;5;202m", "\u001b[m"], "tokens": [["password=", ["example-value"]], ["token=", ["example-value"]], ["key=", ["Ab3dE6gH9jK2mN5pQ8sT1vW4"]], ["", ["sk\u002d", "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"]], ["", ["ghp\u005f", "FFFFFFFFFFFFFFFFFFFF"]], ["", ["Bearer ", "FFFFFFFFFFFFFFFF"]], ["", ["eyJFFFFFFFF.GGGGGGGG.HHHHHHHH"]], ["", ["AKI\u0041", "FFFFFFFFFFFFFFFF"]], ["", ["mp_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"]]]},
+  "token_boundaries": {"separators": ["\\a", "\\b", "\u009b31m", "\u001b[31!m", "\u001b[31~", "\u001b[31_", "\\u001b[1;32m", "\\x1b[32m", "\\e[31!m", "\\033[32m", "%2520", "%u000a", "\\U0000000A", "\\n", "\\t", "\\r", "\\f", "\\v", "%22", "%27", "%0A", "%20", "%5D", "\\u000a", "\\x0a", "\u001b[31m", "\u001b[38;5;202m", "\u001b[m"], "tokens": [["password=", ["example-value"]], ["token=", ["example-value"]], ["key=", ["Ab3dE6gH9jK2mN5pQ8sT1vW4"]], ["", ["sk\u002d", "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"]], ["", ["ghp\u005f", "FFFFFFFFFFFFFFFFFFFF"]], ["", ["Bearer ", "FFFFFFFFFFFFFFFF"]], ["", ["eyJFFFFFFFF.GGGGGGGG.HHHHHHHH"]], ["", ["AKI\u0041", "FFFFFFFFFFFFFFFF"]], ["", ["mp_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"]], ["", ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"]], ["", ["GOCSPX\u002d", "FFFFFFFFFFFFFFFFFFFF"]]]},
   "cases": [
     {"id": "private-unclosed-to-end", "input": "before <private>hidden fixture\nrest of the text", "must_remove": ["hidden fixture", "rest of the text"], "must_keep": ["before "], "expect": "before [PRIVATE]", "client_pending": "kairos-mem"},
     {"id": "private-unclosed-only-tag", "input": "<private>hidden fixture", "must_remove": ["hidden fixture"], "must_keep": [], "expect": "[PRIVATE]", "client_pending": "kairos-mem"},
@@ -467,6 +467,16 @@
       "must_keep": [],
       "expect": "[REDACTED]"
     },
+    {"id": "kinv", "input": "before kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_- after", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": ["before ", " after"], "expect": "before [REDACTED] after"},
+    {"id": "kinv-invitation-link", "input": "Link: https://kairos.example.com/app/invite#kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-\nnext line", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": ["Link: https://kairos.example.com/app/invite#", "\nnext line"], "expect": "Link: https://kairos.example.com/app/invite#[REDACTED]\nnext line"},
+    {"id": "kinv-invitation-link-markdown", "input": "[join](https://kairos.example.com/app/invite#kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-).", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": ["[join](https://kairos.example.com/app/invite#", ")."], "expect": "[join](https://kairos.example.com/app/invite#[REDACTED])."},
+    {"id": "kinv-invitation-link-json", "input": "{\"url\":\"https://kairos.example.com/app/invite#kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-\"}", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": [], "expect": "{\"url\":\"https://kairos.example.com/app/invite#[REDACTED]\"}"},
+    {"id": "kinv-json-key", "input": "{\"kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-\":1}", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": [], "expect": "{\"[REDACTED]\":1}"},
+    {"id": "kinv-invitation-link-percent-encoded", "input": "next=https%3A%2F%2Fkairos.example.com%2Fapp%2Finvite%23kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-", "must_remove": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": [], "expect": "next=https%3A%2F%2Fkairos.example.com%2Fapp%2Finvite%23[REDACTED]"},
+    {"id": "kinv-short", "input": "kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", "must_remove": [], "must_keep": ["kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"], "expect": "kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"},
+    {"id": "kinv-word-boundary", "input": "prefix_kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-", "must_remove": [], "must_keep": ["prefix_kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"], "expect": "prefix_kinv_FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF_-"},
+    {"id": "google-client-secret", "input": "before GOCSPX\u002dFFFFFFFFFFFFFFFFFFFF_- after", "must_remove": ["GOCSPX\u002dFFFFFFFFFFFFFFFFFFFF_-"], "must_keep": ["before ", " after"], "expect": "before [REDACTED] after"},
+    {"id": "google-client-secret-short", "input": "GOCSPX\u002dFFFFFFFFFFFFFFFFFFF", "must_remove": [], "must_keep": ["GOCSPX\u002dFFFFFFFFFFFFFFFFFFF"], "expect": "GOCSPX\u002dFFFFFFFFFFFFFFFFFFF"},
     {
       "id": "gitlab-urlsafe",
       "input": "glpat\u002dFFFFFFFFFFFFFFFF_-FF",
