@@ -167,7 +167,7 @@ The package carries an adapter for OpenCode 1, not tested in that version. If yo
 
 ## Cursor
 
-The documentation of Cursor now also calls it Grok Build, and its main window, Agents Window.
+The documentation of Cursor now also calls it Grok Build.
 
 ### Install
 
@@ -183,8 +183,9 @@ kairos-mem setup --client cursor --yes
 
 It adds three hooks to `~/.cursor/hooks.json`. Cursor reads the file again by itself; if the hooks do not appear in the **Hooks** tab of **Customize**, restart it. Run `setup` inside your project: if it is linked to Kairos, it also registers [the Kairos MCP server](sync.md#the-kairos-tools-in-the-agent-mcp).
 
-- **If you also use Claude Code:** Cursor runs the hooks of `~/.claude/settings.json` too, unless you turn off **Include Third-Party Plugins, Skills, and Other Configs** in its settings. kairos-mem notices it and counts each prompt once.
-- **Where it does not work:** in the cloud agents, which do not read `~/.cursor`, nor in the Terminal UI (`grok`), which has other hooks.
+- **If you also use Claude Code:** Cursor runs the hooks of `~/.claude/settings.json` too, unless you turn off **Include Third-Party Plugins, Skills, and Other Configs** in its settings. kairos-mem notices it and counts each prompt once. On Windows, do not count on those hooks alone: PowerShell does not accept the way they are written.
+- **On Windows, check your accents:** Cursor passes the prompts through PowerShell. The command that `setup` registers keeps the accents in the ways we could test, but not in a real Cursor. If an entry shows `??` instead of an accent, [tell us](https://github.com/daycry/kairos-mem/issues).
+- **Where it does not capture:** in the cloud agents of Cursor, which do not read `~/.cursor`, nor in the Terminal UI (`grok`), which has other hooks.
 - **The skills** `kairos-memory` and `kairos-setup` are not installed this way.
 
 The repository also has the manifest of a Cursor plugin, with the hooks and the skills, for a team marketplace. It is not in the public marketplace of Cursor.

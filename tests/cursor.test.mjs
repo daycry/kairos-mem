@@ -76,6 +76,8 @@ describe('the hooks', () => {
     assert.match(answer.additional_context, /We decided to use SQLite for the cache/);
     const text = stateFiles().map(name => readFileSync(name, 'utf8')).join('\n');
     assert.match(text, /"runtime":"cursor"/);
+    const found = await finish(spawn(process.execPath, [BIN, 'memory', 'journal', 'select', '--runtime', 'cursor'], { cwd: repo, env: childEnv() }), '');
+    assert.deepEqual([found.code, /SQLite/.test(found.out)], [0, true]);
     assert.doesNotMatch(text, /someone@example\.com|conv-1\.jsonl/);
   });
 
@@ -112,6 +114,11 @@ describe('the hooks', () => {
     assert.equal(existsSync(journalDirs(repo, env).queue), false);
   });
 
+  test('a start from the plugin is recorded as such', async () => {
+    await hook('SessionStart', start(), { extra: { CURSOR_PLUGIN_ROOT: join(BIN, '..', '..') } });
+    assert.match(readFileSync(join(home, '.kairos', 'install.json'), 'utf8'), /"plugin"/);
+  });
+
   test('CURSOR_PROJECT_DIR comes first, and a BOM before the JSON is ignored', async () => {
     const body = '\uFEFF' + JSON.stringify({ ...turn('We decided D.'), workspace_roots: [elsewhere] }) + '\r\n';
     assert.deepEqual(await hook('UserPromptSubmit', body, { extra: { CURSOR_PROJECT_DIR: repo } }), QUIET);
@@ -119,17 +126,34 @@ describe('the hooks', () => {
   });
 
   test('the registered command runs in the shell that Cursor uses, from a path with spaces and quotes', async () => {
-    const folder = join(home, "it's a $HOME copy");
+    const folder = join(home, "it's O’Brien's $HOME copy");
     for (const name of ['bin', 'lib', 'vendor', 'contracts', 'package.json']) cpSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(folder, name), { recursive: true });
     // In sh the path goes in double quotes, as in the other clients, so there only the spaces and the quote.
     const bin = join(WINDOWS ? folder : join(home, "it's a copy"), 'bin', 'kairos-mem.mjs');
     if (!WINDOWS) cpSync(folder, join(home, "it's a copy"), { recursive: true });
     const command = cursorCommand('UserPromptSubmit', { bin });
-    const child = WINDOWS ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$input | ${command}`], { cwd: elsewhere, env: childEnv() })
-      : spawn('/bin/sh', ['-c', command], { cwd: elsewhere, env: childEnv() });
-    assert.deepEqual(await finish(child, turn('We decided E.')), QUIET);
-    assert.deepEqual(turns().map(record => record.decisiones), [['We decided E.']]);
+    const said = 'La decisión: usar SQLite en la caché.';
+    // On Windows, both ways of giving it the event: a pipe of PowerShell, and the input of the shell itself.
+    const file = join(home, 'event.json');
+    writeFileSync(file, JSON.stringify(turn(said, 'gen-1')));
+    const shells = WINDOWS ? [`Get-Content -Raw -Encoding UTF8 '${file}' | ${command}`, command] : [command];
+    for (const [index, line] of shells.entries()) {
+      const child = WINDOWS ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', line], { cwd: elsewhere, env: childEnv() })
+        : spawn('/bin/sh', ['-c', line], { cwd: elsewhere, env: childEnv() });
+      assert.deepEqual(await finish(child, turn(said, `gen-${shells.length - 1 + index}`)), QUIET);
+    }
+    assert.deepEqual(turns().map(record => record.decisiones), shells.map(() => [said]));
   });
+});
+
+test('the project: the first folder that is one, and only an absolute path', () => {
+  const root = roots => fromCursor(base({ workspace_roots: roots }), {}).root;
+  assert.deepEqual([root([elsewhere, repo]), root([elsewhere]), root(['.', '..']), root([7, null, repo])], [repo, elsewhere, null, repo]);
+  // Capture off is an answer of that project: the next one does not take its place.
+  const off = join(home, 'off');
+  mkdirSync(join(off, '.kairos'), { recursive: true });
+  writeFileSync(join(off, '.kairos', 'project.json'), JSON.stringify({ schema: 1, capture: 'off' }));
+  assert.equal(root([off, repo]), off);
 });
 
 test('the project: a path of a file address is accepted on Windows', () => {
@@ -166,16 +190,18 @@ describe('setup --client cursor', () => {
     assert.deepEqual([data.version, Object.keys(data.hooks)], [1, Object.keys(CURSOR_EVENTS)]);
     assert.equal(mergeCursorHooks(created.text, { bin }).action, 'unchanged');
     const mine = { command: './audit.sh', loop_limit: 3 };
-    const before = JSON.stringify({ version: 1, other: true, hooks: { stop: [mine], sessionStart: [mine, ...data.hooks.sessionStart] } });
+    assert.deepEqual(Object.values(data.hooks).map(([hook]) => hook.timeout), [30, 15, 30]);
+    const [own] = data.hooks.sessionStart;
+    const before = '\uFEFF' + JSON.stringify({ version: 1, other: true, hooks: { stop: [mine], sessionStart: [{ ...own, timeout: 60 }, mine, own] } });
     const after = JSON.parse(mergeCursorHooks(before, { bin: '/new/kairos-mem.mjs' }).text);
-    assert.deepEqual([after.other, after.hooks.stop, after.hooks.sessionStart.length, after.hooks.sessionStart[0]], [true, [mine], 2, mine]);
-    assert.match(after.hooks.sessionStart[1].command, /\/new\/kairos-mem\.mjs/);
+    assert.deepEqual([after.other, after.hooks.stop, after.hooks.sessionStart.length, after.hooks.sessionStart[0].timeout, after.hooks.sessionStart[1]], [true, [mine], 2, 60, mine]);
+    assert.match(after.hooks.sessionStart[0].command, /\/new\/kairos-mem\.mjs/);
     for (const text of ['// x\n{}', '[]', '{"hooks":[]}', '{"hooks":{"sessionStart":{}}}']) usage(() => mergeCursorHooks(text, { bin }));
   });
 
   test('the command: a call with single quotes on Windows, as the others elsewhere', () => {
-    assert.equal(cursorCommand('SessionEnd', { node: "C:\\it's\\node.exe", bin: 'C:\\a b\\kairos-mem.mjs', platform: 'win32' }),
-      "& 'C:\\it''s\\node.exe' 'C:\\a b\\kairos-mem.mjs' hook --runtime cursor --event SessionEnd");
+    assert.ok(cursorCommand('SessionEnd', { node: "C:\\it's\\node.exe", bin: 'C:\\O’B\\kairos-mem.mjs', platform: 'win32' })
+      .includes("{ & 'C:\\it''s\\node.exe' 'C:\\O’’B\\kairos-mem.mjs' hook --runtime cursor --event SessionEnd }"));
     assert.equal(cursorCommand('SessionEnd', { node: '/n', bin, platform: 'linux' }), `"/n" "${bin}" hook --runtime cursor --event SessionEnd`);
     for (const platform of ['win32', 'linux']) {
       const { text } = mergeCursorHooks(null, { bin, platform });
@@ -203,5 +229,16 @@ describe('setup --client cursor', () => {
     applyRegistration(planRegistration(['cursor'], 'https://kairos.example.com', { env, bin }));
     assert.deepEqual(readdirSync(join(home, '.cursor')).sort(), ['hooks.json', 'mcp.json']);
     assert.deepEqual(planRegistration(['cursor'], 'https://kairos.example.com', { env, bin }).changes, []);
+    const [change] = planRegistration(['cursor'], 'https://kairos.example.com', { env, bin, profile: true }).changes;
+    assert.deepEqual(JSON.parse(change.after).mcpServers.kairos.headers, { 'X-Kairos-Tool-Profile': 'agent' });
+  });
+
+  test('a file of Cursor that needs the user stops --client cursor, but not all', () => {
+    mkdirSync(join(home, '.cursor'));
+    writeFileSync(join(home, '.cursor', 'mcp.json'), '{ // mine\n}');
+    usage(() => planRegistration(['cursor'], 'https://kairos.example.com', { env, bin }));
+    const { changes, steps } = planRegistration(['cursor'], 'https://kairos.example.com', { env, bin, all: true });
+    assert.deepEqual(changes.map(change => change.path), [join(home, '.cursor', 'hooks.json')]);
+    assert.ok(steps.some(step => step.startsWith('Cursor:') && step.includes('mcp.json')));
   });
 });

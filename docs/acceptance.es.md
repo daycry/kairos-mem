@@ -22,7 +22,7 @@ Todavía no se ha ejecutado en un Cursor real, y necesita una cuenta de Cursor. 
 1. `kairos-mem setup --client cursor --yes`. La pestaña **Hooks** de **Customize** muestra los tres hooks.
 2. Escribe un mensaje con una decisión, cierra la conversación y abre otra: el agente conoce la decisión. Si no, `kairos-mem memory journal latest` dice si lo que falla es la captura o el contexto.
 3. En Windows, comprueba que una decisión con acentos se guarda bien.
-4. Con los hooks de kairos-mem también en `~/.claude/settings.json`, `kairos-mem memory journal latest` cuenta cada mensaje una sola vez.
+4. En macOS o Linux, con los hooks de kairos-mem también en `~/.claude/settings.json` (en Windows esos hooks no se ejecutan en Cursor, así que no probaría nada): `kairos-mem memory journal latest` cuenta cada mensaje una sola vez.
 5. Con un Kairos que tenga el inicio de sesión para clientes: `kairos` conecta en los servidores MCP de **Customize**.
 
 ## 3. Claude Code con custom-agents 5.0.0

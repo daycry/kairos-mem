@@ -192,7 +192,7 @@ Están aquí en español; `doctor` los escribe en [tu idioma](configuration.es.m
 | `Kairos: MOTIVO. Activa la captura del proyecto en Kairos. …` | El proyecto tiene la captura apagada en Kairos | Pide a quien lo administra que la active. Las entradas esperan |
 | `N entrada(s) rechazada(s) por Kairos: MOTIVO. …` | Kairos las rechazó de forma definitiva | Corrige el motivo y ejecuta `kairos-mem sync --retry-rejected` |
 | `N conflicto(s) de sincronización: …` | Cambiaron aquí y en el portal | [Resuélvelos](sync.es.md#conflictos) |
-| `la última sincronización se detuvo (CÓDIGO): …` | Falló la red, el servidor o la sesión | Con `expired` o `not_logged_in`, inicia sesión. Con otro código se reintenta sola |
+| `la última sincronización se detuvo (CÓDIGO): …` | Falló la red, el servidor o la sesión | Con `expired`, `not_logged_in` o `insufficient_scope`, ejecuta `kairos-mem login`; con el último, dale escritura en el proyecto. Con otro código se reintenta sola |
 | `N edición(es) con estado unknown. …` | Kairos no encuentra esas entradas o no te deja verlas | Revisa el permiso `read`, inicia sesión y sincroniza |
 | `N edición(es) pendiente(s). Kairos no puede devolver su estado: …` | La entrada es demasiado grande para la respuesta del servidor | Actualiza el servidor de Kairos, o resuélvelo en el portal |
 | `Falta permiso de lectura en el proyecto o en el token. …` | No se pueden comprobar las ediciones de entradas ya subidas | Pide `read` en el proyecto e inicia sesión |

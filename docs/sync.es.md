@@ -54,13 +54,17 @@ kairos-mem login --device
 
 Muestra una dirección y un código, que apruebas en cualquier dispositivo. Aprueba solo un código que hayas pedido tú.
 
+### Volver a iniciar sesión
+
+Ejecuta otra vez `kairos-mem login` cuando la sesión caduque, o para cambiar a qué llega. La sesión nueva sustituye a la anterior, que se revoca en Kairos. Si no se pudo revocar, `login` te avisa y responde `"previous_revoked":false`: revócala en el portal de Kairos.
+
 ### Solo lectura
 
 ```sh
 kairos-mem login --scope read
 ```
 
-Puedes buscar en Kairos, pero la sincronización no puede subir. Por defecto es lectura y escritura. Si cambias de idea, ejecuta otra vez `kairos-mem login` y después `kairos-mem sync --retry-rejected`.
+Puedes buscar en Kairos, pero la sincronización no puede subir. Por defecto es lectura y escritura. Si cambias de idea, ejecuta otra vez `kairos-mem login`: lo que estaba esperando sube.
 
 ### Cerrar la sesión
 
@@ -124,6 +128,8 @@ Si el servidor lo admite, la sincronización trae la validación, la sustitució
 
 Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
 
+También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
+
 `kairos-mem doctor` dice cuántos hay y los ids de los cinco primeros.
 
 Mira tu versión:
@@ -143,13 +149,16 @@ Elige una de las dos:
 
 ## Entradas rechazadas
 
-Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcada como rechazada, y **no** se intenta otra vez sola. `doctor` muestra el motivo. Corrige la causa, por ejemplo el permiso en el proyecto, y ejecuta:
+Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcada como rechazada, y **no** se intenta otra vez sola. `doctor` muestra el motivo. Corrige la causa y ejecuta:
 
 ```sh
 kairos-mem sync --retry-rejected
 ```
 
-El rechazo por tener la captura apagada en Kairos es distinto: las entradas siguen pendientes y suben solas cuando se activa.
+En dos casos las entradas no tienen nada malo, así que quedan pendientes y suben solas más tarde:
+
+- La captura del proyecto está apagada en Kairos, hasta que se active.
+- Tu sesión no puede escribir en el proyecto, o no llega a él. `stopped` dice `insufficient_scope`. Ejecuta `kairos-mem login` y dale escritura en el proyecto.
 
 ## En CI
 

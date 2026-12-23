@@ -192,7 +192,7 @@ They are here in English; `doctor` writes them in [your language](configuration.
 | `Kairos: REASON. Turn on the capture of the project in Kairos. …` | The project has capture off in Kairos | Ask whoever manages it to turn it on. The entries wait |
 | `N entries rejected by Kairos: REASON. …` | Kairos refused them for good | Fix the reason and run `kairos-mem sync --retry-rejected` |
 | `N sync conflict(s) (…): …` | They changed here and in the portal | [Resolve them](sync.md#conflicts) |
-| `the last synchronisation stopped (CODE): …` | The network, the server or the session failed | With `expired` or `not_logged_in`, log in. With another code, it is retried by itself |
+| `the last synchronisation stopped (CODE): …` | The network, the server or the session failed | With `expired`, `not_logged_in` or `insufficient_scope`, run `kairos-mem login`; with the last one, give it writing on the project. With another code, it is retried by itself |
 | `N edit(s) in state unknown. …` | Kairos does not find those entries or does not let you see them | Check the `read` permission, log in and sync |
 | `N pending edit(s). Kairos cannot return their state: …` | The entry is too large for the answer of the server | Update the Kairos server, or solve it in the portal |
 | `The project or the token lacks the read permission. …` | The edits of entries already uploaded cannot be checked | Ask for `read` in the project and log in |

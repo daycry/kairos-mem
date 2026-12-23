@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { checkVendor } from '../scripts/vendor-kairos.mjs';
 import { checkContents } from '../scripts/release-check.mjs';
 import { releaseNotes } from '../scripts/release-notes.mjs';
-import { CURSOR_EVENTS } from '../lib/register.mjs';
+import { CURSOR_EVENTS, CURSOR_TIMEOUTS } from '../lib/register.mjs';
 import { tmpdir } from 'node:os';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +98,7 @@ test('Cursor gets the same three events under its own names, with a path every s
   assert.deepEqual(Object.keys(hooks), Object.keys(CURSOR_EVENTS));
   for (const [name, entries] of Object.entries(hooks)) {
     assert.deepEqual(entries.map(hook => hook.command), [`node ./bin/kairos-mem.mjs hook --runtime cursor --event ${CURSOR_EVENTS[name]}`]);
-    assert.ok(entries[0].timeout > 0 && entries[0].timeout <= 30, name);
+    assert.equal(entries[0].timeout, CURSOR_TIMEOUTS[CURSOR_EVENTS[name]]);
   }
 });
 

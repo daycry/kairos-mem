@@ -51,9 +51,9 @@ No hay procesos aparte: el plugin corre dentro de OpenCode.
 |---|---|---|
 | `sessionStart` | `SessionStart`. Cursor no lo espera, así que el contexto podría llegar después del primer mensaje | 30 s |
 | `beforeSubmitPrompt` | `UserPromptSubmit`. Cursor lo espera | 15 s |
-| `sessionEnd` | `SessionEnd` | 5 s |
+| `sessionEnd` | `SessionEnd`. Cursor no lo espera | 30 s |
 
-- El proyecto es el que Cursor indica en el evento. Si no indica ninguno, no se captura nada.
+- El proyecto es el que Cursor indica en el evento. Con varias carpetas abiertas, es la primera que sea un proyecto, aunque estés trabajando en otra. Si no indica ninguno, no se captura nada.
 - Cursor envía tu dirección de correo y la ruta de la transcripción. kairos-mem no guarda ninguna de las dos, y no lee la transcripción.
 - Para contar un evento una sola vez cuando lo traen dos hooks, deja un fichero vacío durante un día en la carpeta `cursor` de su carpeta de estado. El nombre del fichero es un hash.
 

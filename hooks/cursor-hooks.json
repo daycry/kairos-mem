@@ -16,7 +16,7 @@
     "sessionEnd": [
       {
         "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event SessionEnd",
-        "timeout": 5
+        "timeout": 30
       }
     ]
   }

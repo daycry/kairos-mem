@@ -22,7 +22,7 @@ It has not run in a real Cursor yet, and it needs an account of Cursor. In a tes
 1. `kairos-mem setup --client cursor --yes`. The **Hooks** tab of **Customize** shows the three hooks.
 2. Write a prompt with a decision, close the conversation and open another one: the agent knows the decision. If it does not, `kairos-mem memory journal latest` tells whether what failed is the capture or the context.
 3. On Windows, check that a decision with accents is stored well.
-4. With the hooks of kairos-mem in `~/.claude/settings.json` too, `kairos-mem memory journal latest` counts each prompt once.
+4. On macOS or Linux, with the hooks of kairos-mem in `~/.claude/settings.json` too (on Windows those hooks do not run in Cursor, so it would prove nothing): `kairos-mem memory journal latest` counts each prompt once.
 5. With a Kairos that has the login for clients: `kairos` connects in the MCP servers of **Customize**.
 
 ## 3. Claude Code with custom-agents 5.0.0

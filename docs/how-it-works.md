@@ -51,9 +51,9 @@ There are no separate processes: the plugin runs inside OpenCode.
 |---|---|---|
 | `sessionStart` | `SessionStart`. Cursor does not wait for it, so the context could arrive after the first prompt | 30 s |
 | `beforeSubmitPrompt` | `UserPromptSubmit`. Cursor waits for it | 15 s |
-| `sessionEnd` | `SessionEnd` | 5 s |
+| `sessionEnd` | `SessionEnd`. Cursor does not wait for it | 30 s |
 
-- The project is the one Cursor names in the event. If it names none, nothing is captured.
+- The project is the one Cursor names in the event. With several folders open, it is the first one that is a project, also if you are working in another. If it names none, nothing is captured.
 - Cursor sends your email address and the path of the transcript. kairos-mem stores neither, and does not read the transcript.
 - To count an event once when two hooks bring it, it leaves an empty file for a day in the folder `cursor` of its state folder. The name of the file is a hash.
 

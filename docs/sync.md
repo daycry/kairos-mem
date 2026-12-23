@@ -54,13 +54,17 @@ kairos-mem login --device
 
 It shows an address and a code, which you approve on any device. Approve only a code that you asked for.
 
+### Log in again
+
+Run `kairos-mem login` again when the session expires, or to change what it reaches. The new session replaces the previous one, which is revoked in Kairos. If it could not be revoked, `login` warns you and answers `"previous_revoked":false`: revoke it in the Kairos portal.
+
 ### Read only
 
 ```sh
 kairos-mem login --scope read
 ```
 
-You can search in Kairos, but the sync cannot upload. The default is read and write. If you change your mind, run `kairos-mem login` again and then `kairos-mem sync --retry-rejected`.
+You can search in Kairos, but the sync cannot upload. The default is read and write. If you change your mind, run `kairos-mem login` again: what was waiting goes up.
 
 ### Log out
 
@@ -124,6 +128,8 @@ If the server supports it, the sync brings the validation, replacement and delet
 
 There is a conflict when you change an entry here and it also changed in the portal. That entry stops syncing until you choose; the rest goes on.
 
+There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
+
 `kairos-mem doctor` says how many there are and the ids of the first five.
 
 Look at your version:
@@ -143,13 +149,16 @@ Choose one of the two:
 
 ## Rejected entries
 
-If Kairos refuses an entry for good, it stays on your computer, marked as rejected, and is **not** tried again by itself. `doctor` shows the reason. Fix the cause, for example the permission in the project, and run:
+If Kairos refuses an entry for good, it stays on your computer, marked as rejected, and is **not** tried again by itself. `doctor` shows the reason. Fix the cause and run:
 
 ```sh
 kairos-mem sync --retry-rejected
 ```
 
-The refusal because of the capture being off in Kairos is different: the entries stay pending and go up by themselves when it is turned on.
+In two cases nothing is wrong with the entries, so they stay pending and go up by themselves later:
+
+- The capture of the project is off in Kairos, until it is turned on.
+- Your session cannot write in the project, or does not reach it. `stopped` says `insufficient_scope`. Run `kairos-mem login` and give it writing on the project.
 
 ## In CI
 

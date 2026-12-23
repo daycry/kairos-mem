@@ -116,7 +116,7 @@ Opens a session with Kairos. See the [steps](sync.md#2-log-in).
 {"status":"logged_in","resource":"https://kairos.example.com","expires_at":"2027-03-22T21:27:11Z","scope":"read write","project":{"project_id":"my-project","permissions":["read","write","publish","validate"]}}
 ```
 
-`"auth_me":"unavailable"` means that the session is open, but the permissions could not be read.
+`"auth_me":"unavailable"` means that the session is open, but the permissions could not be read. `previous_revoked` appears if there was another session: `true` if Kairos revoked it, `false` if it is still open there.
 
 ## logout
 
