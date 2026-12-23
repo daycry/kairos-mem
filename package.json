@@ -1,6 +1,6 @@
 {
   "name": "@daycry/kairos-mem",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
   "type": "module",
   "license": "MIT",

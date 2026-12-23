@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.4.2
 
 - `kairos-mem login` dice al momento que un servidor de Kairos aún no tiene este inicio de sesión, como ocurre con Kairos 0.6.0. Hasta ahora abría una página que no existe y esperaba 10 minutos. La documentación también lo dice, y la guía para actualizar desde el 0.4.x pide no revocar la clave antigua antes de que el inicio de sesión funcione.
 

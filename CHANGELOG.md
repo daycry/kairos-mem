@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 - `kairos-mem login` says at once that a Kairos server does not have this login yet, as with Kairos 0.6.0. Until now it opened a page that does not exist and waited 10 minutes. The documentation says it too, and the guide to upgrade from 0.4.x says not to revoke the old key before the login works.
 

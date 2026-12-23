@@ -77,7 +77,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.4.1 · 1 warning(s)
+kairos-mem 1.4.2 · 1 warning(s)
 project: /home/ana/shop · capture summary · context auto · my-project at https://kairos.example.com
 login: active until 2027-03-22T21:27:11Z
 memory: 3 entries, the last one of 2026-12-22
