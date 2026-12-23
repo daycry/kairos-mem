@@ -77,7 +77,7 @@ Cada sesión tiene una entrada. Si reanudas una sesión, su entrada crece. Conti
 - la fecha, el cliente, el id de la sesión y el motivo del cierre;
 - el número de mensajes;
 - las decisiones y los pendientes;
-- el asunto y el id corto de hasta 10 commits, del reflog de la carpeta de trabajo. Son los hechos allí entre el primer mensaje y el cierre, aunque los haya hecho otra sesión. Lo que trae un `git pull` no cuenta;
+- el asunto y el id corto de hasta 10 commits, del reflog de la carpeta de trabajo. Son los hechos allí entre el primer mensaje y el cierre, aunque los haya hecho otra sesión. Lo que trae un `git pull` no cuenta. No se guarda ninguno si esa carpeta ya no está o es de otro repositorio, y uno deshecho después con `git reset` sigue en la lista;
 - hasta 10 rutas de ficheros: primero las de los commits, y después las que tienen cambios sin confirmar, de `git status`. Estas últimas son las del árbol de trabajo cuando se procesa el cierre, aunque las haya cambiado otra sesión;
 - datos que otro plugin añade con un [enriquecedor](../contracts/memory/v1/README.es.md#extensión-enriquecedores-enricher-1), como las tareas que cambiaron.
 

@@ -329,7 +329,8 @@ kairos-mem memory import memory.jsonl
 - Sin `--out`, `export` escribe en la salida estándar. Nunca sustituye un fichero. No lo versiones: [no está cifrado](privacy.es.md#copiar-la-memoria-a-un-fichero).
 - `import` aplica el cambio al momento. Conserva ids, fechas y curación, deja como está lo que ya había, y no añade nada si el fichero está dañado o incompleto.
 - Las sesiones que siguen en la cola no están en el fichero. Ejecuta antes `kairos-mem memory journal replay`.
-- Lo que ya estaba en Kairos no se vuelve a enviar si los dos equipos usan el mismo proyecto. En otro proyecto, todo sube como nuevo.
+- Lo que ya estaba en Kairos no se vuelve a enviar si los dos equipos usan el mismo proyecto. En otro proyecto, todo sube como nuevo, salvo lo que se borró en el portal de Kairos: eso no se importa.
+- Las decisiones sobre [candidatas](#memory-candidates) no están en el fichero.
 
 ### memory candidates
 

@@ -1,11 +1,12 @@
 // setup --join, memory export and memory import: the memory changes place without losing anything.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { journalDirs, sessionSource } from '../lib/journal/paths.mjs';
 import { ContractError } from '../lib/errors.mjs';
+import { ackCandidate, allCandidates } from '../lib/memory/curation.mjs';
 import { eventOf } from '../lib/memory/sync.mjs';
 import { exportFile, importFile } from '../lib/memory/transfer.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
@@ -131,4 +132,68 @@ test('a file that is not whole is refused before anything is added', () => {
   }
   usage(() => importFile(store(), join(home, 'missing')), /cannot read/);
   assert.equal(store().index().size, 0);
+});
+
+test('the join keeps the dates of the queue, the files it does not know and the decisions on candidates', () => {
+  const text = 'Decidimos usar siempre consultas preparadas para la base de datos del proyecto.';
+  session('c1', text); session('c2', text);
+  const [candidate] = allCandidates(store()).items ?? allCandidates(store());
+  ackCandidate(store(), { fingerprint: candidate.fingerprint, decision: 'rejected' });
+  const dirs = journalDirs(repo, env), old = new Date(Date.now() - 10 * 86400000);
+  for (const [folder, name] of [['prompts', 's9.log'], ['queue/processing', 'e2.json.claiming'], ['queue', 'extra.txt'], ['queue', '.tmp-1']]) {
+    mkdirSync(join(dirs.base, folder), { recursive: true });
+    writeFileSync(join(dirs.base, folder, name), '{"id":"aa"}\n');
+    utimesSync(join(dirs.base, folder, name), old, old);
+  }
+  link();
+  applySetup(planSetup(repo, { join: true }, { env }), { env });
+  const linked = journalDirs(repo, env);
+  assert.ok(Math.abs(statSync(join(linked.prompts, 's9.log')).mtimeMs - old.getTime()) < 2000);
+  assert.ok(existsSync(join(linked.queue, 'processing', 'e2.json.claiming')));
+  assert.ok(existsSync(join(dirs.queue, 'extra.txt')), 'what is not known is not deleted');
+  assert.equal(existsSync(join(dirs.prompts, 's9.log')), false);
+  assert.match(readFileSync(join(store().dir, 'candidates-ack.json'), 'utf8'), /rejected/);
+});
+
+test('--join is seen also when the address is written in another way, and links before it moves', () => {
+  note('a');
+  link();
+  const plan = planSetup(repo, { url: 'https://K.example.com/', project: 'p', join: true }, { env });
+  assert.ok(plan.changes.some(change => change.action === 'join'));
+  assert.deepEqual(applySetup(plan, { env }).joined, { added: 1, already: 0 });
+});
+
+test('an import never brings back what was deleted in Kairos, nor sends what the file says', () => {
+  link();
+  const gone = note('gone'), cut = note('cut'), before = session('s1', 'Decidimos A.');
+  store().patch(gone.id, { sync: { state: 'synced', key: 'k', item_id: 'i', version: 1, remote_deleted: true } });
+  store().patch(cut.id, { sync: { state: 'uncertain', key: 'k2', item_id: 'i2', event: { payload: { content: 'password=Sup3rSecret99' } } } });
+  const file = join(home, 'copy.jsonl');
+  exportFile(store(), file);
+  // A second part of the same session, as a join leaves it.
+  const lines = readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const part = { ...lines.find(item => item.id === before.id), id: before.id.replace(/.$/, last => last === 'A' ? 'B' : 'A') };
+  part.source = { ...part.source, id: `${part.source.id}:${part.id}` };
+  writeFileSync(file, [{ ...lines[0], entries: lines.length }, ...lines.slice(1), part].map(item => JSON.stringify(item)).join('\n') + '\n');
+  env = { LOCALAPPDATA: join(home, 'local2'), XDG_STATE_HOME: join(home, 'state2') };
+  importFile(store(), file);
+  assert.equal(store().get(gone.id).sync.remote_deleted, true);  // the same project: still marked
+  assert.deepEqual(store().get(cut.id).sync, { state: 'pending' });
+  repo = join(home, 'unlinked'); mkdirSync(join(repo, '.git'), { recursive: true });
+  assert.deepEqual(importFile(store(), file), { added: 3, already: 0, deleted_in_kairos: 1 });
+  const item = id => eventOf(store().get(id), { projectId: 'q', version: 1 }).event.item_id;
+  assert.notEqual(item(before.id), item(part.id));
+});
+
+test('an entry that is not valid is named, and one that grew when it was redacted comes in', () => {
+  const entry = note('a');
+  const file = join(home, 'copy.jsonl');
+  exportFile(store(), file);
+  const [head, line] = readFileSync(file, 'utf8').trim().split('\n');
+  const write = change => writeFileSync(file, `${head}\n${JSON.stringify({ ...JSON.parse(line), ...change })}\n`);
+  repo = join(home, 'other'); mkdirSync(join(repo, '.git'), { recursive: true });
+  write({ title: '' });
+  usage(() => importFile(store(), file), new RegExp(entry.id));
+  write({ body: 'x'.repeat(70000) });
+  assert.equal(importFile(store(), file).added, 1);
 });

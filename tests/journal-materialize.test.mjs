@@ -11,7 +11,7 @@ import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { recover, replay, retireState, validateEnvelope } from '../lib/journal/materialize.mjs';
-import { deterministicSummary, localDate, renderBody, sessionCommits, sessionSource } from '../lib/journal/entry.mjs';
+import { deterministicSummary, localDate, renderBody, sessionCommits, sessionSource, touchedFiles } from '../lib/journal/entry.mjs';
 import { openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
 
@@ -295,16 +295,70 @@ describe('the pieces', () => {
     assert.match(entry.body, /## Commits\n- `[0-9a-f]+` Add the parser of dates\n/);
   });
 
+  test('a commit subject is cleaned before it is cut, and does not empty the entry', () => {
+    const since = Date.now() - 60000;
+    for (const subject of ['Move the shop database to postgres://admin:hunter2secret@db.example.com/shop', 'Strip <private> blocks from the export', `Odd ${'\x1e'} subject`]) {
+      git('commit', '-q', '--allow-empty', '-m', subject);
+    }
+    git('revert', '--no-edit', 'HEAD~2'); git('commit', '-q', '--allow-empty', '-m', 'wip'); git('commit', '-q', '--allow-empty', '-m', 'wip');
+    git('config', 'log.showSignature', 'true');
+    const { commits, files } = sessionCommits(repo, { since, until: Date.now() + 1000 });
+    const text = JSON.stringify(commits) + deterministicSummary({ iniciativa: 'n/a', turnos: 1, decisiones: [], pendientes: [], ficheros: [], commits: commits.slice(1, 3) });
+    assert.doesNotMatch(text, /hunter2|<private>/);
+    assert.equal(commits.filter(item => item.titulo === 'wip').length, 2);
+    assert.deepEqual(files, ['README.md']);
+  });
+
+  test('a later close keeps the files of the commits; an amend of an earlier commit replaces it', async () => {
+    const past = Date.now() - 7200000;
+    capturePrompt({ session_id: 's1', prompt: 'Haz el cambio.' }, { root: repo, env, now: () => past });
+    writeFileSync(join(repo, 'a.mjs'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'Add a');
+    close(); await run();
+    const later = Date.now();
+    while (Math.floor(Date.now() / 1000) < Math.floor(later / 1000) + 1);
+    turn('Corrige el mensaje.');
+    const second = Date.now();
+    while (Math.floor(Date.now() / 1000) < Math.floor(second / 1000) + 2);
+    git('commit', '-q', '--amend', '-m', 'Add the module a');
+    close(); await run();
+    assert.deepEqual(entryOf().data.journal.commits.map(item => item.titulo).filter(item => item !== 'init'), ['Add the module a']);
+    assert.ok(entryOf().files.includes('a.mjs'));
+    turn('Nada más.'); close(); await run();
+    assert.ok(entryOf().files.includes('a.mjs'));
+  });
+
+  test('only the commits of a tree of the project count', async () => {
+    const past = Date.now() - 3600000;
+    const start = sid => capturePrompt({ session_id: sid, prompt: 'Decidimos X.', cwd: repo }, { root: repo, env, now: () => past });
+    const other = join(home, 'other'), linked = join(home, 'linked');
+    const commitIn = (dir, message) => { writeFileSync(join(dir, `${message}.txt`), 'x'); for (const args of [['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', message]]) spawnSync('git', ['-C', dir, ...args]); };
+    mkdirSync(other); spawnSync('git', ['-C', other, 'init', '-q']);
+    git('worktree', 'add', '-q', linked);
+    commitIn(other, 'secret-client'); commitIn(linked, 'in-worktree');
+    start('s1'); start('s2'); start('s3');
+    close('s1', { cwd: other }); close('s2', { cwd: linked }); close('s3', { cwd: join(home, 'gone') });
+    await run();
+    const titles = sid => (entryOf(sid).data.journal.commits ?? []).map(item => item.titulo);
+    assert.deepEqual([titles('s1'), titles('s2').includes('in-worktree'), titles('s3')], [[], true, []]);
+    assert.equal(JSON.stringify(entryOf('s1')).includes('secret-client'), false);
+  });
+
+  test('the changed files keep their real names, also after a rename', () => {
+    writeFileSync(join(repo, 'año nuevo.txt'), 'x');
+    git('mv', 'README.md', 'LÉEME.md');
+    assert.deepEqual(touchedFiles(repo).files.sort((a, b) => a.path.localeCompare(b.path)), [{ path: 'año nuevo.txt', change: '??' }, { path: 'LÉEME.md', change: 'R' }]);
+  });
+
   test('the commits read are only those of its time, without merges', () => {
-    const now = Date.now();
-    assert.deepEqual(sessionCommits(repo, { since: now + 60000, until: now + 120000 }), { commits: [], files: [] });
-    assert.deepEqual(sessionCommits(repo, { since: NaN, until: now }), { commits: [], files: [] });
+    const now = Date.now(), none = { commits: [], files: [], amends: false, warning: null };
+    assert.deepEqual(sessionCommits(repo, { since: now + 60000, until: now + 120000 }), none);
+    assert.deepEqual(sessionCommits(repo, { since: NaN, until: now }), none);
     assert.deepEqual(sessionCommits(repo, { since: now - 60000, until: now + 1000 }).commits.map(item => item.titulo), ['init']);
     git('checkout', '-q', '-b', 'side'); writeFileSync(join(repo, 'side.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'Side');
     git('checkout', '-q', '-'); writeFileSync(join(repo, 'main.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'Main');
     git('merge', '-q', '--no-ff', '--no-commit', 'side'); git('commit', '-q', '-m', 'Merge side');
     assert.deepEqual(sessionCommits(repo, { since: now - 60000, until: Date.now() + 1000 }).commits.map(item => item.titulo), ['init', 'Side', 'Main']);
-    assert.deepEqual(sessionCommits(home, { since: now - 60000, until: now }), { commits: [], files: [] });  // not a repository
+    assert.deepEqual(sessionCommits(home, { since: now - 60000, until: now }), none);  // not a repository
   });
 
   test('the date is the local date of captured_at', () => {

@@ -750,8 +750,7 @@ test('T33 D11 purge orphan log temporaries', async () => {
 });
 test('T33 D13 replay uses the envelope worktree', async () => {
   const other = join(home, 'other');
-  mkdirSync(other);
-  spawnSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore' });
+  git('worktree', 'add', '-q', other);
   writeFileSync(join(other, 'other.txt'), 'x');
   turn('Decidimos usar otro fichero.');
   turn('Queda revisarlo.');
