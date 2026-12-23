@@ -179,16 +179,18 @@ kairos-mem sync
 
 The sync does not need this. It lets the agent use the tools of Kairos directly. Each client does its own login. The plugin does not register the server; do it once.
 
+**Keep the final slash of `/mcp/`.** Without it, Kairos up to 0.6.0 sends the client to an `http` address. If your Kairos uses `https`, the client loses its credential on the way and does not connect. The versions of kairos-mem up to 1.4.2 registered the address without it: to correct it, [register the clients again](#correct-an-address-without-the-final-slash).
+
 Claude Code. Then type `/mcp` to log in:
 
 ```sh
-claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp/
 ```
 
 Codex:
 
 ```sh
-codex mcp add kairos --url https://kairos.example.com/mcp
+codex mcp add kairos --url https://kairos.example.com/mcp/
 ```
 
 ```sh
@@ -203,6 +205,20 @@ kairos-mem setup --client opencode --yes
 
 ```sh
 opencode mcp auth kairos
+```
+
+### Correct an address without the final slash
+
+In Codex and OpenCode, if `setup` registered it, repeat it inside the linked project, with `codex` or `opencode`. It corrects the address and keeps the rest of the entry:
+
+```sh
+kairos-mem setup --client codex --yes
+```
+
+If you added an API key to that entry, `setup` does not touch it: add the slash by hand. In Claude Code, remove the server and add it again with the command above:
+
+```sh
+claude mcp remove --scope user kairos
 ```
 
 ### The short list of tools
@@ -228,7 +244,7 @@ claude mcp remove --scope user kairos
 ```
 
 ```sh
-claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp --header "X-Kairos-Tool-Profile: agent"
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp/ --header "X-Kairos-Tool-Profile: agent"
 ```
 
 ## Unlink the project

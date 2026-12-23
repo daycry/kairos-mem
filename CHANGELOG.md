@@ -6,6 +6,7 @@
 
 - A token of `kairos-mem login` (`mpo_…`) that appears in a conversation or in a text is redacted. Until now, only the older keys (`mp_…`) were, unless something next to the token showed what it was. No released Kairos issues these tokens yet.
 - `kairos-mem login` uses the addresses that the server publishes, and only if they are of the same server. If Kairos knows itself by another address, it says which one at once instead of waiting 10 minutes.
+- `setup` and the documentation register the Kairos MCP as `<url>/mcp/`, with the final slash. Without it, a client could not connect to a Kairos up to 0.6.0 behind HTTPS. [How to correct a client already registered](docs/sync.md#correct-an-address-without-the-final-slash). The sync was not affected.
 - The guide to upgrade from 0.4.x says when its queue is empty, what to keep and which old file to delete.
 
 ## 1.4.2

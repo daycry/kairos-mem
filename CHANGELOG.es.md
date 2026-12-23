@@ -6,6 +6,7 @@
 
 - Un token de `kairos-mem login` (`mpo_…`) que aparece en una conversación o en un texto se oculta. Hasta ahora solo se ocultaban las claves antiguas (`mp_…`), salvo que algo junto al token indicara lo que era. Ninguna versión publicada de Kairos emite todavía estos tokens.
 - `kairos-mem login` usa las direcciones que publica el servidor, y solo si son del mismo servidor. Si Kairos se conoce por otra dirección, dice cuál al momento en vez de esperar 10 minutos.
+- `setup` y la documentación registran el MCP de Kairos como `<url>/mcp/`, con la barra final. Sin ella, un cliente no podía conectar con un Kairos hasta la 0.6.0 detrás de HTTPS. [Cómo corregir un cliente ya registrado](docs/sync.es.md#corregir-una-dirección-sin-la-barra-final). La sincronización no estaba afectada.
 - La guía para actualizar desde el 0.4.x dice cuándo está vacía su cola, qué conservar y qué fichero antiguo borrar.
 
 ## 1.4.2

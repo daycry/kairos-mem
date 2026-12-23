@@ -179,16 +179,18 @@ kairos-mem sync
 
 La sincronización no necesita esto. Sirve para que el agente use directamente las herramientas de Kairos. Cada cliente inicia su propia sesión. El plugin no registra el servidor; hazlo una vez.
 
+**Conserva la barra final de `/mcp/`.** Sin ella, Kairos hasta la 0.6.0 envía al cliente a una dirección `http`. Si tu Kairos usa `https`, el cliente pierde su credencial por el camino y no conecta. Las versiones de kairos-mem hasta la 1.4.2 registraban la dirección sin ella: para corregirla, [registra otra vez los clientes](#corregir-una-dirección-sin-la-barra-final).
+
 Claude Code. Después escribe `/mcp` para iniciar sesión:
 
 ```sh
-claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp/
 ```
 
 Codex:
 
 ```sh
-codex mcp add kairos --url https://kairos.example.com/mcp
+codex mcp add kairos --url https://kairos.example.com/mcp/
 ```
 
 ```sh
@@ -203,6 +205,20 @@ kairos-mem setup --client opencode --yes
 
 ```sh
 opencode mcp auth kairos
+```
+
+### Corregir una dirección sin la barra final
+
+En Codex y OpenCode, si la registró `setup`, repítelo dentro del proyecto enlazado, con `codex` o `opencode`. Corrige la dirección y conserva el resto de la entrada:
+
+```sh
+kairos-mem setup --client codex --yes
+```
+
+Si añadiste una clave de API a esa entrada, `setup` no la toca: pon la barra a mano. En Claude Code, quita el servidor y añádelo otra vez con el comando de arriba:
+
+```sh
+claude mcp remove --scope user kairos
 ```
 
 ### La lista corta de herramientas
@@ -228,7 +244,7 @@ claude mcp remove --scope user kairos
 ```
 
 ```sh
-claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp --header "X-Kairos-Tool-Profile: agent"
+claude mcp add --transport http --scope user kairos https://kairos.example.com/mcp/ --header "X-Kairos-Tool-Profile: agent"
 ```
 
 ## Desenlazar el proyecto

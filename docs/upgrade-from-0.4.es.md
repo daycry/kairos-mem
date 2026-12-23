@@ -12,7 +12,7 @@
 |---|---|
 | `kairos install` en cada proyecto: copia el runtime en `.kairos/runtime/`, escribe `.kairos/installation.json` y una clave `mp_` en fichero | Plugin (Claude Code, Codex u OpenCode) o el paquete `.tgz` de la release. El proyecto solo lleva `.kairos/project.json`, sin secretos |
 | La clave `mp_` en un fichero (`--key-file`) | `kairos-mem login`: OAuth con Google, sin claves que copiar. El token vive fuera del proyecto, en `~/.kairos/tokens/` |
-| El MCP por un puente stdio local con la clave | El MCP remoto de Kairos (`<url>/mcp`), con el OAuth propio de cada cliente |
+| El MCP por un puente stdio local con la clave | El MCP remoto de Kairos (`<url>/mcp/`), con el OAuth propio de cada cliente |
 | La captura va directa al servidor | Memoria **local primero**: se guarda, se busca y se inyecta sin cuenta. Con sesión, `kairos-mem sync` la sube, y los hooks la lanzan solos |
 | Herramientas `code_*` (tree-sitter) | Fuera de la 1.0 |
 

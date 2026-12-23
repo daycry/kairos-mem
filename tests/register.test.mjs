@@ -11,7 +11,7 @@ import { applyRegistration, hookCommand, mergeCodex, mergeHooks, mergeOpenCode, 
 import { ContractError } from '../lib/errors.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
-const URL_ = 'https://kairos.example.com/mcp';
+const URL_ = 'https://kairos.example.com/mcp/';
 const usage = fn => assert.throws(fn, error => error instanceof ContractError && error.code === 'usage');
 let home, env;
 
@@ -33,6 +33,30 @@ test('Codex: another kairos table is only replaced with --replace, and only that
   usage(() => mergeCodex(text, URL_));
   const replaced = mergeCodex(text, URL_, { replace: true }).text;
   assert.equal(replaced, `a = 1\n[mcp_servers.kairos]\nurl = "${URL_}"\n\n[mcp_servers.other]\nurl = "x"\n`);
+});
+
+test('an entry from before without the final slash gets it, and keeps the rest', () => {
+  const old = URL_.slice(0, -1), header = 'http_headers = { "X-Kairos-Tool-Profile" = "agent" }';
+  for (const newline of ['\n', '\r\n']) {
+    const text = ['a = 1', '[mcp_servers.kairos]', '# mine', `url = "${old}" # note`, header, '', '[mcp_servers.other]', `url = "${old}"`, ''].join(newline);
+    for (const profile of [false, true]) {
+      const merged = mergeCodex(text, URL_, { profile });
+      assert.deepEqual(merged, { text: text.replaceAll('\r\n', '\n').replace(`"${old}" # note`, `"${URL_}" # note`), action: 'update' });
+      assert.equal(mergeCodex(merged.text, URL_, { profile }).action, 'unchanged');
+    }
+  }
+  assert.equal(mergeCodex(`[mcp_servers.kairos]\nurl = "${old}"\n`, URL_, { profile: true }).text, `[mcp_servers.kairos]\nurl = "${URL_}"\n${header}\n`);
+  usage(() => mergeCodex(`[mcp_servers.kairos]\nurl = "${old}"\nbearer_token_env_var = "K"\n`, URL_));
+
+  const entry = { type: 'remote', url: old, enabled: false, oauth: { scope: 'read' } }, headers = { 'x-kairos-tool-profile': 'agent' };
+  for (const profile of [false, true]) for (const mine of [entry, { ...entry, headers }]) {
+    const merged = mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: mine } } }), URL_, { profile });
+    const wanted = { ...mine, url: URL_, ...(profile && !mine.headers ? { headers: { 'X-Kairos-Tool-Profile': 'agent' } } : {}) };
+    assert.deepEqual([merged.action, JSON.parse(merged.text).mcp.servers.kairos], ['update', wanted]);
+    assert.equal(mergeOpenCode(merged.text, URL_, { profile }).action, 'unchanged');
+  }
+  usage(() => mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: { ...entry, headers: { Authorization: 'x' } } } } }), URL_));
+  usage(() => mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: { ...entry, url: 'https://other.example.com/mcp' } } } }), URL_));
 });
 
 test('OpenCode: V2 servers by default, the older style when the file uses it, idempotent, no JSONC', () => {
