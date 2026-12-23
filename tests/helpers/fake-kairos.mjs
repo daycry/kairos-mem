@@ -42,6 +42,7 @@ export async function startFakeKairos() {
     initialize: () => null,
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
+    metadata: () => ({}),  // what this server publishes instead of its usual addresses
     devicePolls: 1,  // pending answers before the device code is approved
     expiresIn: 7776000,
   };
@@ -65,7 +66,8 @@ export async function startFakeKairos() {
       return send(200, { access_token: token, token_type: 'Bearer', expires_in: state.expiresIn, scope }); };
     if (request.method === 'GET' && url.pathname === '/.well-known/oauth-authorization-server') {
       const own = `http://127.0.0.1:${server.address().port}`;
-      return send(200, { issuer: own, authorization_endpoint: `${own}/oauth/authorize`, token_endpoint: `${own}/oauth/token`, code_challenge_methods_supported: ['S256'] });
+      return send(200, { issuer: own, authorization_endpoint: `${own}/oauth/authorize`, token_endpoint: `${own}/oauth/token`, revocation_endpoint: `${own}/oauth/revoke`,
+        device_authorization_endpoint: `${own}/oauth/device_authorization`, code_challenge_methods_supported: ['S256'], ...state.metadata(own) });
     }
     if (request.method === 'GET' && url.pathname === '/oauth/authorize') {
       const q = url.searchParams, redirect = q.get('redirect_uri') ?? '';
