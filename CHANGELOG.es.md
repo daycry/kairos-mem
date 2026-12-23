@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## 1.2.0 (sin publicar)
+## 1.2.0
 
 - El resumen de una sesión nombra sus commits. Hasta ahora, una sesión que había confirmado todo su trabajo parecía vacía y se podía descartar. Sus ficheros incluyen ahora los de los commits.
 - `memory search --file` encuentra también las entradas que nombran el fichero en su texto, con las decisiones primero. Acepta rutas absolutas.

@@ -2,7 +2,7 @@
 
 # Changelog
 
-## 1.2.0 (not released)
+## 1.2.0
 
 - The summary of a session names its commits. A session that committed all its work looked empty until now, and could be discarded. Its files now include those of the commits.
 - `memory search --file` also finds the entries that name the file in their text, with the decisions first. It accepts absolute paths.

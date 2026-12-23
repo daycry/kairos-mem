@@ -1,4 +1,4 @@
-# Auditoría de kairos-mem para la 1.1
+# Auditoría de kairos-mem para la 1.1 y la 1.2
 
 La encargó el usuario el 2026-12-22: producción, optimización con medidas y funciones nuevas con su coste y prioridad. Cada repo hace la suya. Punto de partida: 1.0.0 (`9fce5a3`).
 
@@ -40,12 +40,25 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
 
+## Hecho en la 1.2
+
+| Función o hallazgo | Qué hace |
+|---|---|
+| Resumen útil sin IA | El resumen nombra los commits de la sesión. No cita decisiones ni mensajes, que es la regla heredada de custom-agents (ADR-010) |
+| Memoria por fichero | `memory search --file` encuentra también las menciones en el texto, con las decisiones primero, y la skill le pide al agente que lo use |
+| `memory export` e `import` | Copia de la memoria a un fichero y de vuelta, sin cuenta de Kairos |
+| Memoria oculta tras un `git pull` con el enlace | `setup --join` la une a la del proyecto, solo si se pide |
+| Sesiones perdidas por una ruta de más de 500 caracteres, ya en la 1.0.0 | La ruta queda solo en el texto de la entrada |
+
+La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros de otro repositorio en la memoria del proyecto.
+
 ## Límites conocidos
 
 - **Claude Code:** el hook del prompt es asíncrono para no frenar al usuario. Una sesión que acaba en décimas de segundo puede perder ese turno. Hacerlo síncrono costaría entre 40 y 80 ms en cada mensaje.
 - **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos. Basta relanzarlos.
-- **Memoria oculta tras un `git pull` con el enlace:** hay que pasarla a mano. Unir dos almacenes automáticamente subiría a Kairos entradas que eran solo locales, así que necesita una orden explícita (siguiente versión).
-- **`ai_summary`:** los hooks nunca lo ejecutan; solo actúa con `memory journal replay` a mano (siguiente versión).
+- **Commits deshechos con `git reset`:** siguen en la lista de la sesión.
+- **`.git` vacío dentro de otro repositorio:** si la ruta de la carpeta que lo contiene lleva `;` (`:` en Linux y macOS), git puede responder sobre el repositorio exterior.
+- **`ai_summary`:** los hooks nunca lo ejecutan; solo actúa con `memory journal replay` a mano.
 - **`sync` acaba con código 0** aunque Kairos rechace entradas o el envío se detenga: hay que mirar el JSON.
 - **Compactación:** solo al enviar, así que un proyecto sin Kairos no compacta.
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
@@ -64,11 +77,8 @@ Sin empezar: las decide el usuario. El coste es una estimación en horas de trab
 
 | Prioridad | Función | Para qué | Coste |
 |---|---|---|---|
-| 1 | Memoria por fichero | Al abrir o editar un fichero, el agente puede pedir las decisiones que lo mencionan, sin que ocupen sitio en el contexto inicial | 6-10 h |
-| 2 | Resumen útil sin IA | El título de una sesión hoy cuenta turnos y ficheros; pasaría a decir la decisión o el pendiente principal | 4-6 h |
-| 3 | `memory export` e `import` | Copia de seguridad y paso a otro equipo sin cuenta de Kairos | 8-12 h |
-| 4 | Mensajes en inglés | La documentación ya está en los dos idiomas; los avisos y el contexto, solo en español | 10-16 h |
-| 5 | Vista local de la memoria | Página local de solo lectura para ver, buscar y curar sin la CLI. Se solapa con el portal y con el panel de custom-agents | 20-30 h |
+| 1 | Mensajes en inglés | La documentación ya está en los dos idiomas; los avisos y el contexto, solo en español | 10-16 h |
+| 2 | Vista local de la memoria | Página local de solo lectura para ver, buscar y curar sin la CLI. Se solapa con el portal y con el panel de custom-agents | 20-30 h |
 
 ## Hecho en la 1.0.0 (2026-12-22)
 
