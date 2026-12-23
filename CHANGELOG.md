@@ -17,7 +17,7 @@
 - A `capture` value that is not valid, or a settings file that cannot be read, now turns capture off and says so. Until now it was ignored and capture stayed on.
 - `setup --client` does not add the hooks where the plugin is on, and removes the ones it had added: each prompt counted twice.
 - `kairos-mem doctor` lists the ids of the sync conflicts, and says if there is memory from before the project was linked. `kairos-mem help` lists all the commands.
-- A session that ends in the folder of another repository no longer stores the names of the files changed there. With sync on, they went up to the Kairos project of the session.
+- A session that ends in the folder of another repository no longer stores the names of the files changed there. With sync on, they went up to the Kairos project of the session. The same applies when the folder is a link into another repository, or the client runs with `GIT_DIR` or similar variables.
 - The documentation is in English and Spanish, with new pages about configuration, commands, privacy, sync and troubleshooting.
 
 ## 1.0.0

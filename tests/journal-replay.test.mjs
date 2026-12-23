@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
-import { replay, validateEnvelope } from '../lib/journal/materialize.mjs';
-import { localDate, sessionSource } from '../lib/journal/entry.mjs';
+import { recover, replay, validateEnvelope } from '../lib/journal/materialize.mjs';
+import { NO_GIT, localDate, sessionSource, touchedFiles } from '../lib/journal/entry.mjs';
 import { journalStatus } from '../lib/journal/status.mjs';
 import { openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
@@ -771,6 +771,61 @@ test('a session that closed in another repository never brings its file names', 
   const entry = entryOf('s1');
   assert.ok(entry.files.includes('mine.txt'));
   assert.equal(JSON.stringify(entry).includes('secret-client'), false);
+});
+
+describe('git answers only about the project', () => {
+  let other;
+  beforeEach(() => {
+    other = join(home, 'other-repo');
+    mkdirSync(join(other, 'sub'), { recursive: true });
+    spawnSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore' });
+    writeFileSync(join(other, 'sub', 'secret-client.md'), 'x');
+    writeFileSync(join(repo, 'mine.txt'), 'x');
+  });
+  const onlyMine = sid => {
+    const entry = entryOf(sid);
+    assert.ok(entry.files.includes('mine.txt'), entry.files.join());
+    assert.equal(JSON.stringify(entry).includes('secret-client'), false);
+  };
+
+  test('when the folder of the session is a link into another repository', async () => {
+    const link = join(repo, 'link');
+    symlinkSync(join(other, 'sub'), link, 'junction');
+    turn('Decidimos A.'); turn('Decidimos B.');
+    enqueue('s1', { cwd: link });
+    await replay(link, { env, home: join(home, '.kairos') });
+    onlyMine('s1');
+    turn('Decidimos A.', 's2'); turn('Decidimos B.', 's2');
+    age(join(dirs.prompts, 's2.log'), 2 * DAY);
+    await recover(link, { env, home: join(home, '.kairos') });
+    onlyMine('s2');
+  });
+
+  test('when the folder of the session is a link to one of its worktrees', async () => {
+    const tree = join(home, 'tree'), link = join(home, 'tree-link');
+    git('worktree', 'add', '-q', tree);
+    writeFileSync(join(tree, 'in-tree.txt'), 'x');
+    symlinkSync(tree, link, 'junction');
+    turn('Decidimos A.'); turn('Decidimos B.');
+    enqueue('s1', { cwd: link });
+    await run();
+    assert.ok(entryOf('s1').files.includes('in-tree.txt'));
+  });
+
+  test('when the client runs with the variables of another repository', async () => {
+    Object.assign(process.env, { GIT_DIR: join(other, '.git'), GIT_WORK_TREE: other });
+    try {
+      turn('Decidimos A.'); turn('Decidimos B.'); close();
+      await run();
+    } finally { delete process.env.GIT_DIR; delete process.env.GIT_WORK_TREE; }
+    onlyMine('s1');
+  });
+
+  test('when its own .git is empty and there is another repository above', () => {
+    const inner = join(other, 'inner');
+    mkdirSync(join(inner, '.git'), { recursive: true });
+    assert.deepEqual(touchedFiles(inner), { files: [], warning: NO_GIT });
+  });
 });
 
 test('T33 R7 resumed materialized session expires even after its done envelope was purged', async () => {
