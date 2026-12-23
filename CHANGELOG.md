@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 - kairos-mem works in Cursor: `kairos-mem setup --client cursor --yes` registers its hooks and, in a linked project, the Kairos MCP. It follows the documentation of Cursor and has not run in a real one yet. [How to install it](docs/getting-started.md#cursor).
 - `setup --client all` now includes Cursor, and creates `~/.cursor` if you do not have it. If a file of Cursor needs you, it says so and goes on with the other clients.
