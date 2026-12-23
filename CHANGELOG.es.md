@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- Cada candidato a lección se decide por separado. Hasta ahora, dos que solo se distinguían en letras de otro alfabeto o en signos como `µ` podían compartir identificador, y decidir uno decidía el otro. Lo que ya decidiste no vuelve a salir.
+- Una búsqueda larga en una memoria en chino o japonés es unas 7 veces más rápida o más, medido con 2.000 entradas sintéticas en chino. También lo es buscar en ella una palabra en letras latinas.
+
 ## 1.4.0
 
 - Se redactan dos secretos más: el token de un enlace de invitación de Kairos (`kinv_…`) y el secreto de un cliente OAuth de Google (`GOCSPX-…`).

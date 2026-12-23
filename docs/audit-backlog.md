@@ -40,6 +40,13 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
 
+## Hecho después de la 1.4, sin publicar
+
+| Hallazgo de la revisión de la 1.4 | Arreglo |
+|---|---|
+| Dos candidatos que solo se distinguen en letras de otro alfabeto o en signos como `µ` podían compartir huella | La huella sale de todas las palabras del candidato y no depende de los demás. Las decisiones de antes, que no llevan `full` en `candidates-ack.json`, valen para todos los que tenían la huella antigua, y `candidates ack` aún la acepta |
+| Una búsqueda de 1.000 caracteres en chino con 2.000 entradas en chino: unos 5 s en este equipo | De 0,4 a 0,7 s. Los pares se buscan en una sola pasada, sin partir el texto. Buscar una palabra latina ahí pasa de unos 3 s a 0,4 s |
+
 ## Hecho en la 1.4
 
 | Hallazgo | Arreglo |
@@ -72,13 +79,6 @@ Límite: los errores de la CLI (`error.message`) están siempre en inglés, tamb
 La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros de otro repositorio en la memoria del proyecto.
 
 ## Límites conocidos
-
-De la revisión de la 1.4, para la siguiente versión:
-
-- **Dos candidatos pueden compartir huella** si el segundo es el primero sin sus letras de otro alfabeto o sin signos como `µ` («Esperar 50µs» y «Esperar 50»). Decidir uno decide el otro, como en la 1.3. Al arreglarlo, la huella de la 1.3 debe ir primero al grupo cuyas raíces propias son esa huella; si no, vuelve uno ya decidido (`lib/memory/curation.mjs`).
-- **Una búsqueda de unos 1.000 caracteres en chino** tarda unos 3 s con 2.000 entradas en chino.
-
-De antes:
 
 - **Claude Code:** el hook del prompt es asíncrono para no frenar al usuario. Una sesión que acaba en décimas de segundo puede perder ese turno. Hacerlo síncrono costaría entre 40 y 80 ms en cada mensaje.
 - **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos. Basta relanzarlos.

@@ -102,7 +102,7 @@ describe('layer 1: the index', () => {
 
   test('the fast search finds the same words as splitting every text', () => {
     const texts = ['Decidimos migrar las migraciones', 'unas cachés, cacheado y caching', 'prefix_cache-es', 'nada', 'Straße Łódź', '缓存数据库 cache', '⚠️cache', '', null];
-    for (const wanted of [roots('cache migrar decidido straße lodz 数据'), roots('cache migrar 数据 ' + 'abcdefghijklmnopqrstuvwxyz'.replace(/./g, 'x$& '))])
+    for (const wanted of [roots('cache migrar decidido straße lodz 数据'), roots('cache migrar 数据 ' + 'abcdefghijklmnopqrstuvwxyz'.replace(/./g, 'x$& ')), roots('cache 数据库缓存' + Array.from({ length: 40 }, (_, index) => String.fromCodePoint(0x5000 + index)).join(''))])
     for (const text of texts) assert.deepEqual(new Set(rootFinder(wanted)(text)), new Set([...roots(text)].filter(item => wanted.has(item))), String(text));
   });
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,17 +68,44 @@ describe('curation (CA-80)', () => {
 });
 
 describe('lesson candidates', () => {
-  test('a candidate has the same fingerprint as in 1.3.0: one already decided does not come back', () => {
-    const known = { 'Decidimos usar siempre JSONL con índice': 'c_18f5e4de7bb8', '1️⃣ Migrar la base de datos': 'c_a82c21204f3e', 'Queremos ⚠️revisar siempre la caché': 'c_2da6071ff7a9',
-      'Decidimos esperar 50µs entre envíos': 'c_9dd4940aea63', 'We use Straße names in Łódź always': 'c_20dee78eaf83', 'Decidimos Δt fijo siempre': 'c_c39bd4b9fd14', 'Usar 数据库 con SQLite y Redis': 'c_f472f319ab83' };
-    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: Object.keys(known) });
-    assert.deepEqual(Object.fromEntries(candidates(store).items.map(item => [item.title, item.fingerprint])), known);
-    const others = ['Usar 缓存索引表 con SQLite y Redis', 'øł đß', 'łø ßđ'];
-    for (const sid of ['c', 'd']) session(sid, '2026-12-11', { decisiones: others });
-    const all = candidates(store).items;
-    assert.equal(all.length, Object.keys(known).length + others.length);
-    assert.equal(new Set(all.map(item => item.fingerprint)).size, all.length, 'each one has its own');
-    for (const [title, fingerprint] of Object.entries(known)) assert.equal(all.find(item => item.title === title).fingerprint, fingerprint);
+  // The fingerprints that 1.3.0 gave: it did not see the letters of other alphabets nor signs like µ.
+  const EARLIER = { 'Decidimos usar siempre JSONL con índice': 'c_18f5e4de7bb8', '1️⃣ Migrar la base de datos': 'c_a82c21204f3e', 'Queremos ⚠️revisar siempre la caché': 'c_2da6071ff7a9',
+    'Decidimos esperar 50µs entre envíos': 'c_9dd4940aea63', 'We use Straße names in Łódź always': 'c_20dee78eaf83', 'Decidimos Δt fijo siempre': 'c_c39bd4b9fd14', 'Usar 数据库 con SQLite y Redis': 'c_f472f319ab83' };
+  const titles = () => candidates(store).items.map(item => item.title).sort();
+  const decidedBefore = decisions => writeFileSync(join(store.dir, 'candidates-ack.json'), JSON.stringify(decisions));
+
+  test('a candidate decided with 1.3.0 or 1.4.0 does not come back', () => {
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: Object.keys(EARLIER) });
+    assert.equal(candidates(store).items.length, Object.keys(EARLIER).length);
+    const before = Object.fromEntries(candidates(store).items.map(item => [item.title, item.fingerprint]));
+    for (const title of ['Decidimos usar siempre JSONL con índice', '1️⃣ Migrar la base de datos', 'Queremos ⚠️revisar siempre la caché']) assert.equal(before[title], EARLIER[title], 'only words of 1.3');
+    decidedBefore(Object.fromEntries(Object.values(EARLIER).map(item => [item, { decision: 'rejected', occurrences: 2 }])));
+    assert.deepEqual(candidates(store).items, []);
+    decidedBefore(Object.fromEntries(Object.values(EARLIER).map(item => [item, { decision: 'deferred', occurrences: 1 }])));
+    assert.equal(candidates(store).items.length, Object.keys(EARLIER).length, 'deferred, with more evidence since');
+  });
+
+  test('each candidate has its own fingerprint, whatever others there are, and is decided alone', () => {
+    const [signs, plain] = ['Esperar 50µs entre envíos', 'Esperar 50 entre envíos'];
+    const all = [signs, plain, 'Usar 数据库索引缓存 con SQLite y Redis', 'Usar SQLite y Redis', 'Usar 缓存表文件夹 con SQLite y Redis', 'øł đß', 'łø ßđ'];
+    const of = title => candidates(store, { minSessions: 1 }).items.find(item => item.title === title).fingerprint;
+    session('a', '2026-12-10', { decisiones: [signs] });
+    const alone = of(signs);
+    for (const sid of ['b', 'c']) session(sid, '2026-12-11', { decisiones: all });
+    session('older', '2026-12-01', { decisiones: [...all].reverse() });
+    assert.equal(of(signs), alone);
+    assert.equal(new Set(candidates(store).items.map(item => item.fingerprint)).size, all.length);
+    ackCandidate(store, { fingerprint: of(plain), decision: 'rejected' });
+    assert.deepEqual(titles(), all.filter(item => item !== plain).sort());
+    ackCandidate(store, { fingerprint: alone, decision: 'rejected' });
+    assert.deepEqual(titles(), all.filter(item => item !== plain && item !== signs).sort());
+  });
+
+  test('a candidate listed before updating can be decided with its earlier fingerprint', () => {
+    const [title, other] = ['Decidimos esperar 50µs entre envíos', 'Decidimos Δt fijo siempre'];
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: [title, other] });
+    assert.equal(ackCandidate(store, { fingerprint: EARLIER[title], decision: 'accepted', canon_id: 'LES-1' }).fingerprint, EARLIER[title]);
+    assert.deepEqual(titles(), [other]);
   });
 
   test('a pattern repeated in two distinct sessions is a candidate with its evidence; one session is not', () => {
