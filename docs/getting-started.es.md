@@ -184,7 +184,7 @@ kairos-mem setup --client cursor --yes
 Añade tres hooks a `~/.cursor/hooks.json`. Cursor vuelve a leer el fichero por sí solo; si los hooks no aparecen en la pestaña **Hooks** de **Customize**, reinícialo. Ejecuta `setup` dentro de tu proyecto: si está enlazado con Kairos, registra también [el servidor MCP de Kairos](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp).
 
 - **Si usas también Claude Code:** Cursor ejecuta además los hooks de `~/.claude/settings.json`, salvo que desactives **Include Third-Party Plugins, Skills, and Other Configs** en sus ajustes. kairos-mem lo detecta y cuenta cada mensaje una sola vez. En Windows no te fíes solo de esos hooks: PowerShell no admite la forma en que están escritos.
-- **En Windows, comprueba los acentos:** Cursor pasa los mensajes por PowerShell. El comando que registra `setup` conserva los acentos en las formas que pudimos probar, pero no en un Cursor real. Si una entrada muestra `??` en lugar de un acento, [avísanos](https://github.com/daycry/kairos-mem/issues).
+- **En Windows, comprueba los acentos:** Cursor pasa los mensajes por PowerShell. El comando que registra `setup` conservó los acentos en dos de las tres formas de pasarlos que probamos, y no hemos probado un Cursor real. Si una entrada muestra caracteres raros en lugar de un acento, [avísanos](https://github.com/daycry/kairos-mem/issues).
 - **Dónde no captura:** en los agentes en la nube de Cursor, que no leen `~/.cursor`, ni en la interfaz de terminal (`grok`), que tiene otros hooks.
 - **Las skills** `kairos-memory` y `kairos-setup` no se instalan por esta vía.
 
