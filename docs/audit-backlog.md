@@ -48,7 +48,7 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 | Tres cuartas partes de una búsqueda grande se iban en partir en palabras textos que no la contienen | Solo se parten los que la contienen: entre 2 y 4 veces menos con 20.000 entradas |
 | Un secreto guardado por una versión que no conocía su formato salía en claro al subir, en el JSON de la búsqueda, en la vista y en la exportación | Cada entrada se redacta otra vez al salir |
 | Un proyecto sin Kairos no compactaba | Compacta al guardar una sesión |
-| `npm i -g` del paquete no terminaba en menos de 2 minutos en un equipo muy cargado | No es del paquete, que se instala en otra carpeta de caché en menos de un minuto. Está en la página de problemas |
+| `npm i -g` del paquete no terminaba en menos de 2 minutos en un equipo muy cargado | No era del paquete ni de la caché: se cortaba antes de tiempo. Sin cortarla, la 1.3.0 tarda 61 s con la caché de siempre y 67 s con una nueva. La página de problemas dice que puede tardar |
 
 ## Hecho en la 1.3
 
@@ -72,6 +72,13 @@ Límite: los errores de la CLI (`error.message`) están siempre en inglés, tamb
 La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros de otro repositorio en la memoria del proyecto.
 
 ## Límites conocidos
+
+De la revisión de la 1.4, para la siguiente versión:
+
+- **Dos candidatos pueden compartir huella** si el segundo es el primero sin sus letras de otro alfabeto o sin signos como `µ` («Esperar 50µs» y «Esperar 50»). Decidir uno decide el otro, como en la 1.3. Al arreglarlo, la huella de la 1.3 debe ir primero al grupo cuyas raíces propias son esa huella; si no, vuelve uno ya decidido (`lib/memory/curation.mjs`).
+- **Una búsqueda de unos 1.000 caracteres en chino** tarda unos 3 s con 2.000 entradas en chino.
+
+De antes:
 
 - **Claude Code:** el hook del prompt es asíncrono para no frenar al usuario. Una sesión que acaba en décimas de segundo puede perder ese turno. Hacerlo síncrono costaría entre 40 y 80 ms en cada mensaje.
 - **CI de macOS:** a veces GitHub no tiene máquinas y cancela los jobs a los 15 minutos sin empezarlos. Basta relanzarlos.
