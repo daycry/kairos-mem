@@ -207,7 +207,7 @@ opencode mcp auth kairos
 
 ### La lista corta de herramientas
 
-Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. Kairos la tiene desde la 0.6.0; si registraste el servidor con una clave de API, añade la cabecera a mano en esa entrada y sáltate el resto de esta sección: registrarlo otra vez con `setup` quitaría la clave.
+Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. Kairos la tiene desde la 0.6.0; si registraste el servidor con una clave de API, añade la cabecera a mano en esa entrada y sáltate el resto de esta sección: `setup` se niega a cambiar esa entrada, y con `--replace` quitaría la clave.
 
 kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el servidor dijo que la tiene la última vez que se le preguntó, y para preguntarle hace falta una sesión o una credencial. Después de actualizar Kairos, pregúntale otra vez:
 

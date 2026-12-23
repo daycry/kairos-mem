@@ -207,7 +207,7 @@ opencode mcp auth kairos
 
 ### The short list of tools
 
-A Kairos server can offer a short list of tools for agents, which takes less of the context of the model. It only changes the list: the permissions are the same. Kairos has it since 0.6.0; if you registered the server with an API key, add the header to that entry by hand and skip the rest of this section: registering it again with `setup` would remove the key.
+A Kairos server can offer a short list of tools for agents, which takes less of the context of the model. It only changes the list: the permissions are the same. Kairos has it since 0.6.0; if you registered the server with an API key, add the header to that entry by hand and skip the rest of this section: `setup` refuses to change that entry, and with `--replace` it would remove the key.
 
 kairos-mem asks for it with the header `X-Kairos-Tool-Profile: agent`, only if the server said that it has it the last time it was asked, which needs a login or a credential. After updating Kairos, ask it again:
 
