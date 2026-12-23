@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from '../lib/store.mjs';
-import { ackCandidate, allCandidates, candidates, categoryOf, correct, dedupe, forget, promote, supersede, validate } from '../lib/memory/curation.mjs';
+import { ackCandidate, allCandidates, candidates, categoryOf, correct, dedupe, forget, joinAcks, promote, supersede, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 import { ContractError } from '../lib/errors.mjs';
 
@@ -99,6 +99,37 @@ describe('lesson candidates', () => {
     assert.deepEqual(titles(), all.filter(item => item !== plain).sort());
     ackCandidate(store, { fingerprint: alone, decision: 'rejected' });
     assert.deepEqual(titles(), all.filter(item => item !== plain && item !== signs).sort());
+  });
+
+  test('an earlier decision is only for the candidate that had that fingerprint', () => {
+    const [first, later] = ['使用SQLite和Redis缓存数据', '不要在SQLite里保存Redis的密钥列表'], id = 'c_948c5b93f5d0';
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: [first] });
+    for (const sid of ['c', 'd', 'e']) session(sid, '2026-12-11', { decisiones: [later] });
+    decidedBefore({ [id]: { decision: 'deferred', occurrences: 2 } });
+    assert.deepEqual(titles(), [later], 'the new text is not hidden');
+    ackCandidate(store, { fingerprint: id, decision: 'accepted', canon_id: 'LES-2' });  // custom-agents, with the one it proposed
+    assert.deepEqual(store.list({ kind: 'session' }).map(record => store.get(record.id)).filter(entry => entry.canon_id).map(entry => entry.session_id).sort(), ['a', 'b']);
+    assert.deepEqual(titles(), [later]);
+  });
+
+  test('an earlier decision of two candidates stays for the other one when one is decided again, or in a join', () => {
+    const [signs, plain, other] = ['Esperar 50µs entre envíos', 'Esperar 50 entre envíos', 'Decidimos usar JSONL con índice'];
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: [signs, plain] });
+    const id = candidates(store).items.find(item => item.title === plain).fingerprint;
+    const before = { [id]: { decision: 'rejected', occurrences: 2 } };
+    decidedBefore(before);
+    assert.deepEqual(titles(), []);
+    ackCandidate(store, { fingerprint: id, decision: 'accepted' });
+    assert.deepEqual(titles(), []);
+
+    decidedBefore(before);
+    mkdirSync(join(home, 'other', '.git'), { recursive: true });
+    const target = openStore(join(home, 'other'), { env });
+    for (const sid of ['c', 'd']) target.put({ kind: 'session', title: 'S', body: 'b', session_id: sid, source: sessionSource(sid), data: { journal: { fecha: '2026-12-01', decisiones: [plain, other], pendientes: [] } } });
+    ackCandidate(target, { fingerprint: id, decision: 'accepted' });
+    joinAcks(store, target);
+    target.adopt(store.list({ kind: 'session' }).map(record => store.get(record.id)), { keepSync: false });
+    assert.deepEqual(candidates(target).items.map(item => item.title), [other]);
   });
 
   test('a candidate listed before updating can be decided with its earlier fingerprint', () => {

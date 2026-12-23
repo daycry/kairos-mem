@@ -44,7 +44,7 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 
 | Hallazgo de la revisión de la 1.4 | Arreglo |
 |---|---|
-| Dos candidatos que solo se distinguen en letras de otro alfabeto o en signos como `µ` podían compartir huella | La huella sale de todas las palabras del candidato y no depende de los demás. Las decisiones de antes, que no llevan `full` en `candidates-ack.json`, valen para todos los que tenían la huella antigua, y `candidates ack` aún la acepta |
+| Dos candidatos que solo se distinguen en letras de otro alfabeto o en signos como `µ` podían compartir huella | La huella sale de todas las palabras del candidato y no depende de los demás. Las decisiones de antes, que no llevan `full` en `candidates-ack.json`, valen para el candidato que tenía esa huella en la 1.4, y `candidates ack` aún la acepta. Lo que se decidió con la 1.3 para dos textos a la vez puede volver a salir para el segundo, como ya pasaba en la 1.4 |
 | Una búsqueda de 1.000 caracteres en chino con 2.000 entradas en chino: unos 5 s en este equipo | De 0,4 a 0,7 s. Los pares se buscan en una sola pasada, sin partir el texto. Buscar una palabra latina ahí pasa de unos 3 s a 0,4 s |
 
 ## Hecho en la 1.4

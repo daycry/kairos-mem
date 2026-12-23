@@ -4,8 +4,8 @@
 
 ## Unreleased
 
-- Each lesson candidate is decided on its own. Until now, two that differed only in letters of another alphabet or in signs such as `µ` could share their identifier, and deciding one decided the other. What you already decided does not come back.
-- A long search in a memory in Chinese or Japanese is about 7 times faster or more, measured with 2,000 synthetic entries in Chinese. So is a search of a word in Latin letters there.
+- Each lesson candidate is decided on its own. Until now, two that differed only in letters of another alphabet or in signs such as `µ` could share their identifier, and deciding one decided the other. What you decided with 1.4.0 stays decided.
+- A long search in a memory in Chinese or Japanese is about 5 times faster, measured with 2,000 synthetic entries in Chinese. A search of a word in Latin letters there is about 4 times faster.
 
 ## 1.4.0
 
