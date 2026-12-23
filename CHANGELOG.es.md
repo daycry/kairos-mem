@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- `kairos-mem login` dice al momento que un servidor de Kairos aún no tiene este inicio de sesión, como ocurre con Kairos 0.6.0. Hasta ahora abría una página que no existe y esperaba 10 minutos. La documentación también lo dice.
+
 ## 1.4.1
 
 - Cada candidato a lección se decide por separado. Hasta ahora, dos que solo se distinguían en letras de otro alfabeto o en signos como `µ` podían compartir identificador, y decidir uno decidía el otro. Lo que decidiste con la 1.4.0 sigue decidido.

@@ -130,6 +130,7 @@ Otro proceso está escribiendo. Inténtalo en unos segundos. Si sigue, consulta 
 | El equipo no tiene navegador, o estás conectado por SSH | `kairos-mem login --device` |
 | `could not listen on 127.0.0.1 or [::1]…` | `kairos-mem login --device` |
 | `the login was not completed in 10 minutes` | Repítelo |
+| `this Kairos server does not offer the login of kairos-mem: …` | Hace falta una versión posterior de Kairos: la 0.6.0 no lo tiene. La memoria local funciona sin él. Mira [Sincronizar con Kairos](sync.es.md) |
 | `Kairos could not be reached` | Revisa la dirección y la red |
 | `the server does not accept this resource: check --url` | Usa la dirección exacta de Kairos |
 | `cannot protect the token file (…)` | En Windows, comprueba que puedes cambiar los permisos de `%USERPROFILE%\.kairos\tokens` |

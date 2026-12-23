@@ -63,6 +63,10 @@ export async function startFakeKairos() {
     const form = typeof body === 'string' ? Object.fromEntries(new URLSearchParams(raw)) : {};
     const issue = scope => { const token = 'mpo_FAKE_' + randomBytes(12).toString('hex'); oauth.tokens.push(token);
       return send(200, { access_token: token, token_type: 'Bearer', expires_in: state.expiresIn, scope }); };
+    if (request.method === 'GET' && url.pathname === '/.well-known/oauth-authorization-server') {
+      const own = `http://127.0.0.1:${server.address().port}`;
+      return send(200, { issuer: own, authorization_endpoint: `${own}/oauth/authorize`, token_endpoint: `${own}/oauth/token`, code_challenge_methods_supported: ['S256'] });
+    }
     if (request.method === 'GET' && url.pathname === '/oauth/authorize') {
       const q = url.searchParams, redirect = q.get('redirect_uri') ?? '';
       const target = (() => { try { return new URL(redirect); } catch { return null; } })();

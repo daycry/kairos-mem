@@ -2,6 +2,10 @@
 
 # Changelog
 
+## Unreleased
+
+- `kairos-mem login` says at once that a Kairos server does not have this login yet, as with Kairos 0.6.0. Until now it opened a page that does not exist and waited 10 minutes. The documentation says it too.
+
 ## 1.4.1
 
 - Each lesson candidate is decided on its own. Until now, two that differed only in letters of another alphabet or in signs such as `µ` could share their identifier, and deciding one decided the other. What you decided with 1.4.0 stays decided.

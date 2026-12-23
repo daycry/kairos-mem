@@ -2,6 +2,8 @@
 
 # Sincronizar con Kairos
 
+> **Todavía no con una versión publicada de Kairos.** `kairos-mem login` necesita el inicio de sesión para clientes, que Kairos aún no tiene: la última versión, la 0.6.0, no lo trae. Hasta entonces solo sirve una credencial de Kairos en `KAIROS_MEM_TOKEN`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
+
 Sincronizar es opcional. Sirve para usar la misma memoria en varios equipos y verla en el portal de Kairos. Necesitas la dirección de un servidor de Kairos y el id de un proyecto en el que puedas escribir.
 
 Los ejemplos usan el servidor `https://kairos.example.com` y el proyecto `my-project`. Necesitan el [comando `kairos-mem`](getting-started.es.md#la-cli).
@@ -203,9 +205,9 @@ opencode mcp auth kairos
 
 ### La lista corta de herramientas
 
-Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. **Ninguna versión publicada de Kairos la ofrece todavía**; la 0.5.0 no.
+Un servidor de Kairos puede ofrecer una lista corta de herramientas para agentes, que ocupa menos contexto del modelo. Solo cambia la lista: los permisos son los mismos. Kairos la tiene desde la 0.6.0.
 
-kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el servidor dijo que la tiene la última vez que se le preguntó. Después de actualizar Kairos, pregúntale otra vez:
+kairos-mem la pide con la cabecera `X-Kairos-Tool-Profile: agent`, solo si el servidor dijo que la tiene la última vez que se le preguntó, y para preguntarle hace falta una sesión o una credencial. Después de actualizar Kairos, pregúntale otra vez:
 
 ```sh
 kairos-mem doctor --online

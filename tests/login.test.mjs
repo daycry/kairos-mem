@@ -61,6 +61,19 @@ test('a reduced consent is what is stored: the answer decides, not the request',
   assert.deepEqual(readStored(kairos.url).scopes, ['read']);
 });
 
+test('a server without this login says so at once, and no browser opens', async () => {
+  const answers = [[() => new Response('{"detail":"Not Found"}', { status: 404 }), 'rejected'], [() => new Response('<html>portal</html>'), 'rejected'], [() => Response.json({}), 'rejected'],
+    [() => new Response('null'), 'rejected'], [() => new Response(null, { status: 302, headers: { Location: '/login' } }), 'rejected'], [() => new Response('', { status: 503 }), 'transient'], [() => { throw new TypeError('fetch failed'); }, 'transient']];
+  for (const [answer, code] of answers) for (const useDevice of [false, true]) {
+    const asked = [];
+    await assert.rejects(login({ url: kairos.url, env, useDevice, fetcher: async url => { asked.push(url); return answer(); }, browser: () => assert.fail('the browser opened'), say: text => said.push(text) }),
+      error => error instanceof ContractError && error.code === code);
+    assert.deepEqual(asked, [`${kairos.url}/.well-known/oauth-authorization-server`]);
+  }
+  assert.deepEqual(said, []);
+  assert.equal(readStored(kairos.url), null);
+});
+
 test('a declined consent is a refusal and stores nothing', async () => {
   kairos.state.consent = () => ({ approve: false });
   await assert.rejects(login({ url: kairos.url, env, browser }), error => error instanceof ContractError && error.code === 'rejected' && error.serverCode === 'access_denied');
@@ -170,7 +183,7 @@ test('T33 S2 exposed token is revoked and removed', { skip: process.platform ===
 });
 test('T33 E2 invalid device timers default to 900 and 5 seconds', async () => {
   let time = 0;
-  const fetcher = async url => url.endsWith('device_authorization')
+  const fetcher = async url => url.endsWith('oauth-authorization-server') ? Response.json({ token_endpoint: `${kairos.url}/oauth/token` }) : url.endsWith('device_authorization')
     ? Response.json({ expires_in: 'bad', interval: 1.5 })
     : Response.json({ error: 'authorization_pending' }, { status: 400 });
   await assert.rejects(login({ url: kairos.url, useDevice: true, fetcher, now: () => time,
