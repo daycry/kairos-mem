@@ -40,7 +40,7 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 - **Búsqueda:** las palabras raras pesan más que las que están en todas las entradas.
 - **Hooks de prompt y de cierre:** no dependen del tamaño de la memoria (unos 40 ms en Linux y 80 ms en Windows, de los que 17 son el arranque de Node en Linux).
 
-## Hecho después de la 1.4, sin publicar
+## Hecho en la 1.4.1
 
 | Hallazgo de la revisión de la 1.4 | Arreglo |
 |---|---|

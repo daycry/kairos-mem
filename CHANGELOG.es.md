@@ -2,9 +2,10 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.4.1
 
 - Cada candidato a lección se decide por separado. Hasta ahora, dos que solo se distinguían en letras de otro alfabeto o en signos como `µ` podían compartir identificador, y decidir uno decidía el otro. Lo que decidiste con la 1.4.0 sigue decidido.
+- Al unir o importar memoria, una decisión anterior se queda en su candidato, aunque lleguen textos más antiguos.
 - Una búsqueda larga en una memoria en chino o japonés es unas 5 veces más rápida, medido con 2.000 entradas sintéticas en chino. Buscar en ella una palabra en letras latinas lo es unas 4 veces.
 
 ## 1.4.0
