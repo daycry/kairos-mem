@@ -7,8 +7,10 @@
 - kairos-mem works in Cursor: `kairos-mem setup --client cursor --yes` registers its hooks and, in a linked project, the Kairos MCP. It follows the documentation of Cursor and has not run in a real one yet. [How to install it](docs/getting-started.md#cursor).
 - `setup --client all` now includes Cursor, and creates `~/.cursor` if you do not have it. If a file of Cursor needs you, it says so and goes on with the other clients.
 - A new `kairos-mem login` revokes in Kairos the session that it replaces. Until now it stayed open until it expired.
-- With a session that cannot write in the project, or does not reach it, the entries stay pending and go up after a login that can. Until now they were marked as rejected and needed `--retry-rejected`.
-- When two computers save an entry with the same `source`, the second one is a conflict that you can resolve. Until now it was rejected with no way out.
+- With a session that cannot write in the project, or does not reach it, the entries stay pending and go up after a login that can. Until now they were marked as rejected and needed `--retry-rejected`; what is already marked needs it once.
+- When two computers save an entry with the same `source`, the second one is a conflict that you can resolve, or the same entry if the text is the same. Until now it was rejected with no way out.
+- If the first upload of an entry is cut and another computer had already uploaded the same `source`, the entry of the other one is not taken as yours. Until now, forgetting yours could delete it in Kairos.
+- An error of a search in Kairos never shows your credential.
 - `memory search --scope server` says that the session cannot read, instead of finding nothing.
 - `kairos-mem login --device` says that the server does not offer it when the server answers so. A cut of the network or a busy server no longer ends it: it goes on until the code expires.
 - `kairos-mem login` says whose account it is.

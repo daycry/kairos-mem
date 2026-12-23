@@ -217,10 +217,74 @@ describe('a session that cannot write', () => {
     assert.equal(kairos.requests.filter(request => request.url === '/v1/auth/me').length, 1);
   });
 
+  test('while the server cannot say whether it can write, the entries and the deletes wait', async () => {
+    const gone = save('gone');
+    await pass();
+    forget(store, gone.id);
+    save('a');
+    kairos.state.authMe = () => ({ status: 503, body: {} });
+    for (const answer of [toolError('Error executing tool remember: Resource not found'), { status: 404, body: {} }]) {
+      kairos.state.tool = () => answer;
+      const report = await syncPass(store, await loggedIn('read write'));
+      assert.deepEqual([report.rejected, report.deleted, report.pending, report.stopped.code], [0, 0, 1, 'transient']);
+    }
+    kairos.state.tool = accepted;
+    const after = await syncPass(store, await loggedIn('read write'));
+    assert.deepEqual([after.sent, after.deleted], [1, 1]);
+  });
+
+  test('a delete refused because the session lost the project waits too', async () => {
+    const gone = save('gone');
+    await pass();
+    forget(store, gone.id);
+    grant({});
+    kairos.state.tool = () => ({ status: 404, body: {} });
+    const report = await syncPass(store, await loggedIn('read write'));
+    assert.deepEqual([report.rejected, report.deleted, report.stopped.code], [0, 0, 'insufficient_scope']);
+    const doctor = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
+    assert.match(doctor.stdout.warnings.join('\n'), /insufficient_scope.*dale escritura en este proyecto/);
+    kairos.state.tool = accepted;
+    assert.equal((await syncPass(store, await loggedIn('read write'))).deleted, 1);
+  });
+
+  test('admin includes writing: one bad entry does not stop the others', async () => {
+    save('bad'); save('b'); save('c');
+    grant({ 'my-project': { permissions: ['admin'] } });
+    kairos.state.tool = (name, args) => args.event?.payload.source.uri.endsWith('/bad') ? toolError('Error executing tool remember: Bad content') : accepted();
+    const report = await syncPass(store, await loggedIn('read write'));
+    assert.deepEqual([report.rejected, report.sent, report.pending, report.stopped], [1, 2, 0, null]);
+  });
+
+  test('a key without write in a project that gives it: the entries wait', async () => {
+    save('a'); save('b');
+    refuse('Operation not permitted');
+    kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, key: { ...AUTH_ME.key, kind: 'ci', scopes: ['read'] } } });
+    const report = await syncPass(store, server());
+    assert.deepEqual([report.rejected, report.pending, report.stopped.code], [0, 2, 'insufficient_scope']);
+  });
+
+  test('a 403 for the scope still brings the changes of the portal', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities, features: { ...AUTH_ME.capabilities.features, observation_state: true } } } });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const old = save('old');
+    await pass();
+    save('new');
+    kairos.state.tool = (name, args) => name === 'remember' ? { status: 403, body: {}, headers: { 'WWW-Authenticate': 'Bearer error="insufficient_scope"' } }
+      : observationReply(args, () => ({ state: 'live', version: 1, deleted: false, superseded_by: null, validation_status: 'validated', updated_at: '2026-12-23T10:00:00Z' }));
+    const report = await pass();
+    assert.deepEqual([report.pending, report.stopped.code, store.get(old.id).validation_status], [1, 'insufficient_scope', 'validated']);
+  });
+
+  test('what it could not upload anyway is not counted: sessions with the capture off, and conflicts', async () => {
+    session('s1');
+    const report = await syncPass(store, await loggedIn('read'), { captureOn: false });
+    assert.deepEqual([report.pending, report.stopped], [0, null]);
+  });
+
   test('nothing is known when the server does not say it: a rejection, as before', async () => {
     save('a');
     refuse('Resource not found');
-    for (const answer of [{ status: 503, body: {} }, { status: 200, body: { key: { kind: 'legacy' } } }]) {
+    for (const answer of [{ status: 404, body: {} }, { status: 200, body: { key: { kind: 'legacy' } } }]) {
       kairos.state.authMe = () => answer;
       assert.equal((await syncPass(store, server())).rejected, 1);
       const { retryRejected } = await import('../lib/memory/sync.mjs');
@@ -238,6 +302,12 @@ describe('a session that cannot write', () => {
     // A key, whose scopes are not known here: what Kairos answers.
     kairos.state.tool = () => toolError('Error executing tool search: Operation not permitted');
     await assert.rejects(search(store, { query: 'T-1', scope: 'server' }, { server: server() }), error => error.code === 'rejected' && /Operation not permitted/.test(error.message));
+    // Whatever the shape of the credential, the message never shows it.
+    const opaque = 'opaque.+value-123', key = serverFor(repo, { env: { ...env, KAIROS_MEM_TOKEN: opaque, KAIROS_MEM_RESOURCE: kairos.url } });
+    for (const answer of [toolError(`bad token ${opaque}`), { rpcError: { code: -32000, message: `bad token ${opaque}` } }]) {
+      kairos.state.tool = () => answer;
+      await assert.rejects(search(store, { query: 'T-1', scope: 'server' }, { server: key }), error => /bad token/.test(error.message) && !error.message.includes(opaque));
+    }
   });
 });
 
@@ -279,6 +349,62 @@ describe('the same source from two computers', () => {
     kairos.requests.length = 0;
     assert.equal((await pass()).deleted, 0);
     assert.deepEqual(remembered(), []);
+  });
+
+  test('the refusal as a JSON-RPC error is the same conflict', async () => {
+    const tool = kairos.state.tool;
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    save('shared');
+    occupied();
+    const { tool: answer } = kairos.state;
+    kairos.state.tool = (name, args) => args.event?.version === 1 ? { rpcError: { code: -32000, message: 'Conflicting event or version' } } : answer(name, args);
+    const report = await pass();
+    assert.deepEqual([report.rejected, report.state.conflicts], [0, 1]);
+    kairos.state.tool = tool;
+  });
+
+  test('the same text in both is adopted without asking', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const entry = save('shared');
+    occupied();
+    const { tool } = kairos.state;
+    kairos.state.tool = (name, args) => name === 'get_observations'
+      ? observationReply(args, () => ({ ...remote, version: 3 }), { items: args.include_content ? args.ids.map(id => ({ id, title: 'Hito', content: 'T-1 toca a.js' })) : [] }) : tool(name, args);
+    const report = await pass();
+    const { sync } = store.get(entry.id);
+    assert.deepEqual([report.rejected, report.pending, report.state.conflicts, sync.state, sync.version], [0, 0, 0, 'synced', 3]);
+    assert.equal((await pass()).sent, 0);
+  });
+
+  test('a first upload that was cut does not adopt the entry of the other computer', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const entry = save('shared');
+    kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();
+    assert.equal((await pass()).uncertain, 1);
+    // Kairos gives the receipt of that event id, which is the one of the other computer.
+    occupied();
+    const report = await pass();
+    assert.deepEqual([report.reconciled, report.state.conflicts, store.get(entry.id).sync.conflict?.remote_version], [0, 1, 1]);
+    forget(store, entry.id);
+    kairos.requests.length = 0;
+    await pass();
+    assert.deepEqual(remembered(), []);
+  });
+
+  test('while Kairos does not show the other one, it is pending and doctor says what to do', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    save('shared');
+    occupied();
+    const { tool } = kairos.state;
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args, () => null) : tool(name, args);
+    const report = await pass();
+    assert.deepEqual([report.pending, report.rejected, report.state.conflicts], [1, 0, 0]);
+    const doctor = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
+    assert.match(doctor.stdout.warnings.join('\n'), /ya usa su source/);
   });
 
   test('a Kairos that does not give the state of the entries: a rejection, as before', async () => {
@@ -888,14 +1014,16 @@ describe('failures', () => {
     assert.match(next.payload.content, /z\.js/);
   });
 
-  test('a receipt found by event_status reconciles without sending again', async () => {
+  test('a receipt found by event_status is confirmed with the very same event', async () => {
     session('s1');
     kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();
     await pass();
+    const [first] = remembered();
     kairos.reset();
     kairos.state.tool = name => name === 'event_status' ? { result: { content: [], structuredContent: { receipt: { status: 'accepted' }, jobs: [], complete: true }, isError: false } } : accepted();
+    // The very same event again: Kairos accepts it only if what it has is this one.
     assert.equal((await pass()).reconciled, 1);
-    assert.equal(remembered().length, 0);
+    assert.deepEqual(remembered(), [first]);
   });
 
   test('a lost project (404) stays local, marked, and is not retried until asked', async () => {

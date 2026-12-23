@@ -243,6 +243,17 @@ test('says whose session it is, without control characters, and keeps the name n
   } finally { kairos.state.authMe = me; }
 });
 
+test('a token answer without scope has the one that was asked for', async () => {
+  const fetcher = async (url, options) => {
+    const answer = await fetch(url, options);
+    if (!url.endsWith('/oauth/token')) return answer;
+    const { scope, ...body } = await answer.json();
+    return new Response(JSON.stringify(body), { status: answer.status });
+  };
+  assert.equal((await login({ url: kairos.url, env, browser, fetcher, say: () => {} })).scope, 'read write');
+  assert.deepEqual(readStored(kairos.url).scopes, ['read', 'write']);
+});
+
 test('device flow: a declined code stops with access_denied', async () => {
   kairos.state.consent = () => ({ approve: false });
   await assert.rejects(login({ url: kairos.url, env, useDevice: true, sleep: async () => {} }), error => error.serverCode === 'access_denied');

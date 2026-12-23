@@ -7,8 +7,10 @@
 - kairos-mem funciona en Cursor: `kairos-mem setup --client cursor --yes` registra sus hooks y, con el proyecto enlazado, el MCP de Kairos. Sigue la documentación de Cursor y aún no se ha ejecutado en uno real. [Cómo instalarlo](docs/getting-started.es.md#cursor).
 - `setup --client all` incluye ahora Cursor, y crea `~/.cursor` si no lo tienes. Si un fichero de Cursor te necesita, lo dice y sigue con los demás clientes.
 - Un `kairos-mem login` nuevo revoca en Kairos la sesión a la que sustituye. Hasta ahora seguía abierta hasta caducar.
-- Con una sesión que no puede escribir en el proyecto, o que no llega a él, las entradas quedan pendientes y suben tras un inicio de sesión que pueda. Hasta ahora se marcaban como rechazadas y necesitaban `--retry-rejected`.
-- Cuando dos equipos guardan una entrada con el mismo `source`, la segunda es un conflicto que puedes resolver. Hasta ahora se rechazaba sin salida.
+- Con una sesión que no puede escribir en el proyecto, o que no llega a él, las entradas quedan pendientes y suben tras un inicio de sesión que pueda. Hasta ahora se marcaban como rechazadas y necesitaban `--retry-rejected`; lo que ya está marcado lo necesita una vez.
+- Cuando dos equipos guardan una entrada con el mismo `source`, la segunda es un conflicto que puedes resolver, o la misma entrada si el texto es el mismo. Hasta ahora se rechazaba sin salida.
+- Si la primera subida de una entrada se corta y otro equipo ya había subido el mismo `source`, la entrada del otro no se toma como tuya. Hasta ahora, olvidar la tuya podía borrarla en Kairos.
+- El error de una búsqueda en Kairos nunca muestra tu credencial.
 - `memory search --scope server` dice que la sesión no puede leer, en lugar de no encontrar nada.
 - `kairos-mem login --device` dice que el servidor no lo ofrece cuando el servidor responde eso. Un corte de red o un servidor ocupado ya no lo terminan: sigue hasta que caduca el código.
 - `kairos-mem login` dice de quién es la cuenta.

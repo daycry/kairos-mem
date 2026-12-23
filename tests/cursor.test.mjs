@@ -240,5 +240,9 @@ describe('setup --client cursor', () => {
     const { changes, steps } = planRegistration(['cursor'], 'https://kairos.example.com', { env, bin, all: true });
     assert.deepEqual(changes.map(change => change.path), [join(home, '.cursor', 'hooks.json')]);
     assert.ok(steps.some(step => step.startsWith('Cursor:') && step.includes('mcp.json')));
+    assert.equal(steps.some(step => step.includes('Customize')), false);
+    // The command itself: only `all` goes on.
+    const setup = client => spawnSync(process.execPath, [BIN, 'setup', '--client', client, '--url', 'https://kairos.example.com', '--project', 'p', '--json'], { cwd: repo, encoding: 'utf8', env: childEnv({ CODEX_HOME: join(home, '.codex'), CLAUDE_CONFIG_DIR: join(home, '.claude') }) });
+    assert.deepEqual([setup('cursor').status, setup('all').status], [64, 0]);
   });
 });

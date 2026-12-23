@@ -128,7 +128,7 @@ If the server supports it, the sync brings the validation, replacement and delet
 
 There is a conflict when you change an entry here and it also changed in the portal. That entry stops syncing until you choose; the rest goes on.
 
-There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
+There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. If both have the same title and the same text, there is nothing to choose and they become the same entry. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
 
 `kairos-mem doctor` says how many there are and the ids of the first five.
 
@@ -147,6 +147,8 @@ Choose one of the two:
 
 `take-remote` cannot bring an entry that was deleted in Kairos, or whose content is too large. In that case, use `keep-local`.
 
+After `keep-local` the entry in Kairos is yours too: if you forget it, it is also deleted there.
+
 ## Rejected entries
 
 If Kairos refuses an entry for good, it stays on your computer, marked as rejected, and is **not** tried again by itself. `doctor` shows the reason. Fix the cause and run:
@@ -158,7 +160,9 @@ kairos-mem sync --retry-rejected
 In two cases nothing is wrong with the entries, so they stay pending and go up by themselves later:
 
 - The capture of the project is off in Kairos, until it is turned on.
-- Your session cannot write in the project, or does not reach it. `stopped` says `insufficient_scope`. Run `kairos-mem login` and give it writing on the project.
+- Your session cannot write in the project, or does not reach it. `stopped` says `insufficient_scope`. Run `kairos-mem login` and give it writing on the project. If Kairos cannot say at that moment whether it can write, they wait too.
+
+The entries that a version up to 1.4.3 already marked as rejected for that reason need `--retry-rejected` once.
 
 ## In CI
 

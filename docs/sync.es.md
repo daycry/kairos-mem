@@ -128,7 +128,7 @@ Si el servidor lo admite, la sincronización trae la validación, la sustitució
 
 Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
 
-También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
+También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
 
 `kairos-mem doctor` dice cuántos hay y los ids de los cinco primeros.
 
@@ -147,6 +147,8 @@ Elige una de las dos:
 
 `take-remote` no puede traer una entrada borrada en Kairos, ni una cuyo contenido es demasiado grande. En ese caso, usa `keep-local`.
 
+Tras `keep-local`, la entrada de Kairos también es tuya: si la olvidas, se borra también allí.
+
 ## Entradas rechazadas
 
 Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcada como rechazada, y **no** se intenta otra vez sola. `doctor` muestra el motivo. Corrige la causa y ejecuta:
@@ -158,7 +160,9 @@ kairos-mem sync --retry-rejected
 En dos casos las entradas no tienen nada malo, así que quedan pendientes y suben solas más tarde:
 
 - La captura del proyecto está apagada en Kairos, hasta que se active.
-- Tu sesión no puede escribir en el proyecto, o no llega a él. `stopped` dice `insufficient_scope`. Ejecuta `kairos-mem login` y dale escritura en el proyecto.
+- Tu sesión no puede escribir en el proyecto, o no llega a él. `stopped` dice `insufficient_scope`. Ejecuta `kairos-mem login` y dale escritura en el proyecto. Si Kairos no puede decir en ese momento si puede escribir, también esperan.
+
+Las entradas que una versión hasta la 1.4.3 ya marcó como rechazadas por ese motivo necesitan `--retry-rejected` una vez.
 
 ## En CI
 
