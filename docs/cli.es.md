@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.3.0 · todo en orden
+kairos-mem 1.4.0 · todo en orden
 proyecto: /home/ana/shop · captura summary · contexto auto · solo local
 sesión: ninguna
 memoria: 0 entrada(s)
@@ -388,7 +388,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.3.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.4.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` es `null` sin un proyecto enlazado.
@@ -534,7 +534,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.3.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.4.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` es obligatoria. `kairos-mem --version` muestra solo el número.

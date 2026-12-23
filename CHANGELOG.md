@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - Two more secrets are redacted: the token of a Kairos invitation link (`kinv_…`) and the client secret of a Google OAuth client (`GOCSPX-…`).
 - A secret that an earlier version saved because it did not know its format no longer goes out in a sync, a search, an export or `memory view`. It is still in the files of the memory, and an upload that was cut before updating is sent again as it was: forget the entry and change the secret.

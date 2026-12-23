@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.4.0
 
 - Se redactan dos secretos más: el token de un enlace de invitación de Kairos (`kinv_…`) y el secreto de un cliente OAuth de Google (`GOCSPX-…`).
 - Un secreto que guardó una versión anterior porque no conocía su formato ya no sale al sincronizar, buscar, exportar ni en `memory view`. Sigue en los ficheros de la memoria, y una subida cortada antes de actualizar se repite tal cual: olvida la entrada y cambia el secreto.
