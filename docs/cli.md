@@ -329,7 +329,7 @@ kairos-mem memory import memory.jsonl
 - Without `--out`, `export` writes to stdout. It never replaces a file. Do not commit it: [it is not encrypted](privacy.md#copy-the-memory-to-a-file).
 - `import` applies the change at once. It keeps ids, dates and curation, leaves what is already there as it is, and adds nothing if the file is damaged or incomplete.
 - The sessions still in the queue are not in the file. Run `kairos-mem memory journal replay` before.
-- What was already in Kairos is not sent again if both computers use the same project. In another project, everything goes up as new, except what was deleted in the Kairos portal: that is not imported.
+- What was already in Kairos is not sent again if both computers use the same project. An upload that was cut is made again from the current text. In another project, everything goes up as new, except what was deleted in the Kairos portal: that is not imported.
 - The decisions about [candidates](#memory-candidates) are not in the file.
 
 ### memory candidates

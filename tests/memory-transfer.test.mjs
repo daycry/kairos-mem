@@ -9,6 +9,7 @@ import { ContractError } from '../lib/errors.mjs';
 import { ackCandidate, allCandidates } from '../lib/memory/curation.mjs';
 import { eventOf } from '../lib/memory/sync.mjs';
 import { exportFile, importFile } from '../lib/memory/transfer.mjs';
+import { searchLocal, validateQuery } from '../lib/memory/search.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
 import { localPartitionDir, openStore } from '../lib/store.mjs';
 import { run } from '../lib/cli.mjs';
@@ -178,7 +179,7 @@ test('an import never brings back what was deleted in Kairos, nor sends what the
   env = { LOCALAPPDATA: join(home, 'local2'), XDG_STATE_HOME: join(home, 'state2') };
   importFile(store(), file);
   assert.equal(store().get(gone.id).sync.remote_deleted, true);  // the same project: still marked
-  assert.deepEqual(store().get(cut.id).sync, { state: 'pending' });
+  assert.deepEqual(store().get(cut.id).sync, { state: 'pending', unsure: true, key: 'k2' });
   repo = join(home, 'unlinked'); mkdirSync(join(repo, '.git'), { recursive: true });
   assert.deepEqual(importFile(store(), file), { added: 3, already: 0, deleted_in_kairos: 1 });
   const item = id => eventOf(store().get(id), { projectId: 'q', version: 1 }).event.item_id;
@@ -196,4 +197,54 @@ test('an entry that is not valid is named, and one that grew when it was redacte
   usage(() => importFile(store(), file), new RegExp(entry.id));
   write({ body: 'x'.repeat(70000) });
   assert.equal(importFile(store(), file).added, 1);
+});
+
+test('--join refuses a binding that is not complete or not valid, and moves nothing', () => {
+  const mine = note('mine');
+  mkdirSync(join(repo, '.kairos'), { recursive: true });
+  for (const data of [{ url: binding.url }, { url: binding.url, project_id: 'BAD ID' }, { url: binding.url, project_id: '../../../OUTSIDE' }, { url: 'nonsense', project_id: 'p' }, { project_id: 'p' }, { url: 7, project_id: 7 }]) {
+    writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, ...data }));
+    usage(() => planSetup(repo, { join: true }, { env }), /--url and --project/);
+  }
+  assert.ok(existsSync(localPartitionDir(repo, env)));
+  writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema":1}');
+  assert.ok(store().get(mine.id));
+});
+
+test('--join while changing the project moves the old one and joins the local memory too', () => {
+  const mine = note('mine');
+  link(); const old = note('old');
+  const applied = applySetup(planSetup(repo, { url: binding.url, project: 'q', join: true }, { env }), { env });
+  assert.deepEqual(applied.changes.map(change => change.action), ['update', 'move', 'join']);
+  assert.deepEqual([...store().index().keys()].sort(), [mine.id, old.id].sort());
+  assert.equal(existsSync(localPartitionDir(repo, env)), false);
+});
+
+test('after a join with a damaged line, joining again does not bring back what was forgotten', () => {
+  const mine = note('mine'), other = note('other');
+  appendFileSync(store().file, '{"id":"km_broken\n');
+  const local = store().file;
+  link();
+  applySetup(planSetup(repo, { join: true }, { env }), { env });
+  assert.match(readFileSync(local, 'utf8'), /km_broken/);
+  store().forget(mine.id);
+  assert.equal(applySetup(planSetup(repo, { join: true }, { env }), { env }).status, 'unchanged');
+  assert.deepEqual([...store().index().keys()], [other.id]);
+});
+
+test('a title that redaction made too long in an earlier version does not stop an import', () => {
+  note('a');
+  const file = join(home, 'copy.jsonl');
+  exportFile(store(), file);
+  const [head, line] = readFileSync(file, 'utf8').trim().split('\n');
+  writeFileSync(file, `${head}\n${JSON.stringify({ ...JSON.parse(line), title: 'x'.repeat(404) })}\n`);
+  repo = join(home, 'other'); mkdirSync(join(repo, '.git'), { recursive: true });
+  assert.equal(importFile(store(), file).added, 1);
+});
+
+test('a search skips an entry that another process forgets meanwhile', () => {
+  const gone = note('gone'), kept = note('kept');
+  const reading = store(), list = reading.list.bind(reading);
+  reading.list = options => { const records = list(options); store().forget(gone.id); return records; };
+  assert.deepEqual(searchLocal(reading, validateQuery({ query: 'texto' })).items.map(item => item.id), [kept.id]);
 });

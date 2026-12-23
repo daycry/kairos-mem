@@ -343,6 +343,31 @@ describe('the pieces', () => {
     assert.equal(JSON.stringify(entryOf('s1')).includes('secret-client'), false);
   });
 
+  test('an amend of another branch does not replace the commit of an earlier close', () => {
+    const wait = () => { const at = Date.now(); while (Math.floor(Date.now() / 1000) < Math.floor(at / 1000) + 2); };
+    git('branch', 'other');
+    git('commit', '-q', '--allow-empty', '-m', 'Work of the first part');
+    const last = git('rev-parse', '--short', 'HEAD').stdout.trim();
+    git('checkout', '-q', 'other');
+    wait();
+    const since = Date.now() - 1000;
+    git('commit', '-q', '--amend', '--allow-empty', '-m', 'init, reworded');
+    assert.equal(sessionCommits(repo, { since, until: Date.now() + 1000, last, timeoutMs: 60000 }).amends, false);
+    git('checkout', '-q', '-'); git('commit', '-q', '--amend', '--allow-empty', '-m', 'Work, reworded');
+    assert.equal(sessionCommits(repo, { since, until: Date.now() + 1000, last, timeoutMs: 60000 }).amends, true);
+  });
+
+  test('a session whose worktree is gone does not take the changes of the main folder', async () => {
+    const tree = join(home, 'gone-tree');
+    git('worktree', 'add', '-q', tree);
+    capturePrompt({ session_id: 's1', prompt: 'Arregla el parser.', cwd: tree }, { root: repo, env });
+    close('s1', { cwd: tree });
+    git('worktree', 'remove', '--force', tree);
+    writeFileSync(join(repo, 'not-mine.txt'), 'x');
+    assert.equal((await run()).materializados, 1);
+    assert.deepEqual(entryOf('s1').files, []);
+  });
+
   test('a path too long for the store does not lose the session', () => {
     turn('Decidimos X.');
     const long = 'carpeta/'.repeat(70) + 'a.txt';

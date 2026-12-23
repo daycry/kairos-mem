@@ -77,7 +77,7 @@ Each session has one entry. If you resume a session, its entry grows. It contain
 - the date, the client, the session id and the reason of the close;
 - the number of prompts;
 - the decisions and pending items;
-- the subject and the short id of up to 10 commits, from the reflog of the working folder. They are those made there between the first prompt and the close, also if another session made them. What a `git pull` brings does not count. None are kept if that folder is gone or belongs to another repository, and one undone later with `git reset` stays in the list;
+- the subject and the short id of up to 10 commits, from the reflog of the working folder. They are those made there between the first prompt and the close, also if another session made them. What a `git pull` brings does not count. None are kept if that folder is gone or belongs to another repository. If it was another worktree or clone of the project and is gone, no changed files are kept either. A commit undone later with `git reset` stays in the list;
 - up to 10 paths of files: first those of the commits, and then those with uncommitted changes, from `git status`. The latter are those of the working tree when the close is processed, also if another session changed them;
 - data that another plugin adds with an [enricher](../contracts/memory/v1/README.md#extension-enrichers-enricher-1), such as the tasks that changed.
 

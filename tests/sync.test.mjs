@@ -753,6 +753,32 @@ describe('failures', () => {
     assert.equal(remembered()[0].event_id, first.event_id);
   });
 
+  test('an edit whose upload was cut reaches Kairos after an import, whether the cut one had arrived or not', async () => {
+    for (const arrived of [true, false]) {
+      kairos.reset(); kairos.state.authMe = () => ({ status: 200, body: AUTH_ME }); kairos.state.initialize = () => null;
+      const seen = new Map();
+      kairos.state.tool = (name, args) => {
+        if (name !== 'remember') return accepted();
+        const duplicate = seen.has(args.event.event_id);
+        if (!duplicate) seen.set(args.event.event_id, args.event.payload.content);
+        return { result: { content: [], structuredContent: { receipt: { status: duplicate ? 'duplicate' : 'accepted' } }, isError: false } };
+      };
+      const id = `cut-${arrived}`, entry = save(id, { body: 'T-1 toca a.js, uno' });
+      await pass();
+      const second = save(id, { body: 'T-1 toca a.js, dos' });
+      const { event, key } = eventOf(second, { projectId: 'my-project', version: 2 });
+      if (arrived) seen.set(event.event_id, event.payload.content);
+      store.patch(entry.id, { sync: { state: 'uncertain', key, event, item_id: event.item_id, version: 1, hash: second.hash, validation: second.validation_status } });
+      save(id, { body: 'T-1 toca a.js, tres' });
+      const other = openStore(repo, { env: { LOCALAPPDATA: join(home, `b-${arrived}`), XDG_STATE_HOME: join(home, `b-${arrived}`) } });
+      other.adopt([store.get(entry.id)], { keepSync: true });
+      const passes = async () => { for (let count = 0; count < 3; count++) await syncPass(other, server(), {}); };
+      await passes();
+      assert.match([...seen.values()].at(-1), /tres/, `arrived: ${arrived}`);
+      assert.equal(pendingEntries(other).length, 0);
+    }
+  });
+
   test('an uncertain upload resends exactly the same event, even after a local change', async () => {
     const entry = save('h1', { body: 'T-1 toca a.js', relations: [] });
     kairos.state.tool = name => name === 'remember' ? 'destroy' : accepted();

@@ -70,7 +70,7 @@ Sin enlace, la memoria pertenece a la ruta del repositorio. Con enlace, al servi
    kairos-mem setup --join --yes
    ```
 
-Las entradas conservan su id, sus fechas y su curación. Lo que el proyecto ya tenía queda como estaba. Si hay una parte de la misma sesión en cada sitio, quedan dos entradas. La carpeta local se borra al final, salvo que tenga una línea dañada. Entonces se queda, y `doctor` sigue avisando.
+Las entradas conservan su id, sus fechas y su curación. Lo que el proyecto ya tenía queda como estaba. Si hay una parte de la misma sesión en cada sitio, quedan dos entradas. La carpeta local se borra al final, salvo que tenga una línea dañada. Entonces la carpeta se queda solo con esa línea, y `doctor` sigue avisando. Repara la línea en `entries.jsonl` y vuelve a unir, o borra la carpeta que indica `doctor`.
 
 ### No se encuentra `kairos-mem`
 

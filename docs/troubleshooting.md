@@ -70,7 +70,7 @@ Without a binding, the memory belongs to the path of the repository. With a bind
    kairos-mem setup --join --yes
    ```
 
-The entries keep their id, dates and curation. What the project already had stays as it was. If both places have a part of the same session, there are two entries. The local folder is removed at the end, unless it has a damaged line. Then it stays, and `doctor` still warns about it.
+The entries keep their id, dates and curation. What the project already had stays as it was. If both places have a part of the same session, there are two entries. The local folder is removed at the end, unless it has a damaged line. Then the folder stays with only that line, and `doctor` still warns about it. Repair the line in `entries.jsonl` and join again, or delete the folder that `doctor` names.
 
 ### `kairos-mem` is not found
 
