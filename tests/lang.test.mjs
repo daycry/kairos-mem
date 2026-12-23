@@ -11,7 +11,8 @@ import { deterministicSummary, discardReason, renderBody, storeInput } from '../
 import { COUNTS_ONLY, FILES_ONLY, PLACEHOLDER, TELLS, sessionWeight } from '../lib/journal/weight.mjs';
 import { garbageSignature } from '../lib/journal/legacy.mjs';
 import { memoryContext } from '../lib/memory/context.mjs';
-import { eventOf } from '../lib/memory/sync.mjs';
+import { searchLocal } from '../lib/memory/search.mjs';
+import { deleteEvent, eventOf } from '../lib/memory/sync.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
 const before = process.env.KAIROS_MEM_LANG;
@@ -100,6 +101,29 @@ test('a Spanish entry is as it was before there was a language', () => {
   assert.match(renderBody(draft()), /## Resumen\n\nSesión sin iniciativa: 2 turno\(s\)/);
   use('en');
   assert.equal(stored(draft()).data.journal.idioma, 'en');
+});
+
+test('a search quotes the decision and not the heading or the title, in both languages', () => {
+  const store = openStore(repo, { env });
+  const commits = [1, 2, 3].map(n => ({ hash: `abc123${n}`, titulo: `Add the login form number ${n} and the rest of the page` }));
+  for (const lang of ['es', 'en']) {
+    use(lang);
+    store.put(storeInput(draft({ session_id: lang, iniciativa: 'login', decisiones: ['login uses SQLite'], commits }), { fuente: 'hook' }));
+  }
+  const { items } = searchLocal(store, { query: 'login', limit: 10, maxChars: 4000 });
+  assert.equal(items.length, 2);
+  for (const { title, excerpt } of items) {
+    assert.match(excerpt, /^## (Decisiones|Decisions) - login uses SQLite/);
+    assert.ok(!excerpt.includes(title));
+  }
+});
+
+test('a deletion that was cut goes up again with the same title', () => {
+  const remote = { item_id: 'i', version: 1, project_id: 'p', session_id: 's', agent_id: 'a' };
+  use('es');
+  const { payload, event_id } = deleteEvent(remote);
+  use('en');
+  assert.deepEqual([deleteEvent(remote).payload, deleteEvent(remote).event_id], [payload, event_id]);
 });
 
 test('the context is in the language of today, also with entries of the other one', () => {

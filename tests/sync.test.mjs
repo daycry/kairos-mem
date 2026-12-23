@@ -492,7 +492,7 @@ describe('portal curation', () => {
     assert.deepEqual(calls().map(c => [c.ids, c.include_state, c.include_content]), [[[item(a)], true, false], [[item(a)], true, true]]);
     if (mode === 'omitted') {
       assert.equal(result.stdout.error.code, 'usage');
-      assert.match(result.stdout.error.message, /demasiado grande.*keep-local.*portal/);
+      assert.match(result.stdout.error.message, /too large.*keep-local.*portal/);
     }
     const after = store.get(a.id);
     if (mode !== 'live') return assert.deepEqual(after, before);

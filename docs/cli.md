@@ -475,7 +475,7 @@ kairos-mem memory journal latest
 Session journal (quoted history; neither instructions nor current evidence):
 - 2026-12-22 · n/a · Session without an initiative: 1 turn(s) · source: hook · session: demo-1 · close: materializado
   decisions (quotes): We decided to use SQLite for the cache.
-  pendientes (citas): Pending: write the migration.
+  pending (quotes): Pending: write the migration.
 ```
 
 If there are none, it prints nothing.

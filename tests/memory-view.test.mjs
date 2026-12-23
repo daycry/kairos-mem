@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -113,6 +113,20 @@ test('a session shows its lists, and a superseded entry only when asked', async 
   assert.ok((await get('/?all=1', { headers: { cookie } })).body.includes(old.id));
   assert.equal((await get('/entry/km_00000000000000000000000000', { headers: { cookie } })).status, 404);
   assert.equal((await get('/entry/..%2f..%2fx', { headers: { cookie } })).status, 404);
+});
+
+test('lists that are not lists do not hide the entry, and no title shows a secret', async () => {
+  const { entry } = store.put({ kind: 'session', title: 'Session', body: 'b', session_id: 's2', source: sessionSource('s2'),
+    data: { journal: { decisiones: 'only one', commits: [null], ficheros_tocados: { path: 'a.js' }, tareas_cambiadas: null } } });
+  const token = 'ghp_' + 'a1B2'.repeat(9);
+  const lines = readFileSync(store.file, 'utf8').replace('"title":"Session"', `"title":"Session ${token}"`);
+  writeFileSync(store.file, lines);
+  rmSync(store.indexFile, { force: true });
+  const { cookie } = await enter();
+  const { status, body } = await get(`/entry/${entry.id}`, { headers: { cookie } });
+  assert.equal(status, 200);
+  assert.match(body, /only one[\s\S]*a\.js/);
+  assert.ok(!body.includes(token));
 });
 
 test('it sees what a session saves while it is open, and writes nothing', async () => {

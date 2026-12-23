@@ -19,7 +19,7 @@ Check it in this order:
 | Cause | How to know | Remedy |
 |---|---|---|
 | The next session has not started yet | `memory journal status` shows `outbox` with a number other than 0, or a close that was not published | Open another session, or run `kairos-mem memory journal replay` |
-| The session had nothing to remember | `memory journal status` shows it in `descartadas` | It is normal. See [which sessions leave no entry](how-it-works.md#which-sessions-leave-no-entry) |
+| The session had nothing to remember | `memory journal status` shows it in `discarded` | It is normal. See [which sessions leave no entry](how-it-works.md#which-sessions-leave-no-entry) |
 | In Codex, the hooks are not approved | `/hooks` shows them as pending | Approve them |
 | You are not in a git repository | `doctor` says `capture off` and `project: —` | Run `git init`, or `kairos-mem setup --capture summary --yes` in that folder |
 | Capture is off | `doctor` says `capture off` | Check `.kairos/project.json` and `~/.kairos/config.json` |
