@@ -4,7 +4,7 @@ import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,11 +126,11 @@ describe('the hooks', () => {
   });
 
   test('the registered command runs in the shell that Cursor uses, from a path with spaces and quotes', async () => {
-    const folder = join(home, "it's O’Brien's $HOME copy");
-    for (const name of ['bin', 'lib', 'vendor', 'contracts', 'package.json']) cpSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(folder, name), { recursive: true });
-    // In sh the path goes in double quotes, as in the other clients, so there only the spaces and the quote.
-    const bin = join(WINDOWS ? folder : join(home, "it's a copy"), 'bin', 'kairos-mem.mjs');
-    if (!WINDOWS) cpSync(folder, join(home, "it's a copy"), { recursive: true });
+    // In sh the path goes in double quotes, as in the other clients, so there it has no dollar.
+    const folder = join(home, WINDOWS ? "it's O’Brien's $HOME copy" : "it's O’Brien's copy"), plain = join(home, 'copy');
+    for (const name of ['bin', 'lib', 'vendor', 'contracts', 'package.json']) cpSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(plain, name), { recursive: true });
+    renameSync(plain, folder);  // cpSync of Node 22 on Windows writes to another path when it has a ’
+    const bin = join(folder, 'bin', 'kairos-mem.mjs');
     const command = cursorCommand('UserPromptSubmit', { bin });
     const said = 'La decisión: usar SQLite en la caché.';
     // On Windows, both ways of giving it the event: a pipe of PowerShell, and the input of the shell itself.
