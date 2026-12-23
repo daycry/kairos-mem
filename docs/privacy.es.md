@@ -23,7 +23,7 @@ Las frases son **citas literales** de lo que escribiste. Están en el almacén l
 Antes de escribir en el disco, el texto pasa por un filtro que sustituye los secretos por `[REDACTED]`. Busca formatos conocidos, por ejemplo:
 
 - valores con nombre de secreto: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
-- tokens de acceso, el token de un enlace de invitación de Kairos, secretos de cliente OAuth de Google y cadenas que parecen aleatorias;
+- tokens de acceso, también los de `kairos-mem login`, el token de un enlace de invitación de Kairos, secretos de cliente OAuth de Google y cadenas que parecen aleatorias;
 - claves privadas, credenciales en direcciones y en comandos como `curl`, `mysql` o `docker login`.
 
 Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados. Si el filtro no puede analizar un texto, lo sustituye entero.

@@ -2,6 +2,12 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- Un token de `kairos-mem login` (`mpo_…`) que aparece en una conversación o en un texto se oculta. Hasta ahora solo se ocultaban las claves antiguas (`mp_…`), salvo que algo junto al token indicara lo que era. Ninguna versión publicada de Kairos emite todavía estos tokens.
+- `kairos-mem login` usa las direcciones que publica el servidor, y solo si son del mismo servidor. Si Kairos se conoce por otra dirección, dice cuál al momento en vez de esperar 10 minutos.
+- La guía para actualizar desde el 0.4.x dice cuándo está vacía su cola, qué conservar y qué fichero antiguo borrar.
+
 ## 1.4.2
 
 - `kairos-mem login` dice al momento que un servidor de Kairos aún no tiene este inicio de sesión, como ocurre con Kairos 0.6.0. Hasta ahora abría una página que no existe y esperaba 10 minutos. La documentación también lo dice, y la guía para actualizar desde el 0.4.x conserva la clave y el cliente antiguos hasta que el inicio de sesión funcione.

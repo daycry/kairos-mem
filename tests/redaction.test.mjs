@@ -20,6 +20,13 @@ test('every case of the shared corpus', () => {
   assert.deepEqual(failures, []);
 });
 
+// Kairos adds it to the corpus when it starts to issue them (its T-63).
+test('a token of kairos-mem login, loose in a text', () => {
+  const token = `mpo_${'Ab3-E6_H9'.repeat(5).slice(0, 43)}`;
+  for (const text of [`usa ${token} ya`, `(${token})`, `"${token}"`, token]) assert.equal(redact(text), text.replace(token, REDACTED));
+  for (const clean of ['mpo_token_prefix', `mpo_${'a'.repeat(20)}`, `tempo_${'Ab3-E6_H9'.repeat(5)}`]) assert.equal(redact(clean), clean);
+});
+
 test('Spanish credential names with a mixed value, without false positives', () => {
   assert.equal(redact('clave: Sup3rS3cr3t0!!x'), `clave: ${REDACTED}`);
   assert.equal(redact('contraseña=abcDEF123!'), `contraseña=${REDACTED}`);

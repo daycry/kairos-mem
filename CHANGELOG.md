@@ -2,6 +2,12 @@
 
 # Changelog
 
+## Unreleased
+
+- A token of `kairos-mem login` (`mpo_…`) that appears in a conversation or in a text is redacted. Until now, only the older keys (`mp_…`) were, unless something next to the token showed what it was. No released Kairos issues these tokens yet.
+- `kairos-mem login` uses the addresses that the server publishes, and only if they are of the same server. If Kairos knows itself by another address, it says which one at once instead of waiting 10 minutes.
+- The guide to upgrade from 0.4.x says when its queue is empty, what to keep and which old file to delete.
+
 ## 1.4.2
 
 - `kairos-mem login` says at once that a Kairos server does not have this login yet, as with Kairos 0.6.0. Until now it opened a page that does not exist and waited 10 minutes. The documentation says it too, and the guide to upgrade from 0.4.x keeps the old key and the old client until the login works.
