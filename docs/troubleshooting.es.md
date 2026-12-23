@@ -78,7 +78,7 @@ El plugin no pone el comando en el `PATH`. Instala la [CLI](getting-started.es.m
 
 ### `npm i -g` no termina
 
-Si npm se queda parado sin decir nada, la causa puede ser su caché. Repite el comando con otra carpeta para ella: añade `--cache <carpeta nueva>`.
+En un equipo lento puede tardar varios minutos sin decir nada. Si aun así no termina, repite el comando con otra carpeta para la caché de npm: añade `--cache <carpeta nueva>`.
 
 ### Cada mensaje cuenta como dos
 

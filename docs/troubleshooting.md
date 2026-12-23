@@ -78,7 +78,7 @@ The plugin does not put the command in the `PATH`. Install the [CLI](getting-sta
 
 ### `npm i -g` does not finish
 
-If npm stops without any message, its cache may be the cause. Repeat the command with another folder for it: add `--cache <new folder>`.
+On a slow computer it can take several minutes without any message. If it still does not finish, repeat the command with another folder for the cache of npm: add `--cache <new folder>`.
 
 ### Each prompt counts as two
 

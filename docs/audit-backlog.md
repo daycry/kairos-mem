@@ -48,7 +48,7 @@ Mediana de 7 procesos, arranque en frío incluido, las dos versiones en la misma
 | Tres cuartas partes de una búsqueda grande se iban en partir en palabras textos que no la contienen | Solo se parten los que la contienen: entre 2 y 4 veces menos con 20.000 entradas |
 | Un secreto guardado por una versión que no conocía su formato salía en claro al subir, en el JSON de la búsqueda, en la vista y en la exportación | Cada entrada se redacta otra vez al salir |
 | Un proyecto sin Kairos no compactaba | Compacta al guardar una sesión |
-| `npm i -g` del paquete no terminaba en un equipo | Era su caché de npm: con una copia en otra carpeta se instala. Está en la página de problemas |
+| `npm i -g` del paquete no terminaba en menos de 2 minutos en un equipo muy cargado | No es del paquete, que se instala en otra carpeta de caché en menos de un minuto. Está en la página de problemas |
 
 ## Hecho en la 1.3
 
