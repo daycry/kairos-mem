@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from '../lib/store.mjs';
-import { ackCandidate, allCandidates, candidates, categoryOf, correct, dedupe, forget, joinAcks, promote, supersede, validate } from '../lib/memory/curation.mjs';
+import { ackCandidate, allCandidates, candidates, categoryOf, correct, dedupe, forget, joinAcks, promote, settleAcks, supersede, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 import { ContractError } from '../lib/errors.mjs';
 
@@ -130,6 +130,24 @@ describe('lesson candidates', () => {
     joinAcks(store, target);
     target.adopt(store.list({ kind: 'session' }).map(record => store.get(record.id)), { keepSync: false });
     assert.deepEqual(candidates(target).items.map(item => item.title), [other]);
+  });
+
+  test('older entries that come from another store do not take an earlier decision', () => {
+    const [decided, older] = ['使用SQLite和Redis缓存数据', '不要在SQLite里保存Redis的密钥列表'];
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: [decided] });
+    for (const before of [() => settleAcks(store), () => joinAcks(openStore(join(home, 'empty'), { env }), store)]) {
+      decidedBefore({ c_948c5b93f5d0: { decision: 'rejected', occurrences: 2 } });
+      before();
+      assert.match(readFileSync(join(store.dir, 'candidates-ack.json'), 'utf8'), /"full": true/);
+    }
+    for (const sid of ['c', 'd']) session(sid, '2026-12-01', { decisiones: [older] });
+    assert.deepEqual(titles(), [older]);
+  });
+
+  test('a session with wrong lists does not stop the candidates of the others', () => {
+    for (const [index, wrong] of [5, { a: 1 }, 'text', [null, 7, {}]].entries()) session(`w${index}`, '2026-12-09', { decisiones: wrong, pendientes: null });
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: ['Decidimos usar JSONL con índice'] });
+    assert.deepEqual(titles(), ['Decidimos usar JSONL con índice']);
   });
 
   test('a candidate listed before updating can be decided with its earlier fingerprint', () => {
