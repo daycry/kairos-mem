@@ -61,6 +61,14 @@ describe('layer 1: the index', () => {
     assert.match((await search(store, { query: '索引' })).items[0].excerpt, /索引/, 'far inside a text without spaces');
   });
 
+  test('a word whose root is a common word does not find that common word', async () => {
+    put('sound', { title: 'Fallo del sonido' });
+    put('others', { title: 'Conexiones', body: 'Los tipos son estos, con los tests.' });
+    for (const query of ['sonido', 'arreglar sonido']) assert.deepEqual((await search(store, { query })).items.map(item => item.source.id), ['sound'], query);
+    assert.deepEqual((await search(store, { query: 'losing cones' })).items, []);
+    assert.deepEqual((await search(store, { query: 'son' })).items.map(item => item.source.id), ['others']);
+  });
+
   test('an emoji does not hide the word that follows it, and is not a word', async () => {
     put('warning', { title: '⚠️Migrar la base' });
     put('keycap', { title: '1️⃣Migrar el índice' });
@@ -74,6 +82,9 @@ describe('layer 1: the index', () => {
     const long = Array.from({ length: 300 }, (_, index) => String.fromCodePoint(0x5000 + index)).join('') + ' 索引 缓存';
     assert.deepEqual((await search(store, { query: long })).items.map(item => item.source.id), ['zh']);
     assert.match((await search(store, { query: '索引' })).items[0].excerpt, /索引/, 'signs that are longer once normalized');
+    put('ja', { title: 'メモ', body: ('データベース'.repeat(80) + 'ガラス').normalize('NFD') });
+    assert.match((await search(store, { query: 'ガラス' })).items[0].excerpt, /ガラス/, 'text with its marks apart');
+    assert.match((await search(store, { query: '择' })).items[0].excerpt, /择/, 'one letter inside a longer word');
     writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('"relations":[]', '"relations":[null]'));
     rmSync(store.indexFile, { force: true });
     assert.equal(searchLocal(openStore(repo, { env }), validateQuery({ query: '缓存' })).items.length, 1);
