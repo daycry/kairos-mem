@@ -134,6 +134,11 @@ const closed = () => state().filter(path => /[\\/](outbox|pending|done)[\\/][0-9
 
 let last = await turn('Decidimos usar SQLite para la cache.');
 check('the session is captured and its close is queued', closed() === 1, `${last.out}\n${state().join('\n')}`);
+// On a slow machine the close stays in pending/, and for 5 s a start leaves it to the hook that wrote it.
+if (state().some(path => /[\\/]pending[\\/][0-9a-f]+\.json$/.test(path))) {
+  console.log('     (slow close: waiting until it can be adopted)');
+  await new Promise(resolve => setTimeout(resolve, 6000));
+}
 last = await turn('que historial tienes');
 check('the next session receives the decision', last.asked.includes('Decidimos usar SQLite'), last.out);
 last = await turn('sigue');
