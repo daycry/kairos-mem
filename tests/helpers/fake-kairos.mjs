@@ -46,6 +46,8 @@ export async function startFakeKairos() {
     metadata: () => ({}),  // what this server publishes instead of its usual addresses
     devicePolls: 1,  // pending answers before the device code is approved
     expiresIn: 7776000,
+    revokeStatus: 200,
+    deviceStatus: 200,
   };
   const oauth = { codes: new Map(), devices: new Map(), revoked: [], tokens: [] };
   const sockets = new Set();
@@ -107,13 +109,14 @@ export async function startFakeKairos() {
       return send(400, { error: 'unsupported_grant_type' });
     }
     if (request.method === 'POST' && url.pathname === '/oauth/device_authorization') {
+      if (state.deviceStatus !== 200) return send(state.deviceStatus, { error: 'not_found' });
       if (form.client_id !== 'kairos-mem') return send(401, { error: 'invalid_client' });
       const deviceCode = randomBytes(8).toString('hex');
       oauth.devices.set(deviceCode, { polls: 0, scope: form.scope, denied: !state.consent(new URLSearchParams(form)).approve });
       return send(200, { device_code: deviceCode, user_code: 'BCDF-GHJK', verification_uri: `http://127.0.0.1:${server.address().port}/app/device`,
         verification_uri_complete: `http://127.0.0.1:${server.address().port}/app/device?user_code=BCDF-GHJK`, expires_in: 600, interval: 1, ...state.deviceAnswer() });
     }
-    if (request.method === 'POST' && url.pathname === '/oauth/revoke') { oauth.revoked.push(form.token); return send(200, {}); }
+    if (request.method === 'POST' && url.pathname === '/oauth/revoke') { if (state.revokeStatus !== 200) return send(state.revokeStatus, {}); oauth.revoked.push(form.token); return send(200, {}); }
     if (request.method === 'GET' && request.url === '/v1/auth/me') {
       const answer = state.authMe(record);
       return send(answer.status, answer.body, answer.headers);

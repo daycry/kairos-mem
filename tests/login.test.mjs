@@ -40,6 +40,7 @@ beforeEach(() => {
   kairos.oauth.revoked.length = 0;
   kairos.state.metadata = () => ({});
   kairos.state.deviceAnswer = () => ({});
+  kairos.state.revokeStatus = kairos.state.deviceStatus = 200;
 });
 
 test('loopback with PKCE: exact /callback, S256, the resource, iss checked; the token goes to the store, never to the messages', async () => {
@@ -155,6 +156,30 @@ test('logout still revokes when the addresses are wrong or cannot be read; a ser
   await login({ url: kairos.url, env, browser });
   assert.deepEqual(await logout({ url: kairos.url, fetcher: async () => { throw new TypeError('fetch failed'); } }), { status: 'logged_out', resource: kairos.url, revoked: false, had_session: true });
   assert.equal(existsSync(tokenFile(kairos.url)), false);
+});
+
+test('a new login revokes the session that it replaces, and only once the new one is stored', async () => {
+  const options = { url: kairos.url, env, browser, say: text => said.push(text) };
+  assert.equal(Object.hasOwn(await login(options), 'previous_revoked'), false);
+  const first = readStored(kairos.url).token;
+  kairos.state.consent = () => ({ approve: false });
+  await assert.rejects(login(options));
+  assert.deepEqual([readStored(kairos.url).token, kairos.oauth.revoked], [first, []]);  // a declined login changes nothing
+  kairos.state.consent = () => ({ approve: true, scope: null });
+  assert.equal((await login({ ...options, useDevice: true, sleep: async () => {} })).previous_revoked, true);
+  const second = readStored(kairos.url).token;
+  assert.deepEqual([second === first, kairos.oauth.revoked], [false, [first]]);
+  // It cannot be revoked: the new session stays, and the message has no token.
+  kairos.state.revokeStatus = 503;
+  said.length = 0;
+  assert.deepEqual([(await login(options)).previous_revoked, readStored(kairos.url).token === second], [false, false]);
+  assert.match(said.join('\n'), /la anterior no se pudo cerrar en Kairos/);
+  assert.equal(said.join('\n').includes(second), false);
+});
+
+test('a server that publishes the login with a code but does not have it yet says so', async () => {
+  kairos.state.deviceStatus = 404;
+  await assert.rejects(login({ url: kairos.url, env, useDevice: true }), error => error.code === 'rejected' && /does not offer the login with a code/.test(error.message));
 });
 
 test('a declined consent is a refusal and stores nothing', async () => {

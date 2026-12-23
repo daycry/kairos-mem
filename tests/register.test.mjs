@@ -135,6 +135,12 @@ test('hooks: every event gets kairos-mem once, other hooks stay, an old path is 
   assert.equal(mergeHooks(JSON.stringify(merged), 'claude', { bin, node: 'node' }).action, 'unchanged');
   assert.equal(JSON.parse(mergeHooks(null, 'codex', { bin, node: 'node' }).text).hooks.UserPromptSubmit[0].hooks[0].async, undefined);
   usage(() => mergeHooks('{ // comment', 'claude', { bin }));
+  // Codex warns above 3 s: repeating the setup corrects the 5 of before.
+  const codex = JSON.parse(mergeHooks(null, 'codex', { bin, node: 'node' }).text);
+  assert.deepEqual(Object.values(codex.hooks).map(([group]) => group.hooks[0].timeout), [30, 15, 3]);
+  codex.hooks.SessionEnd[0].hooks[0].timeout = 5;
+  const corrected = mergeHooks(JSON.stringify(codex), 'codex', { bin, node: 'node' });
+  assert.deepEqual([JSON.parse(corrected.text).hooks.SessionEnd.map(group => group.hooks[0].timeout), mergeHooks(corrected.text, 'codex', { bin, node: 'node' }).action], [[3], 'unchanged']);
 });
 
 test('hooks: the events kairos-mem no longer uses lose our old entries and keep everyone else\'s', () => {
