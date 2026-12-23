@@ -5,7 +5,7 @@
 ## Sin publicar
 
 - Se redactan dos secretos más: el token de un enlace de invitación de Kairos (`kinv_…`) y el secreto de un cliente OAuth de Google (`GOCSPX-…`).
-- Un secreto que guardó una versión anterior porque no conocía su formato ya no sale al sincronizar, buscar, exportar ni en `memory view`. Sigue en los ficheros de la memoria: olvida la entrada y cambia el secreto.
+- Un secreto que guardó una versión anterior porque no conocía su formato ya no sale al sincronizar, buscar, exportar ni en `memory view`. Sigue en los ficheros de la memoria, y una subida cortada antes de actualizar se repite tal cual: olvida la entrada y cambia el secreto.
 - La búsqueda funciona en cualquier alfabeto. Hasta ahora, una búsqueda en ruso, griego, chino o japonés daba todas las entradas.
 - Una búsqueda solo con palabras comunes o cortas, como `C`, da las entradas que las tienen, no todas.
 - La búsqueda es entre 2 y 4 veces más rápida con mucha memoria, medido con 20.000 entradas sintéticas.

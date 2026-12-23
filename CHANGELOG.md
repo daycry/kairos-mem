@@ -5,7 +5,7 @@
 ## Unreleased
 
 - Two more secrets are redacted: the token of a Kairos invitation link (`kinv_…`) and the client secret of a Google OAuth client (`GOCSPX-…`).
-- A secret that an earlier version saved because it did not know its format no longer goes out in a sync, a search, an export or `memory view`. It is still in the files of the memory: forget the entry and change the secret.
+- A secret that an earlier version saved because it did not know its format no longer goes out in a sync, a search, an export or `memory view`. It is still in the files of the memory, and an upload that was cut before updating is sent again as it was: forget the entry and change the secret.
 - The search works in any alphabet. Until now, a search in Russian, Greek, Chinese or Japanese gave all the entries.
 - A search of only common or short words, such as `C`, gives the entries that have them, not all.
 - The search is 2 to 4 times faster in a big memory, measured with 20,000 synthetic entries.

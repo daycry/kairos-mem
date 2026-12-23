@@ -3,7 +3,7 @@ import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +61,24 @@ describe('layer 1: the index', () => {
     assert.match((await search(store, { query: '索引' })).items[0].excerpt, /索引/, 'far inside a text without spaces');
   });
 
+  test('an emoji does not hide the word that follows it, and is not a word', async () => {
+    put('warning', { title: '⚠️Migrar la base' });
+    put('keycap', { title: '1️⃣Migrar el índice' });
+    put('heart', { title: '❤️ gracias' });
+    assert.deepEqual((await search(store, { query: 'migrar' })).items.map(item => item.source.id).sort(), ['keycap', 'warning']);
+    assert.deepEqual((await search(store, { query: '⚠️' })).items, []);
+  });
+
+  test('a long query gives what a short one does, and an entry with wrong fields does not break it', async () => {
+    put('zh', { title: '缓存', body: '数据……'.repeat(300) + '最后选择了索引。' });
+    const long = Array.from({ length: 300 }, (_, index) => String.fromCodePoint(0x5000 + index)).join('') + ' 索引 缓存';
+    assert.deepEqual((await search(store, { query: long })).items.map(item => item.source.id), ['zh']);
+    assert.match((await search(store, { query: '索引' })).items[0].excerpt, /索引/, 'signs that are longer once normalized');
+    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('"relations":[]', '"relations":[null]'));
+    rmSync(store.indexFile, { force: true });
+    assert.equal(searchLocal(openStore(repo, { env }), validateQuery({ query: '缓存' })).items.length, 1);
+  });
+
   test('a query of only common or short words finds the entries that have them, not all', async () => {
     put('c', { title: 'Compilar en C', body: 'neutro' });
     put('other', { title: 'Compilar en Rust', body: 'neutro' });
@@ -72,8 +90,8 @@ describe('layer 1: the index', () => {
   });
 
   test('the fast search finds the same words as splitting every text', () => {
-    const texts = ['Decidimos migrar las migraciones', 'unas cachés, cacheado y caching', 'prefix_cache-es', 'nada', 'Straße Łódź', '缓存数据库 cache', '', null];
-    const wanted = roots('cache migrar decidido straße lodz 数据');
+    const texts = ['Decidimos migrar las migraciones', 'unas cachés, cacheado y caching', 'prefix_cache-es', 'nada', 'Straße Łódź', '缓存数据库 cache', '⚠️cache', '', null];
+    for (const wanted of [roots('cache migrar decidido straße lodz 数据'), roots('cache migrar 数据 ' + 'abcdefghijklmnopqrstuvwxyz'.replace(/./g, 'x$& '))])
     for (const text of texts) assert.deepEqual(new Set(rootFinder(wanted)(text)), new Set([...roots(text)].filter(item => wanted.has(item))), String(text));
   });
 

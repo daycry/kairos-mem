@@ -10,6 +10,7 @@ import { searchLocal, timeline, validateQuery } from '../lib/memory/search.mjs';
 import { eventOf } from '../lib/memory/sync.mjs';
 import { exportText, importFile } from '../lib/memory/transfer.mjs';
 import { allCandidates } from '../lib/memory/curation.mjs';
+import { runMemory } from '../lib/memory-cli.mjs';
 import { extracted } from '../lib/journal/ai.mjs';
 import { startView } from '../lib/memory/view.mjs';
 
@@ -28,6 +29,8 @@ test('a secret stored by an earlier version does not leave the store', async () 
   for (const id of ['1', '2']) first.put({ kind: 'session', title: 'Sesión', body: `Texto ${MARK}`, files: [`src/${MARK}.js`], session_id: `s${id}`, source: { plugin: 'kairos-mem', id: `session/s${id}` }, data: { journal } });
   writeFileSync(first.file, readFileSync(first.file, 'utf8').replaceAll(MARK, SECRET));
   rmSync(first.indexFile, { force: true });
+  const old = openStore(repo, { env }), cut = old.list({ kind: 'decision' })[0].id;  // an upload that was cut keeps what it sent
+  old.patch(cut, { sync: { state: 'uncertain', key: 'a'.repeat(64), item_id: 'i', event_id: 'e', version: 1, event: { payload: { content: SECRET } } } });
 
   const store = openStore(repo, { env }), all = store.list().map(record => store.get(record.id));
   assert.ok(JSON.stringify(all).includes(SECRET), 'the old text is there');
@@ -40,6 +43,7 @@ test('a secret stored by an earlier version does not leave the store', async () 
   clean('timeline', timeline(store, all[0].id));
   clean('candidates', allCandidates(store, { minSessions: 2 }));
   clean('AI summary', extracted({ decisiones: [SECRET], pendientes: [SECRET] }));
+  for (const args of [['validate'], ['promote', '--as', 'rule']]) clean(args[0], (await runMemory([args[0], cut, ...args.slice(1), '--json'], { cwd: repo, env })).stdout);
   const { text } = exportText(store);
   clean('export', text);
 

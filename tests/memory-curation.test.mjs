@@ -68,6 +68,13 @@ describe('curation (CA-80)', () => {
 });
 
 describe('lesson candidates', () => {
+  test('a candidate has the same fingerprint as in 1.3.0: one already decided does not come back', () => {
+    const known = { 'Decidimos usar siempre JSONL con índice': 'c_18f5e4de7bb8', '1️⃣ Migrar la base de datos': 'c_a82c21204f3e', 'Queremos ⚠️revisar siempre la caché': 'c_2da6071ff7a9',
+      'Decidimos esperar 50µs entre envíos': 'c_9dd4940aea63', 'We use Straße names in Łódź always': 'c_20dee78eaf83' };
+    for (const sid of ['a', 'b']) session(sid, '2026-12-10', { decisiones: Object.keys(known) });
+    assert.deepEqual(Object.fromEntries(candidates(store).items.map(item => [item.title, item.fingerprint])), known);
+  });
+
   test('a pattern repeated in two distinct sessions is a candidate with its evidence; one session is not', () => {
     session('s1', '2026-12-10', { decisiones: ['Decidimos usar JSONL con índice para el almacén.'] });
     session('s2', '2026-12-12', { decisiones: ['Usamos JSONL con índice en el almacén, decidido.'], pendientes: ['Queda por revisar la CI.'] });
