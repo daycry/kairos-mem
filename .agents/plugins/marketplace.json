@@ -4,7 +4,7 @@
   "plugins": [
     {
       "name": "kairos-mem",
-      "version": "1.4.2",
+      "version": "1.4.3",
       "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
       "source": { "source": "local", "path": "./" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },

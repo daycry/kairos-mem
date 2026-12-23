@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.4.3
 
 - A token of `kairos-mem login` (`mpo_…`) that appears in a conversation or in a text is redacted. Until now, only the older keys (`mp_…`) were, unless something next to the token showed what it was. No released Kairos issues these tokens yet.
 - `kairos-mem login` uses the addresses that the server publishes, and only if they are of the same server. If Kairos knows itself by another address, it says which one at once instead of waiting 10 minutes.
