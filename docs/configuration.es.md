@@ -160,8 +160,9 @@ No necesitas tocarlas.
 
 | Variable | Para qué se lee |
 |---|---|
+| `CURSOR_PROJECT_DIR` | Carpeta del proyecto en los hooks de Cursor |
 | `CLAUDE_PROJECT_DIR` | Carpeta del proyecto en los hooks. Sin ella, la que envía el cliente en el evento |
-| `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT` | Para anotar en `install.json` que está instalado como plugin |
+| `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT` | Para anotar en `install.json` que está instalado como plugin |
 | `PATH`, `PATHEXT` | Para encontrar `kairos-mem`, `claude` y, desde OpenCode, `node` |
 | `SystemRoot` | Para ejecutar `whoami` e `icacls` en Windows, que protegen el token |
 | `OneDrive…` | `doctor` avisa si los datos privados están dentro de OneDrive |

@@ -45,6 +45,18 @@ There are no separate processes: the plugin runs inside OpenCode.
 | `context` hook | `SessionStart`. The context is computed once per session and goes in each request |
 | `session.execution.succeeded` event | `SessionEnd`, each time the agent finishes answering |
 
+### Cursor
+
+| Cursor | Equivalent | Limit |
+|---|---|---|
+| `sessionStart` | `SessionStart`. Cursor does not wait for it, so the context could arrive after the first prompt | 30 s |
+| `beforeSubmitPrompt` | `UserPromptSubmit`. Cursor waits for it | 15 s |
+| `sessionEnd` | `SessionEnd` | 5 s |
+
+- The project is the one Cursor names in the event. If it names none, nothing is captured.
+- Cursor sends your email address and the path of the transcript. kairos-mem stores neither, and does not read the transcript.
+- To count an event once when two hooks bring it, it leaves an empty file for a day in the folder `cursor` of its state folder. The name of the file is a hash.
+
 ## What is taken from a prompt
 
 kairos-mem splits the prompt into sentences and keeps those with a decision or pending marker. The text goes through redaction before this.

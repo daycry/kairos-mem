@@ -207,6 +207,14 @@ kairos-mem setup --client opencode --yes
 opencode mcp auth kairos
 ```
 
+Cursor, dentro del proyecto enlazado. Después inicia sesión en `kairos` en **Customize**, en los servidores MCP:
+
+```sh
+kairos-mem setup --client cursor --yes
+```
+
+Cursor se registra en Kairos con una dirección de `www.cursor.com`, y Kairos solo admite por defecto las de tu propio equipo. Quien administre Kairos tiene que añadir ese host a `MEMORY_OAUTH_REDIRECT_HOSTS`. Esto sale de la documentación de ambos; no está probado.
+
 ### Corregir una dirección sin la barra final
 
 En Codex y OpenCode, si la registró `setup`, repítelo dentro del proyecto enlazado, con `codex` o `opencode`. Corrige la dirección y conserva el resto de la entrada:
@@ -237,7 +245,7 @@ Después registra otra vez los clientes. Donde el plugin de kairos-mem está act
 kairos-mem setup --client all --yes
 ```
 
-En Codex y OpenCode añade la cabecera. En Claude Code tienes que hacerlo a mano: quita el servidor y añádelo otra vez con el comando que `setup` muestra en `next_steps`.
+En Codex, OpenCode y Cursor añade la cabecera. En Claude Code tienes que hacerlo a mano: quita el servidor y añádelo otra vez con el comando que `setup` muestra en `next_steps`.
 
 ```sh
 claude mcp remove --scope user kairos

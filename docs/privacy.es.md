@@ -52,6 +52,7 @@ Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kair
 | `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización |
 | `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola |
 | `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
+| `cursor/` | Ficheros vacíos cuyo nombre es un hash de un evento de Cursor. Cada uno se borra pasado un día, en el siguiente evento |
 | `auth-me/` | Permisos de tu token en Kairos. Ni el token ni tu nombre |
 | `~/.kairos/tokens/` | El token de `kairos-mem login` |
 | `~/.kairos/install.json` | Dónde está instalado kairos-mem |

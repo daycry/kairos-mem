@@ -8,9 +8,9 @@
 |---|---|
 | Node.js 20.12 or later in the `PATH` | The hooks run `node` |
 | git, and a git repository | Outside a repository nothing is captured by default |
-| Claude Code, Codex or OpenCode 2 | The hooks run inside them. The CLI works without a client |
+| Claude Code, Codex, OpenCode 2 or Cursor | The hooks run inside them. The CLI works without a client |
 
-The CI tests kairos-mem on Windows, Linux and macOS with Node 20.12 and 22. It also runs it inside real clients on Windows and Linux: Claude Code 2.1.356, Codex 0.169.0 and OpenCode 2.0.12, plus the latest version of each once a week. OpenCode 1 is included but not tested.
+The CI tests kairos-mem on Windows, Linux and macOS with Node 20.12 and 22. It also runs it inside real clients on Windows and Linux: Claude Code 2.1.356, Codex 0.169.0 and OpenCode 2.0.12, plus the latest version of each once a week. Cursor is not in those tests: its support follows its documentation and has not run in a real Cursor yet. OpenCode 1 is included but not tested.
 
 ## Which installation to choose
 
@@ -18,9 +18,10 @@ The CI tests kairos-mem on Windows, Linux and macOS with Node 20.12 and 22. It a
 |---|---|
 | Claude Code or Codex | The plugin. Add the CLI if you want commands in the terminal |
 | OpenCode 2 | The CLI, and then `kairos-mem setup --client opencode --yes` |
+| Cursor | The CLI, and then `kairos-mem setup --client cursor --yes` |
 | No client, scripts or CI | The CLI alone |
 
-Use one way for each client. If you install the plugin after `setup --client`, the hooks run twice and each prompt counts as two: run `setup --client` again and it removes its own.
+Use one way for each client. If you install the plugin after `setup --client`, the hooks run twice and each prompt counts as two: run `setup --client` again and it removes its own. In Cursor a repeated hook counts only once.
 
 ## Claude Code
 
@@ -164,6 +165,38 @@ Remove the folder of `@daycry/kairos-mem` from `plugins` in `opencode.json`, and
 
 The package carries an adapter for OpenCode 1, not tested in that version. If you use it, add the folder of the package to `plugin` in `opencode.json`.
 
+## Cursor
+
+The documentation of Cursor now also calls it Grok Build, and its main window, Agents Window.
+
+### Install
+
+Install the [CLI](#the-cli) and register it. The first command only shows the changes; the second one writes them:
+
+```sh
+kairos-mem setup --client cursor
+```
+
+```sh
+kairos-mem setup --client cursor --yes
+```
+
+It adds three hooks to `~/.cursor/hooks.json`. Cursor reads the file again by itself; if the hooks do not appear in the **Hooks** tab of **Customize**, restart it. Run `setup` inside your project: if it is linked to Kairos, it also registers [the Kairos MCP server](sync.md#the-kairos-tools-in-the-agent-mcp).
+
+- **If you also use Claude Code:** Cursor runs the hooks of `~/.claude/settings.json` too, unless you turn off **Include Third-Party Plugins, Skills, and Other Configs** in its settings. kairos-mem notices it and counts each prompt once.
+- **Where it does not work:** in the cloud agents, which do not read `~/.cursor`, nor in the Terminal UI (`grok`), which has other hooks.
+- **The skills** `kairos-memory` and `kairos-setup` are not installed this way.
+
+The repository also has the manifest of a Cursor plugin, with the hooks and the skills, for a team marketplace. It is not in the public marketplace of Cursor.
+
+### Update
+
+Update the CLI. Repeat `setup --client cursor --yes` if the folder of the package or of Node has changed.
+
+### Uninstall
+
+Remove the three hooks with `kairos-mem.mjs` from `~/.cursor/hooks.json`, and `kairos` from `mcpServers` in `~/.cursor/mcp.json` if you added it. Then uninstall the CLI.
+
 ## Claude Code and Codex without the plugin
 
 ```sh
@@ -184,8 +217,10 @@ kairos-mem setup --client codex --yes
 | `codex` | `~/.codex/hooks.json` | Three hooks |
 | `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, only with a Kairos binding |
 | `opencode` | `~/.config/opencode/opencode.json` | The folder of the package in `plugins`. With a Kairos binding, `mcp.servers.kairos` |
+| `cursor` | `~/.cursor/hooks.json` | Three hooks |
+| `cursor` | `~/.cursor/mcp.json` | `mcpServers.kairos`, only with a Kairos binding |
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`, the table `[mcp_servers.kairos]` of `config.toml` and, in Claude Code, the server with `claude mcp remove --scope user kairos`.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders, except that of Cursor. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`, the table `[mcp_servers.kairos]` of `config.toml` and, in Claude Code, the server with `claude mcp remove --scope user kairos`.
 
 ## The first session
 

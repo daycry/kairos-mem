@@ -15,7 +15,17 @@ For each client, in a clean profile and in a test git repository:
 5. **From a second machine** with the same login: `kairos-mem memory search "<word>" --scope all` finds the uploaded entry.
 6. `kairos-mem doctor --online` ends without warnings.
 
-## 2. Claude Code with custom-agents 5.0.0
+## 2. Cursor
+
+It has not run in a real Cursor yet, and it needs an account of Cursor. In a test git repository:
+
+1. `kairos-mem setup --client cursor --yes`. The **Hooks** tab of **Customize** shows the three hooks.
+2. Write a prompt with a decision, close the conversation and open another one: the agent knows the decision. If it does not, `kairos-mem memory journal latest` tells whether what failed is the capture or the context.
+3. On Windows, check that a decision with accents is stored well.
+4. With the hooks of kairos-mem in `~/.claude/settings.json` too, `kairos-mem memory journal latest` counts each prompt once.
+5. With a Kairos that has the login for clients: `kairos` connects in the MCP servers of **Customize**.
+
+## 3. Claude Code with custom-agents 5.0.0
 
 1. Install custom-agents 5.0.0 from the `daycry` marketplace. The `kairos-mem` dependency is resolved; if `kairos-mem` was already installed from its own marketplace, it is reused.
 2. Only `kairos-mem` captures: there are no new `.claude/session-prompts-*` logs from custom-agents, and `kairos-mem memory status` does not show the double capture warning.

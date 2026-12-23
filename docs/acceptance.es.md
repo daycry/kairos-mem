@@ -15,7 +15,17 @@ Para cada cliente, en un perfil limpio y en un repositorio git de prueba:
 5. **Desde una segunda máquina** con el mismo login: `kairos-mem memory search "<palabra>" --scope all` encuentra la entrada subida.
 6. `kairos-mem doctor --online` termina sin avisos.
 
-## 2. Claude Code con custom-agents 5.0.0
+## 2. Cursor
+
+Todavía no se ha ejecutado en un Cursor real, y necesita una cuenta de Cursor. En un repositorio git de prueba:
+
+1. `kairos-mem setup --client cursor --yes`. La pestaña **Hooks** de **Customize** muestra los tres hooks.
+2. Escribe un mensaje con una decisión, cierra la conversación y abre otra: el agente conoce la decisión. Si no, `kairos-mem memory journal latest` dice si lo que falla es la captura o el contexto.
+3. En Windows, comprueba que una decisión con acentos se guarda bien.
+4. Con los hooks de kairos-mem también en `~/.claude/settings.json`, `kairos-mem memory journal latest` cuenta cada mensaje una sola vez.
+5. Con un Kairos que tenga el inicio de sesión para clientes: `kairos` conecta en los servidores MCP de **Customize**.
+
+## 3. Claude Code con custom-agents 5.0.0
 
 1. Instala custom-agents 5.0.0 desde el marketplace `daycry`. La dependencia `kairos-mem` se resuelve; si `kairos-mem` ya estaba instalada desde su propio marketplace, se reutiliza.
 2. Solo `kairos-mem` captura: no hay logs `.claude/session-prompts-*` nuevos de custom-agents, y `kairos-mem memory status` no muestra el aviso de doble captura.

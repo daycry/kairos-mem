@@ -52,6 +52,7 @@ State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-me
 | `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync |
 | `journal/<project>/` | Session logs, pending closes and the queue |
 | `sessions/` | Empty files whose name is a hash of the session id |
+| `cursor/` | Empty files whose name is a hash of an event of Cursor. Each one is deleted after a day, at the next event |
 | `auth-me/` | Permissions of your token in Kairos. Not the token or your name |
 | `~/.kairos/tokens/` | The token of `kairos-mem login` |
 | `~/.kairos/install.json` | Where kairos-mem is installed |

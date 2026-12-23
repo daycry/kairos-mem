@@ -160,8 +160,9 @@ You do not need to touch these.
 
 | Variable | What it is read for |
 |---|---|
+| `CURSOR_PROJECT_DIR` | Folder of the project in the hooks of Cursor |
 | `CLAUDE_PROJECT_DIR` | Folder of the project in the hooks. Without it, the one the client sends in the event |
-| `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT` | To record in `install.json` that it is installed as a plugin |
+| `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT` | To record in `install.json` that it is installed as a plugin |
 | `PATH`, `PATHEXT` | To find `kairos-mem`, `claude` and, from OpenCode, `node` |
 | `SystemRoot` | To run `whoami` and `icacls` on Windows, which protect the token |
 | `OneDrive…` | `doctor` warns if the private data is inside OneDrive |

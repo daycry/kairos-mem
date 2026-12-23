@@ -2,7 +2,7 @@
 
 # kairos-mem
 
-kairos-mem da a los agentes de código una memoria que dura entre sesiones. Funciona en **Claude Code, Codex y OpenCode 2**. Anota las decisiones y los pendientes que escribes, y se los entrega al agente al empezar la sesión siguiente.
+kairos-mem da a los agentes de código una memoria que dura entre sesiones. Funciona en **Claude Code, Codex, OpenCode 2 y Cursor**. Anota las decisiones y los pendientes que escribes, y se los entrega al agente al empezar la sesión siguiente.
 
 La memoria vive en tu equipo y no necesita cuenta. Si usas [Kairos](https://github.com/daycry/kairos), también puedes sincronizarla con tu servidor.
 
@@ -21,6 +21,7 @@ La memoria vive en tu equipo y no necesita cuenta. Si usas [Kairos](https://gith
 - No captura fuera de un repositorio git, salvo que la carpeta tenga su propio `.kairos/project.json`.
 - No envía nada a Kairos hasta que enlazas el proyecto e inicias sesión.
 - Todavía no está en el registro de npm. Instálalo desde la release de GitHub.
+- Cursor: está hecho a partir de su documentación y aún no está probado en un Cursor real.
 - OpenCode 1: el adaptador va incluido, pero no está probado.
 
 ## Inicio rápido
@@ -62,6 +63,14 @@ kairos-mem setup --client opencode --yes
 ```
 
 Reinicia OpenCode.
+
+### Cursor
+
+Instala el paquete con el comando `npm i -g` anterior, y después:
+
+```sh
+kairos-mem setup --client cursor --yes
+```
 
 ### El comando `kairos-mem`
 

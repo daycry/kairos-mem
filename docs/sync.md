@@ -207,6 +207,14 @@ kairos-mem setup --client opencode --yes
 opencode mcp auth kairos
 ```
 
+Cursor, inside the linked project. Then log in to `kairos` in **Customize**, in the MCP servers:
+
+```sh
+kairos-mem setup --client cursor --yes
+```
+
+Cursor registers itself in Kairos with an address of `www.cursor.com`, and Kairos only takes those of your own computer by default. Whoever manages Kairos has to add that host to `MEMORY_OAUTH_REDIRECT_HOSTS`. This comes from the documentation of both; it is not tested.
+
 ### Correct an address without the final slash
 
 In Codex and OpenCode, if `setup` registered it, repeat it inside the linked project, with `codex` or `opencode`. It corrects the address and keeps the rest of the entry:
@@ -237,7 +245,7 @@ Then register the clients again. Where the kairos-mem plugin is on, `setup` does
 kairos-mem setup --client all --yes
 ```
 
-In Codex and OpenCode it adds the header. In Claude Code you have to do it by hand: remove the server and add it again with the command that `setup` shows in `next_steps`.
+In Codex, OpenCode and Cursor it adds the header. In Claude Code you have to do it by hand: remove the server and add it again with the command that `setup` shows in `next_steps`.
 
 ```sh
 claude mcp remove --scope user kairos

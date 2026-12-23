@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- kairos-mem funciona en Cursor: `kairos-mem setup --client cursor --yes` registra sus hooks y, con el proyecto enlazado, el MCP de Kairos. Sigue la documentación de Cursor y aún no se ha ejecutado en uno real. [Cómo instalarlo](docs/getting-started.es.md#cursor).
+- `setup --client all` incluye ahora Cursor, y crea `~/.cursor` si no lo tienes.
+
 ## 1.4.3
 
 - Un token de `kairos-mem login` (`mpo_…`) que aparece en una conversación o en un texto se oculta. Hasta ahora solo se ocultaban las claves antiguas (`mp_…`), salvo que algo junto al token indicara lo que era. Ninguna versión publicada de Kairos emite todavía estos tokens.

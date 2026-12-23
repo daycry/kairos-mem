@@ -59,7 +59,7 @@ Escribe `.kairos/project.json` y registra clientes. **Sin `--yes` solo muestra l
 | `--project` | id | Proyecto en Kairos |
 | `--capture` | `off`, `summary`, `full` | [Captura](configuration.es.md#claves-para-los-dos-ficheros) del proyecto |
 | `--context` | `off`, `auto` | Contexto del proyecto |
-| `--client` | `claude`, `codex`, `opencode`, una lista con comas, o `all` | Registra kairos-mem [en el cliente sin el plugin](getting-started.es.md#claude-code-y-codex-sin-el-plugin) |
+| `--client` | `claude`, `codex`, `opencode`, `cursor`, una lista con comas, o `all` | Registra kairos-mem [en el cliente sin el plugin](getting-started.es.md#claude-code-y-codex-sin-el-plugin) |
 | `--join` | — | Trae al proyecto enlazado [la memoria de antes del enlace](troubleshooting.es.md#pasar-la-memoria-local-a-un-proyecto-ya-enlazado) |
 | `--replace` | — | Sustituye un servidor MCP existente llamado `kairos` que tiene otros ajustes |
 | `--yes` | — | Aplica los cambios |
@@ -482,7 +482,7 @@ Si no hay ninguna, no muestra nada.
 
 ### memory journal select
 
-Muestra las 2 últimas sesiones que coinciden. Opciones: `--session-id ID`, `--initiative NOMBRE`, `--runtime claude|codex|opencode` y `--json`. La salida es como la de `latest`; sin resultados, `Journal: not_found` o `Journal: empty`. Con más de 128 sesiones en el proyecto responde `Journal: incomplete`.
+Muestra las 2 últimas sesiones que coinciden. Opciones: `--session-id ID`, `--initiative NOMBRE`, `--runtime claude|codex|opencode|cursor` y `--json`. La salida es como la de `latest`; sin resultados, `Journal: not_found` o `Journal: empty`. Con más de 128 sesiones en el proyecto responde `Journal: incomplete`.
 
 ### memory journal purge
 
