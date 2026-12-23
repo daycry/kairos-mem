@@ -795,6 +795,7 @@ describe('git answers only about the project', () => {
     enqueue('s1', { cwd: link });
     await replay(link, { env, home: join(home, '.kairos') });
     onlyMine('s1');
+    assert.ok(entryOf('s1').files.some(path => /^link\/?$/.test(path)), 'the link itself is kept');
     turn('Decidimos A.', 's2'); turn('Decidimos B.', 's2');
     age(join(dirs.prompts, 's2.log'), 2 * DAY);
     await recover(link, { env, home: join(home, '.kairos') });
@@ -826,6 +827,21 @@ describe('git answers only about the project', () => {
     const paths = touchedFiles(repo).files.map(item => item.path);
     assert.ok(paths.some(path => path.startsWith('d')), paths.join());
     assert.equal(paths.join().includes('secret-client'), false);
+  });
+
+  test('and a folder that is now a file, or with a long name in another script, does not lose the session', async () => {
+    const long = 'папка'.repeat(8);
+    for (const folder of [join('dir', 'sub'), long]) {
+      mkdirSync(join(repo, folder), { recursive: true });
+      writeFileSync(join(repo, folder, 'a.txt'), 'x');
+    }
+    git('add', 'dir'); git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'dir');
+    rmSync(join(repo, 'dir'), { recursive: true });
+    writeFileSync(join(repo, 'dir'), 'x');
+    turn('Decidimos A.'); turn('Decidimos B.'); close();
+    const result = await run();
+    assert.deepEqual([result.materializados, result.errores], [1, []]);
+    onlyMine('s1');
   });
 
   test('when its own .git is empty and there is another repository above', () => {

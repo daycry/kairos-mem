@@ -11,7 +11,7 @@ import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { recover, replay, retireState, validateEnvelope } from '../lib/journal/materialize.mjs';
-import { deterministicSummary, localDate, renderBody, sessionCommits, sessionSource, touchedFiles } from '../lib/journal/entry.mjs';
+import { deterministicSummary, draft, localDate, renderBody, sessionCommits, sessionSource, storeInput, touchedFiles } from '../lib/journal/entry.mjs';
 import { openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
 
@@ -341,6 +341,16 @@ describe('the pieces', () => {
     const titles = sid => (entryOf(sid).data.journal.commits ?? []).map(item => item.titulo);
     assert.deepEqual([titles('s1'), titles('s2').includes('in-worktree'), titles('s3')], [[], true, []]);
     assert.equal(JSON.stringify(entryOf('s1')).includes('secret-client'), false);
+  });
+
+  test('a path too long for the store does not lose the session', () => {
+    turn('Decidimos X.');
+    const long = 'carpeta/'.repeat(70) + 'a.txt';
+    const e = draft({ root: repo, sessionId: 's1', reason: 'exit', capturedAt: new Date().toISOString().slice(0, 19) + 'Z', logFile: join(journalDirs(repo, env).prompts, 's1.log'),
+      touched: { files: [{ path: long, change: 'M' }, { path: 'b.txt', change: 'M' }], warning: null } });
+    const { entry } = openStore(repo, { env }).put(storeInput(e, { fuente: 'hook' }));
+    assert.deepEqual(entry.files, ['b.txt']);
+    assert.ok(entry.body.includes(long));
   });
 
   test('the changed files keep their real names, also after a rename', () => {

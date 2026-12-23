@@ -10,6 +10,7 @@
 - `setup --join` trae a un proyecto enlazado la memoria de antes del enlace, también cuando el proyecto ya tiene la suya.
 - `memory export` y `memory import` copian la memoria de un proyecto a un fichero y la recuperan, sin cuenta de Kairos.
 - Los ficheros con tildes en el nombre se guardan con su nombre real.
+- Ya no se pierde una sesión con un fichero cambiado cuya ruta pasa de 500 caracteres. Antes bastaban unas 60 letras en cirílico o 40 caracteres chinos.
 
 ## 1.1.0
 

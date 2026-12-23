@@ -10,6 +10,7 @@
 - `setup --join` brings into a linked project the memory from before the binding, also when the project already has some.
 - `memory export` and `memory import` copy the memory of a project to a file and back, without a Kairos account.
 - Files with accents in their name are kept with their real name.
+- A session with a changed file whose path is over 500 characters is no longer lost. Before, about 60 Cyrillic or 40 Chinese characters were enough.
 
 ## 1.1.0
 
