@@ -2,6 +2,17 @@
 
 # Changelog
 
+## 1.5.1
+
+- **Security, Windows.** kairos-mem started `git`, and `kairos-mem login` started `explorer.exe`, by their names. Windows looks first in the current folder, so a repository that brought its own `git.exe` or `explorer.exe` in its root could run it with your user. This affects every version up to 1.5.0. Now only the programs of Windows and of the whole folders of your `PATH` run.
+- **Security.** If a server, or a gateway in front of it, repeats your credential in an error or in a field of its answer, kairos-mem neither shows nor keeps it. Until now, the `server_code` of an error could carry it to the output.
+- A `kairos-mem login` that cannot store the new session closes it in Kairos, or says that you have to revoke it in the portal. Until now it stayed open and nobody knew. On Windows it also waits for whoever is reading the file.
+- Two logins at the same time leave one open session, and a `logout` never removes the session that a login has just stored.
+- The page of the browser says how the login ended. Until now it said that kairos-mem had access before knowing it.
+- A strange request to the port of the login no longer ends it, and a connection that the browser leaves open no longer keeps the command running.
+- `login` and `doctor` warn when the address of Kairos is `http://` and is not of your computer.
+- The programs that kairos-mem starts, such as git or the enrichers of other plugins, no longer receive `KAIROS_MEM_TOKEN` or `KAIROS_MEM_RESOURCE`.
+
 ## 1.5.0
 
 - `kairos-mem login`, `sync` and `logout` work with a released Kairos: the minimum version is 0.7.0. The documentation no longer says that you have to wait.

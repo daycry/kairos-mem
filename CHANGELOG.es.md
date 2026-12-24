@@ -2,6 +2,17 @@
 
 # Historial de cambios
 
+## 1.5.1
+
+- **Seguridad, Windows.** kairos-mem lanzaba `git`, y `kairos-mem login` lanzaba `explorer.exe`, por su nombre. Windows busca primero en la carpeta actual, así que un repositorio que trajera su propio `git.exe` o `explorer.exe` en la raíz podía ejecutarlo con tu usuario. Afecta a todas las versiones hasta la 1.5.0. Ahora solo se ejecutan los programas de Windows y los de las carpetas completas de tu `PATH`.
+- **Seguridad.** Si un servidor, o una pasarela delante de él, repite tu credencial en un error o en un campo de su respuesta, kairos-mem ni la muestra ni la guarda. Hasta ahora, el `server_code` de un error podía llevarla a la salida.
+- Un `kairos-mem login` que no puede guardar la sesión nueva la cierra en Kairos, o dice que tienes que revocarla en el portal. Hasta ahora seguía abierta sin que nadie lo supiera. En Windows, además, espera a quien esté leyendo el fichero.
+- Dos inicios de sesión a la vez dejan una sola sesión abierta, y un `logout` nunca borra la sesión que un `login` acaba de guardar.
+- La página del navegador dice cómo terminó el inicio de sesión. Hasta ahora decía que kairos-mem tenía acceso antes de saberlo.
+- Una petición extraña al puerto del inicio de sesión ya no lo termina, y una conexión que el navegador deja abierta ya no mantiene el comando en marcha.
+- `login` y `doctor` avisan cuando la dirección de Kairos es `http://` y no es de tu equipo.
+- Los programas que lanza kairos-mem, como git o los enriquecedores de otros plugins, ya no reciben `KAIROS_MEM_TOKEN` ni `KAIROS_MEM_RESOURCE`.
+
 ## 1.5.0
 
 - `kairos-mem login`, `sync` y `logout` funcionan con una versión publicada de Kairos: la mínima es la 0.7.0. La documentación ya no dice que haya que esperar.

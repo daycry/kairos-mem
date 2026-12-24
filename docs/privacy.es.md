@@ -81,7 +81,7 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 | Iniciativa y tareas de una sesión, si las añade un enriquecedor de otro plugin | Con la entrada |
 | Lo que pasas a `kairos-mem call` | Cuando lo ejecutas. **Se envía tal cual, sin redacción** |
 
-Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memoria viajan sin cifrar: úsalo solo en tu propio equipo.
+Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memoria viajan sin cifrar: úsalo solo en tu propio equipo. Con cualquier otra dirección que empiece por `http://`, `login` y `doctor` te avisan.
 
 La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revísala antes con `kairos-mem memory search`.
 

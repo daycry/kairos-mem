@@ -91,12 +91,15 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido. Tampoco se muestra como conflicto una entrada con el `source` de otro equipo si sola ya no cabe en la respuesta: queda pendiente.
 - **Olvidar una entrada cuya primera subida se cortó** envía su borrado sin saber si llegó. Si otro equipo ya había subido el mismo `source`, borraría la suya en Kairos. Hacen falta las tres cosas a la vez, y comprobarlo obligaría a guardar algo del texto olvidado o a volver a enviarlo.
 
+- **`http://` a otro equipo:** el token viaja sin cifrar. `login` y `doctor` avisan, no lo impiden.
+- **Codex en Windows con `cmd.exe`:** el plugin llama a `node` por su nombre, y `cmd.exe` busca antes en la carpeta actual. Codex usa PowerShell salvo que no lo encuentre. `setup --client codex` registra la ruta completa.
+
 ## Pendiente de otros
 
 - **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` ya la escribe si Kairos lo anuncia en `/v1/auth/me`. Kairos lo publica desde la 0.6.0; para preguntárselo hace falta una credencial, que `login` ya consigue con la 0.7.0. Falta verlo con una sesión real.
 - **Duplicados con el conocimiento aprobado de custom-agents:** omitir del contexto las entradas cuyo `id` coincide con un `.md` de `docs/knowledge/approved/`.
 - **Entorno `release` de GitHub sin revisor:** hoy nada pide aprobación antes de publicar. Lo configura el dueño del repo.
-- **T-27 parcial:** decidir si hacen falta el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth como ficheros vendorizados.
+- **Formas raras de un token en un texto** y códigos de dispositivo (M5 y M6 de [review-k8b.md](review-k8b.md)): el motor de redacción es común, así que se propone a Kairos.
 
 ## Funciones nuevas propuestas
 
