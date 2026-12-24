@@ -38,8 +38,9 @@ const calls = name => kairos.toolCalls().filter(call => call.body.params.name ==
 const stateOf = entry => store.get(entry.id).sync.state;
 
 test('the code decides, whatever the text says', () => {
-  for (const [code, read, write] of [['forbidden', 'rejected', 'rejected'], ['a_code_of_tomorrow', 'rejected', 'rejected'], ['unknown_tool', 'rejected', 'rejected'],
-    ['service_unavailable', 'transient', 'uncertain'], ['store_busy', 'transient', 'transient'], ['store_timeout', 'transient', 'transient'], ['rate_limited', 'transient', 'transient']]) {
+  for (const [code, read, write] of [['forbidden', 'rejected', 'rejected'], ['a_code_of_tomorrow', 'rejected', 'rejected'], ['unknown_tool', 'rejected', 'rejected'], ['invalid_request', 'rejected', 'rejected'],
+    ['service_unavailable', 'transient', 'uncertain'], ['store_busy', 'transient', 'transient'], ['store_timeout', 'transient', 'transient'], ['rate_limited', 'transient', 'transient'],
+    ['quota_exceeded', 'transient', 'transient'], ['too_many_streams', 'transient', 'transient']]) {
     for (const text of ['other words', DOWN, 'Capture is disabled for this project']) {
       const { result } = refused(code, text);
       assert.deepEqual([refusalOf(result), refusalOf(result, { write: true })].map(error => [error instanceof ContractError, error.code, error.serverCode]),

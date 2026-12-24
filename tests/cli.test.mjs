@@ -230,6 +230,19 @@ describe('call', () => {
     assert.equal(expectOK(await cli(['call', 'search', '--json'], { stdin: search }), 'call-result').isError, true);
   });
 
+  // The examples of Kairos (docs/contracts/fixtures/mcp-refusals.json): other plugins read the code from here.
+  test('a refused tool keeps its code in _meta, and gets none if Kairos sent none', async () => {
+    bind(project); await login();
+    for (const [code, text] of [['forbidden', 'Error executing tool remember: Operation not permitted'],
+      ['capture_disabled', 'Error executing tool remember: Capture is disabled for this project [code=capture_disabled]']]) {
+      for (const meta of [{ _meta: { 'kairos/code': code } }, {}]) {
+        const result = { ...meta, content: [{ type: 'text', text }], isError: true };
+        kairos.state.tool = () => ({ result });
+        assert.deepEqual(expectOK(await cli(['call', 'remember', '--json'], { stdin: { event: {} } }), 'call-result'), result);
+      }
+    }
+  });
+
   test('--root picks the binding', async () => {
     bind(project); await login();
     expectOK(await cli(['call', 'search', '--json', '--root', project], { stdin: search, cwd: home }), 'call-result');
