@@ -73,6 +73,16 @@ with store.transaction() as c:
               (oidc.ISSUER, name, name))
 print(Auth(store).google_login({'sub': name}))`;
 
+// A CI token, as the portal issues it, for tests/documents-live.mjs.
+const ciToken = `import sys
+from memory_platform.config import Settings
+from memory_platform.store import Store
+store = Store(Settings.from_env().dsn)
+with store.transaction() as c:
+    admin = c.execute('SELECT id FROM memory.actors WHERE is_admin AND NOT disabled LIMIT 1').fetchone()
+    print(store.issue_token(c, {'id': admin['id'], 'credential_type': 'bootstrap'}, 'ci', 'documents-live', [sys.argv[1]],
+                            ['publish', 'read', 'validate', 'write'], 90)['token'])`;
+
 const exec = promisify(execFile);
 export async function executeCommand(cmd, args, { stdoutFd, ...options }) {
   if (stdoutFd === undefined) return exec(cmd, args, options);
@@ -91,8 +101,8 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
   const interrupt = () => controller.abort();
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
-  let token, session;
-  const mask = text => [token, session].filter(Boolean).reduce((all, secret) => all.replaceAll(secret, '***'), text);
+  let token, session, ci;
+  const mask = text => [token, session, ci].filter(Boolean).reduce((all, secret) => all.replaceAll(secret, '***'), text);
 
   async function run(cmd, args, { childEnv = env, cleanup = false, timeout = 300000, report = false, stdoutFd } = {}) {
     if (dryRun) {
@@ -167,6 +177,9 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
       '--project', project], { report: true });
     const own = { ...env, KAIROS_MEM_RESOURCE: resource, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home };
     await run('node', ['tests/lifecycle-live.mjs'], { report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: dryRun ? '***' : token } });
+    ci = (await compose('exec', '-T', 'memory-api', 'python', '-c', ciToken, project))?.trim();
+    if (!dryRun && !/^mpo_[\w-]{20,}$/.test(ci ?? '')) throw Error('Invalid CI token');
+    await run('node', ['tests/documents-live.mjs'], { report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: ci ?? '***' } });
     session = (await compose('exec', '-T', 'memory-api', 'python', '-c', person, user, project))?.trim();
     if (!dryRun && !/^[\w-]{20,}$/.test(session ?? '')) throw Error('Invalid Kairos session');
     await run('node', ['tests/login-live.mjs'], { report: true, childEnv: { ...own, KAIROS_IT_SESSION: session ?? '***', KAIROS_IT_USER: user } });
