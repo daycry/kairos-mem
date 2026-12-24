@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const bin = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
-const { KAIROS_MEM_RESOURCE: resource, KAIROS_MEM_TOKEN: token } = process.env;
+const { KAIROS_MEM_RESOURCE: resource, KAIROS_MEM_TOKEN: token, KAIROS_IT_READER: reader } = process.env;
 const project = process.env.KAIROS_MEM_PROJECT || 'kairos-ci';
 const cwd = mkdtempSync(join(tmpdir(), 'kairos-documents-'));
 const env = { ...process.env, HOME: cwd, USERPROFILE: cwd };
@@ -18,9 +18,9 @@ const ok = () => console.log('ok ' + step);
 function check(condition, what) {
   if (!condition) throw Error(what);
 }
-function cli(args, input) {
-  const output = execFileSync(process.execPath, [bin, ...args, '--json'], { cwd, env, input: input ? JSON.stringify(input) : '', encoding: 'utf8', stdio: 'pipe', timeout: 30000 });
-  check(!output.includes(token), 'token shown');
+function cli(args, input, key = token) {
+  const output = execFileSync(process.execPath, [bin, ...args, '--json'], { cwd, env: { ...env, KAIROS_MEM_TOKEN: key }, input: input ? JSON.stringify(input) : '', encoding: 'utf8', stdio: 'pipe', timeout: 30000 });
+  check(!output.includes(token) && !output.includes(reader), 'token shown');
   return JSON.parse(output);
 }
 const call = (tool, args) => cli(['call', tool, '--project', project], { project_id: project, ...args });
@@ -34,7 +34,7 @@ const publish = (version, content) => call('publish_document', { document: { doc
 const current = () => data(call('document_status', { document_id }));
 
 try {
-  check(token?.startsWith('mpo_') && /^http:\/\/127\.0\.0\.1:\d+$/.test(resource), 'environment');
+  check(token?.startsWith('mpo_') && reader?.startsWith('mpo_') && /^http:\/\/127\.0\.0\.1:\d+$/.test(resource), 'environment');
   mkdirSync(join(cwd, '.kairos'));
   writeFileSync(join(cwd, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: resource, project_id: project }));
   const status = cli(['status', '--online']);
@@ -77,9 +77,11 @@ try {
   check(code(cli(['call', 'remember'], { event: { ...event, project_id: project, item_id, payload: { ...event.payload, content: 'Other text' } } })) === 'conflict', 'conflict');
   check(code(cli(['call', 'remember'], { event: { project_id: project } })) === 'invalid_request', 'invalid request');
   check(code(call('nothing_like_it', {})) === 'unknown_tool', 'unknown tool');
+  check(code(cli(['call', 'remember'], { event: { ...event, project_id: project } }, reader)) === 'forbidden', 'forbidden');
+  // A project out of reach looks like one that does not exist.
   const other = 'kairos-documents-other';
   writeFileSync(join(cwd, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: resource, project_id: other }));
-  check(code(cli(['call', 'remember'], { event: { ...event, project_id: other } })) === 'forbidden', 'forbidden');
+  check(code(cli(['call', 'remember'], { event: { ...event, project_id: other } })) === 'not_found', 'not found');
   ok();
 } catch (error) {
   // Errors of the processes can contain credentials: only the text of the checks is shown.
