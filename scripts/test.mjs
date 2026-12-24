@@ -12,8 +12,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 process.env.KAIROS_MEM_LANG ??= 'es';
 // Raise these minima as the suites grow. Never lower them without a reason.
 const blocks = [
-  { dir: 'tests', minimum: 580, flags: [] },
-  { dir: join('tests', 'privacy'), minimum: 1300, flags: ['--test-concurrency=1'] },
+  { dir: 'tests', minimum: 800, flags: [] },
+  { dir: join('tests', 'privacy'), minimum: 1330, flags: ['--test-concurrency=1'] },
 ];
 
 export function checkMinimum(dir, minimum, tap) {
