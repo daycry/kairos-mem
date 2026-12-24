@@ -1258,7 +1258,7 @@ test('T33 D3 forget during accepted upload', async () => {
   };
   const report = await pass();
   if (failure) assert.fail(failure.stack ?? failure.message);
-  assert.equal(report.sent, 1);
+  assert.equal(report.sent, 1, JSON.stringify(report));
   kairos.state.tool = accepted;
   assert.equal((await pass()).deleted, 1);
 });

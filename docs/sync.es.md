@@ -112,7 +112,7 @@ kairos-mem sync
 | `rejected`, `rejections` | Entradas que Kairos rechazó, y por qué (5 motivos distintos como mucho) |
 | `uncertain` | Subidas cortadas a medias, o que Kairos no pudo confirmar. La pasada siguiente pregunta al servidor antes de enviarlas otra vez |
 | `deleted` | Borrados enviados |
-| `pending` | Entradas que quedan para otra pasada |
+| `pending` | Entradas que quedan para otra pasada, y borrados que esperan un minuto para saber si llegó una subida cortada. `memory status` cuenta todos los borrados en espera |
 | `stopped` | Por qué se detuvo antes del final, o que Kairos no estaba disponible o tardó demasiado con algo. `null` no significa que no quede nada: mira también `uncertain` y `pending` |
 | `state` | Lo que se trajo del portal, o `"unsupported"` |
 
@@ -165,7 +165,7 @@ En tres casos las entradas no tienen nada malo, así que esperan y suben solas m
 
 Las entradas que una versión anterior ya marcó como rechazadas necesitan `--retry-rejected` una vez: hasta la 1.4.3 por la sesión, y hasta la 1.5.1 porque Kairos no estaba disponible o estaba ocupado.
 
-Un borrado solo quita lo que subiste tú. Si alguien cambió la entrada en el portal después de tu última sincronización, Kairos rechaza el borrado y este espera: `rejections` lo muestra como un conflicto. Borra la entrada en el portal, y la siguiente sincronización lo termina.
+Un borrado no quita lo que escribió otra persona. Si alguien cambió la entrada después de tu última sincronización, el borrado espera y `rejections` lo muestra como un conflicto. Mira la entrada en el portal: si es tuya, bórrala allí y la siguiente sincronización termina el borrado. Para distinguir tu subida de otra después de un corte, la sesión tiene que poder leer el proyecto.
 
 ## En CI
 

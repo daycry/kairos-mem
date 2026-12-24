@@ -134,10 +134,11 @@ test('a search says whether it is worth trying again', async () => {
 });
 
 // Like Kairos: an event is the same only with all its content, its date included; one version after another; nothing after a deletion.
-function versions() {
+function versions({ readable = true } = {}) {
   const events = new Map(), items = new Map();
   const answer = (name, args) => {
     if (name === 'event_status') return { result: { content: [], structuredContent: events.has(args.event_id) ? { receipt: { status: 'accepted' } } : { found: false }, isError: false } };
+    if (name === 'get_observations' && !readable) return refused('forbidden');
     if (name === 'get_observations') return observationReply(args, id => items.has(id) ? { state: items.get(id).event_type === 'delete' ? 'deleted' : 'live', version: items.get(id).version } : null,
       { items: args.ids.filter(id => items.has(id)).map(id => ({ id, occurred_at: items.get(id).occurred_at.replace('Z', '+00:00') })) });
     const { event } = args, before = events.get(event.event_id), current = items.get(event.item_id);
@@ -147,7 +148,7 @@ function versions() {
   };
   return { answer, items, lost: (name, args) => { answer(name, args); return refused(null, DOWN); } };
 }
-// A session that reads the states of the entries, or a Kairos or a permission without them.
+// A session that reads the project, or one that does not.
 const passWith = states => syncPass(store, { ...serverFor(repo, { env: { ...env, KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url } }),
   observationState: states, requiresStateCheck: states, readGrantedAt: new Date().toISOString() }, {});
 const change = body => store.put({ kind: 'note', title: 'a', body, source: { plugin: 'q', id: 'a' } }).entry;
@@ -187,7 +188,7 @@ test('a deletion that an older version sent with another date ends', async () =>
 
 for (const states of [true, false]) for (const arrived of [true, false]) for (const uploaded of [true, false]) {
   test(`an entry forgotten after a cut upload: ${JSON.stringify({ states, arrived, uploaded })}`, async () => {
-    const remote = versions();
+    const remote = versions({ readable: states });
     let entry = save('a');
     if (uploaded) {
       kairos.state.tool = remote.answer;
@@ -204,7 +205,7 @@ for (const states of [true, false]) for (const arrived of [true, false]) for (co
     assert.equal(report.rejected, 0);
     if (arrived || uploaded) return assert.deepEqual([report.deleted, waiting(), texts(remote)], [1, '', [['delete', arrived && uploaded ? 3 : 2, '']]]);
     // Nothing arrived: the upload could still do it, so it waits a minute. Then its source is free.
-    assert.deepEqual([report.deleted, waiting() === '', report.stopped], [0, false, null]);
+    assert.deepEqual([report.deleted, waiting() === '', report.pending], [0, false, 1]);
     rewrite(old);
     assert.deepEqual([(await passWith(states)).deleted, waiting(), texts(remote)], [0, '', []]);
     const again = change('again');
@@ -250,7 +251,7 @@ test('a forget of what was already deleted in the portal ends', async () => {
 });
 
 for (const states of [true, false]) test(`a deletion that 1.5.1 wrote down after a cut upload ends: ${JSON.stringify({ states })}`, async () => {
-  const remote = versions(), entry = save('a');
+  const remote = versions({ readable: states }), entry = save('a');
   kairos.state.tool = remote.answer;
   await passWith(states);
   forget(store, entry.id);
@@ -267,34 +268,73 @@ test('the same deletion written twice is sent once', async () => {
   assert.deepEqual([(await pass()).deleted, waiting()], [1, '']);
 });
 
+for (const states of [true, false]) test(`the same source saved again while the deletion waits stays in Kairos: ${JSON.stringify({ states })}`, async () => {
+  const remote = versions({ readable: states }), entry = save('a');
+  kairos.state.tool = (name, args) => name === 'remember' ? refused(null, DOWN) : remote.answer(name, args);
+  await passWith(states);
+  forget(store, entry.id);
+  const again = change('again');
+  kairos.state.tool = remote.answer;
+  await passWith(states);
+  assert.notEqual(waiting(), '');
+  await passWith(states);
+  assert.deepEqual([stateOf(again), waiting(), texts(remote)], ['synced', '', [['note', 1, 'again']]]);
+});
+
+test('a cut upload that Kairos refuses later is still deleted, unless what is there is of another person', async () => {
+  for (const [code, deleted] of [['a_code_of_tomorrow', 1], ['conflict', 0]]) {
+    const remote = versions(), entry = save(code);
+    kairos.state.tool = remote.lost;
+    await passWith(false);
+    kairos.state.tool = (name, args) => name === 'remember' ? refused(code) : remote.answer(name, args);
+    await passWith(false);
+    assert.equal(stateOf(entry), 'rejected');
+    forget(store, entry.id);
+    kairos.state.tool = remote.answer;
+    assert.equal((await passWith(true)).deleted, deleted, code);
+  }
+});
+
+test('without the date of what is in Kairos, nothing is deleted and the deletion waits', async () => {
+  const remote = versions(), entry = save('a');
+  kairos.state.tool = remote.lost;
+  await passWith(true);
+  forget(store, entry.id);
+  kairos.state.tool = (name, args) => name !== 'get_observations' ? remote.answer(name, args) : observationReply(args, () => ({ state: 'superseded', version: 1 }));
+  const report = await passWith(true);
+  assert.deepEqual([report.deleted, report.rejected, report.rejections[0].server_code, waiting() === '', texts(remote).length], [0, 1, 'conflict', false, 1]);
+  assert.match(report.rejections[0].reason, /portal/);
+});
+
+// The newest go up first.
 test('several things that always make Kairos fail do not stop the others', async () => {
   const removed = ['bad 1', 'bad 2', 'good 0', 'bad 3', 'good 1'].map(save);
   await pass();
   const badItems = new Set(removed.filter(entry => entry.title.startsWith('bad')).map(entry => store.get(entry.id).sync.item_id));
   removed.forEach(entry => forget(store, entry.id));
-  const entries = ['bad 5', 'bad 6', 'good 2', 'bad 7', 'refused', 'bad 8', 'good 3'].map(save);
+  const entries = ['good 4', 'bad 5', 'refused', 'bad 6', 'bad 7', 'good 2', 'bad 8', 'good 3'].map(save);
   kairos.state.tool = (name, { event }) => name !== 'remember' ? accepted() : event.payload.title === 'refused' ? refused('invalid_request')
     : badItems.has(event.item_id) || event.payload.title.startsWith('bad') ? refused('service_unavailable') : accepted();
-  // Never three in a row, so everything is tried in one pass; and again when the bad ones are already uncertain.
-  for (let i = 0; i < 2; i++) {
+  // Never three in a row, so everything is tried in one pass. In the next one the bad ones go together: three and stop.
+  for (const tried of [5 + 8, 3 + 3]) {
     kairos.reset();
     assert.notEqual((await pass()).stopped, null);
-    assert.deepEqual(entries.map(stateOf), ['uncertain', 'uncertain', 'synced', 'uncertain', 'rejected', 'uncertain', 'synced']);
-    assert.equal(waiting().split('\n').length, 3);
+    assert.deepEqual(entries.map(stateOf), ['synced', 'uncertain', 'rejected', 'uncertain', 'uncertain', 'synced', 'uncertain', 'synced']);
+    assert.deepEqual([calls('remember').length, waiting().split('\n').length], [tried, 3]);
   }
   kairos.state.tool = accepted;
   await pass();
-  assert.deepEqual([entries.filter(entry => stateOf(entry) === 'synced').length, waiting()], [6, '']);
+  assert.deepEqual([entries.filter(entry => stateOf(entry) === 'synced').length, waiting()], [7, '']);
   assert.equal(JSON.parse(readFileSync(join(store.dir, 'sync-state.json'), 'utf8')).set_aside, undefined);
 });
 
 test('after an outage, the ones that always fail do not stay in front of the others', async () => {
-  const entries = ['bad 1', 'bad 2', 'bad 3', 'good 1', 'good 2'].map(save);
+  const entries = ['good 1', 'good 2', 'bad 1', 'bad 2', 'bad 3'].map(save);
   kairos.state.tool = () => refused('service_unavailable');
   for (let i = 0; i < 3; i++) await pass();
   kairos.state.tool = (name, { event }) => name === 'remember' && event.payload.title.startsWith('bad') ? refused('service_unavailable') : accepted();
   for (let i = 0; i < 3; i++) await pass();
-  assert.deepEqual(entries.map(stateOf), ['uncertain', 'uncertain', 'uncertain', 'synced', 'synced']);
+  assert.deepEqual(entries.map(stateOf), ['synced', 'synced', 'uncertain', 'uncertain', 'uncertain']);
 });
 
 test('a deletion that conflicts and never arrived still waits', async () => {

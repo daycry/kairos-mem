@@ -112,7 +112,7 @@ kairos-mem sync
 | `rejected`, `rejections` | Entries that Kairos refused, and why (5 different reasons at most) |
 | `uncertain` | Uploads cut half-way, or that Kairos could not confirm. The next pass asks the server before sending them again |
 | `deleted` | Deletions sent |
-| `pending` | Entries that are left for another pass |
+| `pending` | Entries that are left for another pass, and deletions that wait a minute to know whether a cut upload arrived. `memory status` counts all the deletions that wait |
 | `stopped` | Why it stopped before the end, or that Kairos was unavailable or too late for something. `null` does not mean that nothing is left: look also at `uncertain` and `pending` |
 | `state` | What was brought from the portal, or `"unsupported"` |
 
@@ -165,7 +165,7 @@ In three cases nothing is wrong with the entries, so they wait and go up by them
 
 Entries that an earlier version already marked as rejected need `--retry-rejected` once: up to 1.4.3 because of the session, and up to 1.5.1 because Kairos was unavailable or busy.
 
-A deletion only removes what you uploaded. If somebody changed the entry in the portal after your last sync, Kairos refuses the deletion and it waits: `rejections` shows it as a conflict. Delete the entry in the portal, and the next sync ends it.
+A deletion does not remove what another person wrote. If somebody changed the entry after your last sync, the deletion waits and `rejections` shows it as a conflict. Look at the entry in the portal: if it is yours, delete it there and the next sync ends the deletion. To tell your upload from another one after a cut, the session has to be able to read the project.
 
 ## In CI
 
