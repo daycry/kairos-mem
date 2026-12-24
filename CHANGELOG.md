@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 - If Kairos is unavailable or busy when an entry goes up, the entry waits and goes up later. Until now it was marked as rejected and needed `--retry-rejected`; what is already marked needs it once.
 - A deletion now ends when its answer was lost, when the entry was already deleted in the portal, and when its last upload was cut before you forgot it. Until now Kairos could refuse it for conflict in every sync, and in the last case the text could stay in Kairos.

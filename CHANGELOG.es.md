@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.6.0
 
 - Si Kairos no está disponible o está ocupado cuando sube una entrada, la entrada espera y sube después. Hasta ahora quedaba marcada como rechazada y necesitaba `--retry-rejected`; lo que ya esté marcado lo necesita una vez.
 - Un borrado ya termina cuando se perdió su respuesta, cuando la entrada ya estaba borrada en el portal, y cuando su última subida se cortó antes de que la olvidaras. Hasta ahora Kairos podía rechazarlo por conflicto en cada sincronización y, en el último caso, el texto podía seguir en Kairos.
