@@ -378,6 +378,18 @@ describe('the same source from two computers', () => {
     assert.equal((await pass()).sent, 0);
   });
 
+  test('a field of the state that brings back the credential is not stored', async () => {
+    kairos.state.authMe = () => ({ status: 200, body: capable });
+    await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+    const entry = save('shared');
+    occupied();
+    const { tool } = kairos.state;
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args, () => ({ ...remote, version: 3, updated_at: TOKEN }), { items: args.ids.map(id => ({ id, title: 'Otro', content: 'Otro texto' })) }) : tool(name, args);
+    await pass();
+    assert.equal(store.get(entry.id).sync.conflict.remote_updated_at, '[REDACTED]');
+    assert.equal(readFileSync(join(store.dir, 'entries.jsonl'), 'utf8').includes(TOKEN), false);
+  });
+
   for (const [name, other] of [['another text', { content: 'Otro texto' }], ['another title', { title: 'Otro' }], ['another validation', { local: 'validated' }]]) {
     test(`${name}: a conflict, never adopted`, async () => {
       kairos.state.authMe = () => ({ status: 200, body: capable });

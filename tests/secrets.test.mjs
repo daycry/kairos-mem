@@ -68,10 +68,16 @@ test('a code of the server is a word; what is not a key stays as it is', () => {
   const value = { a: ['mpo_not_a_known_one'], b: undefined };
   assert.equal(scrubValue(value), value);
   assert.equal(scrubValue(undefined), undefined);
+  assert.equal(scrubMessage('--project mp_kairos does not match C:/mp_projects/x'), '--project mp_kairos does not match C:/mp_projects/x');
+  assert.equal(scrubMessage('seen mp_0123456789abcdef'), 'seen [redacted]');
   knownSecret('short');
   assert.equal(scrubSecrets('short'), 'short');
   knownSecret('a+b(c)$&-known');
   assert.equal(scrubSecrets('x a+b(c)$&-known y'), 'x [redacted] y');
+  // Only texts and keys change: what JSON escapes is found, and a number stays a number.
+  const odd = 'ab"cd\\ef gh1', digits = '12345678';
+  assert.deepEqual(scrubValue({ [odd]: [`got ${odd}`, 912345678, { ok: true, none: null }], text: `n ${digits}` }, [odd, digits]),
+    { '[redacted]': ['got [redacted]', 912345678, { ok: true, none: null }], text: 'n [redacted]' });
 });
 
 test('doctor warns when the address of Kairos is http and not of this computer', async () => {

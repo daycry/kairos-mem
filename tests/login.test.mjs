@@ -477,6 +477,19 @@ test('a session that cannot be stored is closed in Kairos, and the way to do it 
   assert.equal(said.join('').includes(kairos.oauth.tokens.at(-1)), false);
 });
 
+test('a session is closed in Kairos although the open connection was lost, and a server that does not answer is asked once', async () => {
+  await login({ url: kairos.url, env, browser });
+  let asked = 0;
+  const cutOnce = (url, options) => { if (url.endsWith('/oauth/revoke') && !asked++) throw new TypeError('fetch failed'); return fetch(url, options); };
+  assert.equal((await login({ url: kairos.url, env, browser, fetcher: cutOnce })).previous_revoked, true);
+  assert.equal(asked, 2);
+  asked = 0;
+  const real = Date.now, start = real();
+  const silent = async (url, options) => { if (!url.endsWith('/oauth/revoke')) return fetch(url, options); asked++; Date.now = () => start + 60000; throw new TypeError('timed out'); };
+  try { assert.equal((await logout({ url: kairos.url, fetcher: silent })).revoked, false); } finally { Date.now = real; }
+  assert.equal(asked, 1);
+});
+
 test('a token answer without a valid end date is refused, and that session is closed', async () => {
   kairos.state.expiresIn = 0;
   try {

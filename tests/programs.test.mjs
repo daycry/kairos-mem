@@ -59,7 +59,7 @@ test('a relative folder of the PATH, which is the project, gives no program', ()
 });
 
 test('the programs that kairos-mem starts do not get the credential of CI', async () => {
-  assert.deepEqual(childEnv({ KAIROS_MEM_TOKEN: 'x', Kairos_Mem_Token: 'y', PATH: 'p' }), { PATH: 'p' });
+  assert.deepEqual(childEnv({ KAIROS_MEM_TOKEN: 'x', Kairos_Mem_Token: 'y', KAIROS_MEM_RESOURCE: 'https://k.example.test', PATH: 'p' }), { PATH: 'p' });
   assert.equal(browserCommand('https://kairos.example.test/')[2].env.KAIROS_MEM_TOKEN, undefined);
   const { aiSummary } = await import('../lib/journal/ai.mjs');
   let seen;
