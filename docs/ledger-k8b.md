@@ -22,7 +22,7 @@ Repo `daycry/kairos-mem`. Salvo que se diga otra cosa, la evidencia es de la 1.5
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| Inventario: digest de imagen | Cumplido | `vendor/kairos/kairos-it.json` y `digests.txt`: cinco imágenes 0.7.0 por sha256 (`821e490`). `kairos-it-stack.test.mjs` «rejects a mutable image before any command» |
+| Inventario: digest de imagen | Cumplido | `vendor/kairos/kairos-it.json` y `digests.txt`: cinco imágenes de Kairos por sha256: 0.7.0 en la 1.5.0 (`821e490`) y 0.8.0 en la 1.6.0. `kairos-it-stack.test.mjs` «rejects a mutable image before any command» |
 | Inventario: OpenAPI | **No cumplido** | `memory-platform.openapi.json` no está en `vendor/kairos/` |
 | Inventario: `privacy-budget-cases.json` | **No cumplido** | No está vendorizado. Además, en `main` de Kairos no está en `docs/contracts/`, sino en `client/tests/` y `server/memory_platform/tests/` |
 | Inventario: contrato OAuth | **No cumplido** | `kairos-oauth-clients.md` se cita, pero no está vendorizado |

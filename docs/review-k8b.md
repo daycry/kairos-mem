@@ -195,6 +195,19 @@ Cinco pasadas sobre `13f48a6`, `715cfe6`, `c1d6fea`, `c0126f4` y `52374e3`.
 | 1.5.0, tercera | 2 menores y 2 detalles | El mismo texto en conflicto si no cabía; pruebas y documentos | `a71a973` |
 | 1.5.0, cuarta | 2 menores y 3 detalles | `Retry-After`, aviso de `MEMORY_PUBLIC_URL`, prueba y nombre del menú | `10525c1`, **sin otra pasada**. El nombre del menú espera al portal nuevo |
 
+### 1.6.0 (2026-12-24)
+
+Cuatro pasadas sobre lo que cambia frente a la 1.5.1: códigos de rechazo de Kairos, y borrados tras una subida cortada.
+
+| Revisión | Defecto | Cierre |
+|---|---|---|
+| Primera | Olvidar una entrada tras una caída dejaba su texto en Kairos, y tres entradas que fallaban siempre bloqueaban el resto | `a0f75b5` |
+| Segunda | Olvidar tras una subida cortada podía borrar el texto de otra persona; si no había llegado nada, el `source` quedaba inutilizable; borrar lo que ya se había borrado en el portal no terminaba; tras una caída, lo que fallaba seguía delante | `84f2702` |
+| Tercera | El texto propio quedaba vivo tras un rechazo posterior; sin la copia de los permisos podía borrarse el texto nuevo; sin fecha, el de otra persona | `792811f` |
+| Cuarta («publicable») | Se perdía un borrado si la entrada se guardaba y olvidaba durante el envío; una línea repetida contaba dos veces | `f16afd2`, **sin otra pasada** |
+
+Lo que viene después solo cambia pruebas, documentos y los datos de Kairos 0.8.0.
+
 ## Límites declarados
 
 - **`http://` a otro equipo:** se avisa, no se rechaza.

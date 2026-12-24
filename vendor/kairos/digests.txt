@@ -1,5 +1,5 @@
-ghcr.io/daycry/kairos:0.7.0-postgres@sha256:4d754f16de290047bae8f7558c30f8406c95aaaf60bcadc9f68823f319e4ba5e
-ghcr.io/daycry/kairos:0.7.0-inference@sha256:5f445b5f548033dd5742fae827bd017d73b35f59175b0d50e86dc370c3686fa8
-ghcr.io/daycry/kairos:0.7.0-mcp@sha256:1761a1f3464ebcc0aedcd2869120c9906bf77d38eae622f665883d9ff919398f
-ghcr.io/daycry/kairos:0.7.0-web@sha256:806b5bd4eacc0be8c9caaa47914ac8174a22cfa40caddc5915619d8464488a2c
-ghcr.io/daycry/kairos:0.7.0-api@sha256:023756f7d927177281a38f0e96d8ac47d5286e83c946c6bc1a8e814518cf427c
+ghcr.io/daycry/kairos:0.8.0-postgres@sha256:4d754f16de290047bae8f7558c30f8406c95aaaf60bcadc9f68823f319e4ba5e
+ghcr.io/daycry/kairos:0.8.0-inference@sha256:ad434106eb484b5909dde5296997d564c80dcec3fa71ca5368c1c9bd65461396
+ghcr.io/daycry/kairos:0.8.0-mcp@sha256:2a262d2651bd38412caad1add4b509863b619f1a9f13b3c3697e622191f502ff
+ghcr.io/daycry/kairos:0.8.0-web@sha256:1b535a419966cdb47d1c82b9239f748fa8ce4f6f3919b9f7208fd1f3050d92bf
+ghcr.io/daycry/kairos:0.8.0-api@sha256:d4e9cb570bbe4b9e5cb59ea0be145c468029487a62122ac9b7f9462c54c18150

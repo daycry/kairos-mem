@@ -68,6 +68,19 @@ try {
   check(states[0].state === 'live' && states[0].version === 1 && states[1].state === 'unknown', 'states');
   check(Date.parse(items.find(item => item.id === item_id).occurred_at) === Date.parse(occurred_at), 'date');
   ok();
+
+  // A program decides with the code of Kairos, so `call` hands it over as it came.
+  step = 'call keeps the code of a refusal';
+  const code = result => result.isError === true && result._meta?.['kairos/code'];
+  const event = { event_id: randomUUID(), item_id: randomUUID(), version: 1, session_id: 'memory:documents-live', agent_id: 'documents-live', event_type: 'note', occurred_at, generate: false,
+    payload: { title: 'A synthetic note', content: 'Synthetic text', validation_status: 'observed' } };
+  check(code(cli(['call', 'remember'], { event: { ...event, project_id: project, item_id, payload: { ...event.payload, content: 'Other text' } } })) === 'conflict', 'conflict');
+  check(code(cli(['call', 'remember'], { event: { project_id: project } })) === 'invalid_request', 'invalid request');
+  check(code(call('nothing_like_it', {})) === 'unknown_tool', 'unknown tool');
+  const other = 'kairos-documents-other';
+  writeFileSync(join(cwd, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: resource, project_id: other }));
+  check(code(cli(['call', 'remember'], { event: { ...event, project_id: other } })) === 'forbidden', 'forbidden');
+  ok();
 } catch (error) {
   // Errors of the processes can contain credentials: only the text of the checks is shown.
   console.error(`Failed: ${step} (${/^[a-z ]+$/.test(error.message) ? error.message : error.name}${Number.isInteger(error.status) ? ', exit ' + error.status : ''})`);

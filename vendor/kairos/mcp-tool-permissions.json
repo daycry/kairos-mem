@@ -250,7 +250,9 @@
     },
     "team_brief": {
       "conditional": [],
-      "probed": [],
+      "probed": [
+        "admin"
+      ],
       "requires": [
         "read"
       ],
@@ -258,7 +260,9 @@
     },
     "team_search": {
       "conditional": [],
-      "probed": [],
+      "probed": [
+        "admin"
+      ],
       "requires": [
         "read"
       ],
@@ -266,7 +270,9 @@
     },
     "team_work_read": {
       "conditional": [],
-      "probed": [],
+      "probed": [
+        "admin"
+      ],
       "requires": [
         "read"
       ],

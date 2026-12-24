@@ -7,7 +7,7 @@
 - If Kairos is unavailable or busy when an entry goes up, the entry waits and goes up later. Until now it was marked as rejected and needed `--retry-rejected`; what is already marked needs it once.
 - A deletion now ends when its answer was lost, when the entry was already deleted in the portal, and when its last upload was cut before you forgot it. Until now Kairos could refuse it for conflict in every sync, and in the last case the text could stay in Kairos.
 - If you forget an entry whose upload was cut, and another person had uploaded the same `source`, theirs is not deleted. It needs a session that can read the project.
-- kairos-mem reads the stable code that the next version of Kairos gives when it refuses a tool. With Kairos 0.7.0 it still reads the text.
+- kairos-mem reads the stable code that Kairos gives since 0.8.0 when it refuses a tool. With Kairos 0.7.0 it still reads the text.
 
 ## 1.5.1
 
