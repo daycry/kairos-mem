@@ -5,7 +5,7 @@
 ## Sin publicar
 
 - Si Kairos no está disponible o está ocupado cuando sube una entrada, la entrada espera y sube después. Hasta ahora quedaba marcada como rechazada y necesitaba `--retry-rejected`; lo que ya esté marcado lo necesita una vez.
-- Un borrado que llegó a Kairos pero cuya respuesta se perdió ya termina. Hasta ahora Kairos lo rechazaba por conflicto en cada sincronización.
+- Un borrado ya termina cuando se perdió su respuesta, y cuando la última subida de la entrada se cortó antes de que la olvidaras. Hasta ahora Kairos podía rechazarlo por conflicto en cada sincronización y, en el segundo caso, el texto seguía en Kairos. Los que estén esperando terminan solos.
 - kairos-mem lee el código estable que da la próxima versión de Kairos cuando rechaza una herramienta. Con Kairos 0.7.0 sigue leyendo el texto.
 
 ## 1.5.1

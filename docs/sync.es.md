@@ -110,10 +110,10 @@ kairos-mem sync
 | `duplicates` | Entradas que Kairos ya tenía |
 | `reconciled` | Subidas cuya respuesta se perdió, y que sí habían llegado |
 | `rejected`, `rejections` | Entradas que Kairos rechazó, y por qué (5 motivos distintos como mucho) |
-| `uncertain` | Subidas cortadas a medias. La pasada siguiente pregunta al servidor antes de enviarlas otra vez |
+| `uncertain` | Subidas cortadas a medias, o que Kairos no pudo confirmar. La pasada siguiente pregunta al servidor antes de enviarlas otra vez |
 | `deleted` | Borrados enviados |
 | `pending` | Entradas que quedan para otra pasada |
-| `stopped` | Por qué se detuvo antes del final, o `null` |
+| `stopped` | Por qué se detuvo antes del final, o por qué Kairos no pudo recibir algo que se intentará otra vez. `null` si no pasó nada de eso |
 | `state` | Lo que se trajo del portal, o `"unsupported"` |
 
 - Cada pasada sube 50 entradas como mucho. Si `pending` no es 0, repítela, o usa `--max` con hasta 1000.
@@ -157,7 +157,7 @@ Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcad
 kairos-mem sync --retry-rejected
 ```
 
-En tres casos las entradas no tienen nada malo, así que quedan pendientes y suben solas más tarde:
+En tres casos las entradas no tienen nada malo, así que esperan y suben solas más tarde:
 
 - La captura del proyecto está apagada en Kairos, hasta que se active.
 - Tu sesión no puede escribir en el proyecto, o no llega a él. `stopped` dice `insufficient_scope`. Ejecuta `kairos-mem login` y dale escritura en el proyecto. Si Kairos no puede decir en ese momento si puede escribir, también esperan.

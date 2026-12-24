@@ -110,10 +110,10 @@ kairos-mem sync
 | `duplicates` | Entries that Kairos already had |
 | `reconciled` | Uploads whose answer was lost, and that had arrived |
 | `rejected`, `rejections` | Entries that Kairos refused, and why (5 different reasons at most) |
-| `uncertain` | Uploads cut half-way. The next pass asks the server before sending them again |
+| `uncertain` | Uploads cut half-way, or that Kairos could not confirm. The next pass asks the server before sending them again |
 | `deleted` | Deletions sent |
 | `pending` | Entries that are left for another pass |
-| `stopped` | Why it stopped before the end, or `null` |
+| `stopped` | Why it stopped before the end, or why Kairos could not take something that will be tried again. `null` if neither |
 | `state` | What was brought from the portal, or `"unsupported"` |
 
 - Each pass uploads 50 entries at most. If `pending` is not 0, repeat it, or use `--max` with up to 1000.
@@ -157,7 +157,7 @@ If Kairos refuses an entry for good, it stays on your computer, marked as reject
 kairos-mem sync --retry-rejected
 ```
 
-In three cases nothing is wrong with the entries, so they stay pending and go up by themselves later:
+In three cases nothing is wrong with the entries, so they wait and go up by themselves later:
 
 - The capture of the project is off in Kairos, until it is turned on.
 - Your session cannot write in the project, or does not reach it. `stopped` says `insufficient_scope`. Run `kairos-mem login` and give it writing on the project. If Kairos cannot say at that moment whether it can write, they wait too.
