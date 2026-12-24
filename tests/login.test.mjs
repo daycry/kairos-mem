@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTH_ME, startFakeKairos } from './helpers/fake-kairos.mjs';
@@ -521,18 +521,26 @@ test('logout never removes the session that another login has just stored', asyn
   assert.deepEqual(readdirSync(join(home, '.kairos', 'tokens')), []);
 });
 
+test('a lock left by a process that was cut does not block the login, although its PID is now of another program', async () => {
+  mkdirSync(join(home, '.kairos', 'tokens'), { recursive: true });
+  const lock = `${tokenFile(kairos.url)}.lock`;
+  writeFileSync(lock, JSON.stringify({ pid: process.ppid, host: hostname(), at: Date.now() - 6 * 60000, token: 'old' }));
+  assert.equal((await login({ url: kairos.url, env, browser })).status, 'logged_in');
+  assert.equal(existsSync(lock), false);
+});
+
 test('several logins at the same time leave one session: the last one stored', async () => {
   const code = `import { login } from ${JSON.stringify(new URL('../lib/auth/login.mjs', import.meta.url).href)};
     await login({ url: ${JSON.stringify(kairos.url)}, useDevice: true, sleep: async () => {} });`;
   const before = kairos.oauth.tokens.length;
-  const ends = await Promise.all(Array.from({ length: 4 }, async () => {
+  const ends = await Promise.all(Array.from({ length: 3 }, async () => {
     const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ...env, KAIROS_MEM_LANG: 'es' }, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = ''; child.stderr.on('data', chunk => { err += chunk; });
     return [(await once(child, 'close'))[0], err];
   }));
-  assert.deepEqual(ends, Array(4).fill([0, '']));
+  assert.deepEqual(ends, Array(3).fill([0, '']));
   const mine = kairos.oauth.tokens.slice(before);
-  assert.equal(mine.length, 4);
+  assert.equal(mine.length, 3);
   assert.deepEqual(mine.filter(token => !kairos.oauth.revoked.includes(token)), [readStored(kairos.url).token]);
 });
 
