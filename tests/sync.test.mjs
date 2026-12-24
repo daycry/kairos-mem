@@ -155,7 +155,7 @@ describe('remember refusals', () => {
       assert.ok(entries.every(e => store.get(e.id).sync.state === 'pending'));
       const status = await command('memory', 'status');
       assert.deepEqual([status.sync.pending, status.sync.rejected], [3, 0]);
-      assert.equal(status.sync.last_rejection.server_code, 'tool_error');
+      assert.equal(status.sync.last_rejection.server_code, 'capture_disabled');
       assert.ok(Number.isFinite(Date.parse(status.sync.last_rejection.at)));
       const warning = status.warnings.find(w => w.includes('Capture is disabled'));
       assert.match(warning, /activa la captura del proyecto en Kairos/i);

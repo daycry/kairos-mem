@@ -24,7 +24,7 @@
 4. **Inicia sesión:** `kairos-mem login`, o `kairos-mem login --device` sin navegador. En el consentimiento, marca el proyecto que te indica.
 5. **Sin plugin**, registra el MCP y los hooks en cada cliente: `kairos-mem setup --client all --yes`, y ejecuta el comando de login de cada cliente que se muestra. En Codex, con o sin plugin, aprueba además los hooks de `kairos-mem` (`/hooks`).
 6. **Comprueba:** `kairos-mem doctor --online`.
-7. **Borra lo que queda del 0.4**, cuando la comprobación diga que el inicio de sesión funciona: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (oculta `.kairos/project.json` a Git) y el fichero de clave. Después revoca la clave `mp_` en el portal de Kairos («Tokens y claves»), salvo que la uses en `KAIROS_MEM_TOKEN` o en otro sitio. Kairos no vuelve a mostrar una clave.
+7. **Borra lo que queda del 0.4**, cuando la comprobación diga que el inicio de sesión funciona: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (oculta `.kairos/project.json` a Git) y el fichero de clave. Después revoca la clave `mp_` en el portal de Kairos (**Proyecto → Claves**; hasta Kairos 0.7.0, **Configuración → Tokens y claves**), salvo que la uses en `KAIROS_MEM_TOKEN` o en otro sitio. Kairos no vuelve a mostrar una clave.
 
 ## Si usas custom-agents
 

@@ -157,12 +157,13 @@ Si Kairos rechaza una entrada de forma definitiva, se queda en tu equipo, marcad
 kairos-mem sync --retry-rejected
 ```
 
-En dos casos las entradas no tienen nada malo, así que quedan pendientes y suben solas más tarde:
+En tres casos las entradas no tienen nada malo, así que quedan pendientes y suben solas más tarde:
 
 - La captura del proyecto está apagada en Kairos, hasta que se active.
 - Tu sesión no puede escribir en el proyecto, o no llega a él. `stopped` dice `insufficient_scope`. Ejecuta `kairos-mem login` y dale escritura en el proyecto. Si Kairos no puede decir en ese momento si puede escribir, también esperan.
+- Kairos no está disponible, está ocupado o ha llegado a un límite. `stopped` dice `transient` o `uncertain`, y la siguiente sincronización lo intenta otra vez.
 
-Las entradas que una versión hasta la 1.4.3 ya marcó como rechazadas por ese motivo necesitan `--retry-rejected` una vez.
+Las entradas que una versión anterior ya marcó como rechazadas necesitan `--retry-rejected` una vez: hasta la 1.4.3 por la sesión, y hasta la 1.5.1 porque Kairos no estaba disponible o estaba ocupado.
 
 ## En CI
 

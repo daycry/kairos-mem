@@ -2,6 +2,12 @@
 
 # Changelog
 
+## Unreleased
+
+- If Kairos is unavailable or busy when an entry goes up, the entry waits and goes up later. Until now it was marked as rejected and needed `--retry-rejected`; what is already marked needs it once.
+- A deletion that reached Kairos but whose answer was lost now ends. Until now Kairos refused it for conflict in every sync.
+- kairos-mem reads the stable code that the next version of Kairos gives when it refuses a tool. With Kairos 0.7.0 it still reads the text.
+
 ## 1.5.1
 
 - **Security, Windows.** kairos-mem started `git`, and `kairos-mem login` started `explorer.exe`, by their names. Windows looks first in the current folder, so a repository that brought its own `git.exe` or `explorer.exe` in its root could run it with your user. This affects every version up to 1.5.0. Now only the programs of Windows and of the whole folders of your `PATH` run.

@@ -2,6 +2,12 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- Si Kairos no está disponible o está ocupado cuando sube una entrada, la entrada espera y sube después. Hasta ahora quedaba marcada como rechazada y necesitaba `--retry-rejected`; lo que ya esté marcado lo necesita una vez.
+- Un borrado que llegó a Kairos pero cuya respuesta se perdió ya termina. Hasta ahora Kairos lo rechazaba por conflicto en cada sincronización.
+- kairos-mem lee el código estable que da la próxima versión de Kairos cuando rechaza una herramienta. Con Kairos 0.7.0 sigue leyendo el texto.
+
 ## 1.5.1
 
 - **Seguridad, Windows.** kairos-mem lanzaba `git`, y `kairos-mem login` lanzaba `explorer.exe`, por su nombre. Windows busca primero en la carpeta actual, así que un repositorio que trajera su propio `git.exe` o `explorer.exe` en la raíz podía ejecutarlo con tu usuario. Afecta a todas las versiones hasta la 1.5.0. Ahora solo se ejecutan los programas de Windows y los de las carpetas completas de tu `PATH`.
