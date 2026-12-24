@@ -47,10 +47,31 @@ except ModuleNotFoundError as error:
     if error.name != 'first_run':
         raise
     from memory_platform.first_run import CODE
-body = dict(code=CODE.read_text().strip(), password=secrets.token_urlsafe(36), provider='off')
+# A synthetic Google client: nobody logs in with Google here.
+body = dict(code=CODE.read_text().strip(), client_id='123456789012-kairosit.apps.googleusercontent.com',
+            client_secret=secrets.token_urlsafe(24), email='kairos-it@example.com', provider='off')
 headers = {'Origin': '${resource}', 'Host': '127.0.0.1:15173', 'Content-Type': 'application/json'}
 request = urllib.request.Request('http://127.0.0.1:8790/setup/finish', json.dumps(body).encode(), headers)
 urllib.request.urlopen(request, timeout=15).close()`;
+
+// The person that approves the logins of tests/login-live.mjs: a user of this disposable stack with a synthetic
+// Google identity, and the session that the answer of Google would open.
+const user = 'kairos-it-person';
+const person = `import sys
+from memory_platform import oidc
+from memory_platform.auth import Auth
+from memory_platform.config import Settings
+from memory_platform.store import Store
+name, project = sys.argv[1:]
+store = Store(Settings.from_env().dsn)
+with store.transaction() as c:
+    admin = c.execute('SELECT id FROM memory.actors WHERE is_admin AND NOT disabled LIMIT 1').fetchone()
+store.create_user({'id': admin['id'], 'credential_type': 'bootstrap'},
+                  {'username': name, 'project_ids': [project], 'scopes': ['read', 'write', 'publish', 'validate']})
+with store.transaction() as c:
+    c.execute('INSERT INTO memory.actor_identities(issuer,subject,actor_id) SELECT %s,%s,id FROM memory.actors WHERE username=%s',
+              (oidc.ISSUER, name, name))
+print(Auth(store).google_login({'sub': name}))`;
 
 const exec = promisify(execFile);
 export async function executeCommand(cmd, args, { stdoutFd, ...options }) {
@@ -70,12 +91,13 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
   const interrupt = () => controller.abort();
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
-  let token;
-  const mask = text => token ? text.replaceAll(token, '***') : text;
+  let token, session;
+  const mask = text => [token, session].filter(Boolean).reduce((all, secret) => all.replaceAll(secret, '***'), text);
 
   async function run(cmd, args, { childEnv = env, cleanup = false, timeout = 300000, report = false, stdoutFd } = {}) {
     if (dryRun) {
-      log((childEnv === env ? '' : 'KAIROS_MEM_TOKEN=*** KAIROS_MEM_RESOURCE=' + resource + ' ') +
+      const added = Object.keys(childEnv).filter(name => /^KAIROS_(MEM_TOKEN|MEM_RESOURCE|IT_)/.test(name) && childEnv[name] !== env[name]);
+      log(added.map(name => name + '=' + (name === 'KAIROS_MEM_RESOURCE' ? resource : '***') + ' ').join('') +
         [cmd, ...args].map(arg => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(' '));
       return;
     }
@@ -84,6 +106,7 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
     try {
       const result = await execute(cmd, args, { cwd: root, env: childEnv, timeout, signal, stdoutFd });
       if (report && result?.stdout) log(mask(result.stdout.trimEnd()));
+      return result?.stdout;
     } catch (error) {
       // Never forward raw process errors or provisioning output.
       if (report) for (const stream of [error.stdout, error.stderr]) if (stream) log(mask(stream.trimEnd()));
@@ -142,8 +165,11 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
     }
     await run('python', ['vendor/kairos/kairos-it.py', '--base-url', resource, '--credential-file', credential,
       '--project', project], { report: true });
-    await run('node', ['tests/lifecycle-live.mjs'], { report: true, childEnv: { ...env, KAIROS_MEM_TOKEN: token,
-      KAIROS_MEM_RESOURCE: resource, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home } });
+    const own = { ...env, KAIROS_MEM_RESOURCE: resource, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home };
+    await run('node', ['tests/lifecycle-live.mjs'], { report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: dryRun ? '***' : token } });
+    session = (await compose('exec', '-T', 'memory-api', 'python', '-c', person, user, project))?.trim();
+    if (!dryRun && !/^[\w-]{20,}$/.test(session ?? '')) throw Error('Invalid Kairos session');
+    await run('node', ['tests/login-live.mjs'], { report: true, childEnv: { ...own, KAIROS_IT_SESSION: session ?? '***', KAIROS_IT_USER: user } });
   } catch (error) {
     failure = error;
   } finally {

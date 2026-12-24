@@ -4,7 +4,7 @@
 
 `kairos-mem` 1.0 replaces the `@daycry/kairos` 0.4.x package. It is not compatible with it: it uses neither `mp_` keys nor the stdio bridge, and it does not copy any runtime inside each project. It is a clean cut: the two do not run side by side.
 
-> **Do not upgrade yet if you need the memory in Kairos.** The login of step 4 needs a later Kairos than 0.6.0, the latest one. With 0.6.0, `kairos-mem` keeps the memory on your computer only, unless you give it an API key in `KAIROS_MEM_TOKEN`. Stay on 0.4.x, with its key, until your server has the login. To know if it has it, install `kairos-mem` (step 2) and run `kairos-mem login --url <Kairos url>`: it does not touch 0.4.x. See [Sync with Kairos](sync.md).
+> **If you need the memory in Kairos, the server has to be on 0.7.0 or later first.** The login of step 4 needs it. With an earlier version, `kairos-mem` keeps the memory on your computer only, unless you give it an API key in `KAIROS_MEM_TOKEN`. Stay on 0.4.x, with its key, until your server is updated. To know if it has the login, install `kairos-mem` (step 2) and run `kairos-mem login --url <Kairos url>`: it does not touch 0.4.x. See [Sync with Kairos](sync.md).
 
 ## What changes
 

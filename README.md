@@ -98,7 +98,7 @@ The messages are in Spanish on a system in Spanish and in English on any other: 
 
 ## Connect to Kairos (optional)
 
-> **Not with a released Kairos yet.** `kairos-mem login` needs the login for clients, which Kairos does not have yet: the latest version, 0.6.0, does not. Until then, only an API key of Kairos that can read and write works, in `KAIROS_MEM_TOKEN` and with the address in `KAIROS_MEM_RESOURCE`, [as in CI](docs/sync.md#in-ci). The local memory works the same without Kairos.
+> **It needs Kairos 0.7.0 or later.** Earlier versions do not have the login of `kairos-mem login`: with them, only an API key of Kairos that can read and write works, in `KAIROS_MEM_TOKEN` and with the address in `KAIROS_MEM_RESOURCE`, [as in CI](docs/sync.md#in-ci). The local memory works the same without Kairos.
 
 Link the project. Without `--yes`, the command only shows what it would change:
 

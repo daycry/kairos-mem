@@ -16,16 +16,17 @@
     },
     "redaction-cases.json": {
       "source": "docs/contracts/redaction-cases.json",
-      "branch": "feat/oauth-h3",
-      "commit": "6e3c62b3d279154c8ba19d18499a27466ef65758",
-      "sha256": "5fcc733e08acd7b03b23f685e8225dabc9e5ca23de06b4a28f1846b275f9b008"
+      "branch": "main",
+      "commit": "6227b5a150453dc231a36267e2966b49ab5e69a8",
+      "sha256": "5fcc733e08acd7b03b23f685e8225dabc9e5ca23de06b4a28f1846b275f9b008",
+      "note": "Kairos release v0.7.0"
     },
     "kairos-mcp.json": {
       "source": "docs/contracts/kairos-mcp.json",
       "branch": "main",
-      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
+      "commit": "6227b5a150453dc231a36267e2966b49ab5e69a8",
       "sha256": "ab9e4f0bd3d0615615a5d971468ab7d73f333a51eeee397a4293468546eb3e7c",
-      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+      "note": "Kairos release v0.7.0, kairos-it-stack artifact (same commit for the four files)"
     },
     "session-summary.v1.schema.json": {
       "source": "docs/contracts/session-summary.v1.schema.json",
@@ -222,23 +223,23 @@
     "kairos-it.py": {
       "source": "scripts/kairos-it.py",
       "branch": "main",
-      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
+      "commit": "6227b5a150453dc231a36267e2966b49ab5e69a8",
       "sha256": "a67f4b1afdb8a8249867eee67f92f0977cb193dec6a837ec30fa294bfc70acca",
-      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+      "note": "Kairos release v0.7.0, kairos-it-stack artifact (same commit for the four files)"
     },
     "kairos-it.json": {
-      "source": "kairos-it-stack artifact of run 50857277642 (kairos-it.json)",
+      "source": "kairos-it-stack artifact of run 51523368025 (kairos-it.json)",
       "branch": "main",
-      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
-      "sha256": "6f7afde96269e284c15d636df52fede5cf1e50c19287da51524f2596424b5af7",
-      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+      "commit": "6227b5a150453dc231a36267e2966b49ab5e69a8",
+      "sha256": "7205709acfc5c1cadffd74d4add6edd6a8c4ae2e4a63ebe84dec72c1c5482b5f",
+      "note": "Kairos release v0.7.0, kairos-it-stack artifact (same commit for the four files)"
     },
     "digests.txt": {
-      "source": "kairos-it-stack artifact of run 50857277642 (digests.txt)",
+      "source": "kairos-it-stack artifact of run 51523368025 (digests.txt)",
       "branch": "main",
-      "commit": "efc2f96f8fd0c2b64f60c4c2f85529d353e3aeb3",
-      "sha256": "371e07bcfb92dcdc7e2309c72997817cd06020d55a0c3df4df0006072ef3caaf",
-      "note": "Kairos release v0.5.0, kairos-it-stack artifact (same commit for the three files)"
+      "commit": "6227b5a150453dc231a36267e2966b49ab5e69a8",
+      "sha256": "6fbc7d512727179117359dcb010a36d4092b378ed19510f579a836015b1f971d",
+      "note": "Kairos release v0.7.0, kairos-it-stack artifact (same commit for the four files)"
     }
   },
   "images": {}

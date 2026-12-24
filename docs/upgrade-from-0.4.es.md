@@ -4,7 +4,7 @@
 
 `kairos-mem` 1.0 sustituye al paquete `@daycry/kairos` 0.4.x. No es compatible con él: no usa claves `mp_` ni el puente stdio, y no copia ningún runtime dentro de cada proyecto. El corte es limpio, sin convivencia.
 
-> **No actualices todavía si necesitas la memoria en Kairos.** El inicio de sesión del paso 4 necesita un Kairos posterior a la 0.6.0, la última versión. Con la 0.6.0, `kairos-mem` guarda la memoria solo en tu equipo, salvo que le des una clave de API en `KAIROS_MEM_TOKEN`. Sigue con el 0.4.x y su clave hasta que tu servidor tenga ese inicio de sesión. Para saber si lo tiene, instala `kairos-mem` (paso 2) y ejecuta `kairos-mem login --url <url de Kairos>`: no toca el 0.4.x. Mira [Sincronizar con Kairos](sync.es.md).
+> **Si necesitas la memoria en Kairos, el servidor tiene que estar antes en la 0.7.0 o posterior.** El inicio de sesión del paso 4 la necesita. Con una versión anterior, `kairos-mem` guarda la memoria solo en tu equipo, salvo que le des una clave de API en `KAIROS_MEM_TOKEN`. Sigue con el 0.4.x y su clave hasta que actualicen tu servidor. Para saber si tiene ese inicio de sesión, instala `kairos-mem` (paso 2) y ejecuta `kairos-mem login --url <url de Kairos>`: no toca el 0.4.x. Mira [Sincronizar con Kairos](sync.es.md).
 
 ## Qué cambia
 

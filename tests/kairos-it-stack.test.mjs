@@ -58,7 +58,7 @@ test('dry run prints the ordered plan without running Docker', t => {
   for (const part of ['compose pull', 'up -d --pull never --no-build', '15173/memory-api/health/live',
     'setup/finish', '15173/memory-api/health/ready', '8791/health/live', 'kairos-it-provision',
     catKey, removeKey, 'python vendor/kairos/kairos-it.py', 'KAIROS_MEM_TOKEN=***', 'node tests/lifecycle-live.mjs',
-    'compose down --volumes --remove-orphans']) {
+    'google_login', 'KAIROS_IT_SESSION=***', 'node tests/login-live.mjs', 'compose down --volumes --remove-orphans']) {
     index = output.indexOf(part, index + 1);
     assert.notEqual(index, -1, part);
   }

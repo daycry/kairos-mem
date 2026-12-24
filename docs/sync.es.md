@@ -2,7 +2,7 @@
 
 # Sincronizar con Kairos
 
-> **Todavía no con una versión publicada de Kairos.** `kairos-mem login` necesita el inicio de sesión para clientes, que Kairos aún no tiene: la última versión, la 0.6.0, no lo trae. Hasta entonces solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
+> **Hace falta Kairos 0.7.0 o posterior.** Las versiones anteriores no tienen el inicio de sesión de `kairos-mem login`: con ellas solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
 
 Sincronizar es opcional. Sirve para usar la misma memoria en varios equipos y verla en el portal de Kairos. Necesitas la dirección de un servidor de Kairos y el id de un proyecto en el que puedas escribir.
 
@@ -188,7 +188,7 @@ kairos-mem sync
 
 ## Las herramientas de Kairos en el agente (MCP)
 
-> **Los inicios de sesión de esta sección también necesitan un Kairos posterior a la 0.6.0.** Con la 0.6.0, registra el servidor a mano con una clave de API, como dice la [guía de Kairos](https://github.com/daycry/kairos/blob/v0.6.0/docs/integration.es.md). kairos-mem no pasa a los clientes la clave de `KAIROS_MEM_TOKEN`.
+> **Los inicios de sesión de esta sección también necesitan Kairos 0.7.0 o posterior.** Con una versión anterior, registra el servidor a mano con una clave de API, como dice la [guía de Kairos](https://github.com/daycry/kairos/blob/v0.6.0/docs/integration.es.md). kairos-mem no pasa a los clientes la clave de `KAIROS_MEM_TOKEN`.
 
 La sincronización no necesita esto. Sirve para que el agente use directamente las herramientas de Kairos. Cada cliente inicia su propia sesión. El plugin no registra el servidor; hazlo una vez.
 

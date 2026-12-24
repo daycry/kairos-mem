@@ -4,6 +4,7 @@
 
 ## 1.5.0
 
+- `kairos-mem login`, `sync` and `logout` work with a released Kairos: the minimum version is 0.7.0. The documentation no longer says that you have to wait.
 - kairos-mem works in Cursor: `kairos-mem setup --client cursor --yes` registers its hooks and, in a linked project, the Kairos MCP. It follows the documentation of Cursor and has not run in a real one yet. [How to install it](docs/getting-started.md#cursor).
 - `setup --client all` now includes Cursor, and creates `~/.cursor` if you do not have it. If a file of Cursor needs you, it says so and goes on with the other clients.
 - A new `kairos-mem login` revokes in Kairos the session that it replaces. Until now it stayed open until it expired.

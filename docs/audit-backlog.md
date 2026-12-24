@@ -93,7 +93,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 
 ## Pendiente de otros
 
-- **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` ya la escribe si Kairos lo anuncia en `/v1/auth/me`. Kairos lo publica desde la 0.6.0; para preguntárselo hace falta una credencial, y `login` llega con su hito H3.
+- **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` ya la escribe si Kairos lo anuncia en `/v1/auth/me`. Kairos lo publica desde la 0.6.0; para preguntárselo hace falta una credencial, que `login` ya consigue con la 0.7.0. Falta verlo con una sesión real.
 - **Duplicados con el conocimiento aprobado de custom-agents:** omitir del contexto las entradas cuyo `id` coincide con un `.md` de `docs/knowledge/approved/`.
 - **Entorno `release` de GitHub sin revisor:** hoy nada pide aprobación antes de publicar. Lo configura el dueño del repo.
 - **T-27 parcial:** decidir si hacen falta el OpenAPI, `privacy-budget-cases.json` y el contrato OAuth como ficheros vendorizados.

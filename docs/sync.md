@@ -2,7 +2,7 @@
 
 # Sync with Kairos
 
-> **Not with a released Kairos yet.** `kairos-mem login` needs the login for clients, which Kairos does not have yet: the latest version, 0.6.0, does not. Until then, only an API key of Kairos that can read and write works, in `KAIROS_MEM_TOKEN` and with the address in `KAIROS_MEM_RESOURCE`, [as in CI](#in-ci). The local memory works the same without Kairos.
+> **It needs Kairos 0.7.0 or later.** Earlier versions do not have the login of `kairos-mem login`: with them, only an API key of Kairos that can read and write works, in `KAIROS_MEM_TOKEN` and with the address in `KAIROS_MEM_RESOURCE`, [as in CI](#in-ci). The local memory works the same without Kairos.
 
 Syncing is optional. It lets you use the same memory on several computers and see it in the Kairos portal. You need the address of a Kairos server and the id of a project you can write to.
 
@@ -188,7 +188,7 @@ kairos-mem sync
 
 ## The Kairos tools in the agent (MCP)
 
-> **The logins of this section also need a later Kairos than 0.6.0.** With 0.6.0, register the server by hand with an API key, as the [Kairos guide](https://github.com/daycry/kairos/blob/v0.6.0/docs/integration.md) says. kairos-mem does not give the clients the key of `KAIROS_MEM_TOKEN`.
+> **The logins of this section also need Kairos 0.7.0 or later.** With an earlier version, register the server by hand with an API key, as the [Kairos guide](https://github.com/daycry/kairos/blob/v0.6.0/docs/integration.md) says. kairos-mem does not give the clients the key of `KAIROS_MEM_TOKEN`.
 
 The sync does not need this. It lets the agent use the tools of Kairos directly. Each client does its own login. The plugin does not register the server; do it once.
 
