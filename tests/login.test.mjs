@@ -264,6 +264,16 @@ test('a token answer without scope has the one that was asked for', async () => 
   assert.deepEqual(readStored(kairos.url).scopes, ['read', 'write']);
 });
 
+test('device flow: slow_down adds 5 s to every later wait (RFC 8628 §3.5)', async () => {
+  kairos.state.devicePolls = 1;
+  const sleeps = [], slow = [true, true];
+  const fetcher = async (url, options) => url.endsWith('/oauth/token') && slow.pop()
+    ? new Response(JSON.stringify({ error: 'slow_down' }), { status: 400, headers: { 'content-type': 'application/json' } }) : fetch(url, options);
+  const result = await login({ url: kairos.url, env, useDevice: true, fetcher, sleep: async ms => { sleeps.push(ms / 1000); } });
+  assert.equal(result.status, 'logged_in');
+  assert.deepEqual(sleeps, [1, 6, 11, 11]);
+});
+
 test('device flow: a declined code stops with access_denied', async () => {
   kairos.state.consent = () => ({ approve: false });
   await assert.rejects(login({ url: kairos.url, env, useDevice: true, sleep: async () => {} }), error => error.serverCode === 'access_denied');
