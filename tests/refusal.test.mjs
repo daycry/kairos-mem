@@ -281,6 +281,28 @@ for (const states of [true, false]) test(`the same source saved again while the 
   assert.deepEqual([stateOf(again), waiting(), texts(remote)], ['synced', '', [['note', 1, 'again']]]);
 });
 
+test('an entry saved again and forgotten while its old deletion closes is deleted too', async () => {
+  const remote = versions(), entry = save('a'), other = save('b');
+  kairos.state.tool = (name, args) => name === 'remember' && args.event.payload.title === 'a' ? refused(null, DOWN) : remote.answer(name, args);
+  await passWith(true);
+  forget(store, entry.id);
+  writeFileSync(join(store.dir, 'forgotten.jsonl'), (waiting() + '\n').repeat(2));
+  const again = change('again');
+  kairos.state.tool = remote.answer;
+  assert.equal((await passWith(true)).pending, 1);  // the same deletion twice counts as one
+  forget(store, other.id);
+  let forgotten = false;
+  kairos.state.tool = (name, args) => {
+    if (!forgotten) { forgotten = true; forget(store, again.id); }
+    return remote.answer(name, args);
+  };
+  await passWith(true);
+  assert.ok(forgotten);
+  assert.notEqual(waiting(), '');
+  await passWith(true);
+  assert.deepEqual([waiting(), texts(remote).map(([type]) => type)], ['', ['delete', 'delete']]);
+});
+
 test('a cut upload that Kairos refuses later is still deleted, unless what is there is of another person', async () => {
   for (const [code, deleted] of [['a_code_of_tomorrow', 1], ['conflict', 0]]) {
     const remote = versions(), entry = save(code);

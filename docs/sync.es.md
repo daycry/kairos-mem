@@ -165,7 +165,7 @@ En tres casos las entradas no tienen nada malo, así que esperan y suben solas m
 
 Las entradas que una versión anterior ya marcó como rechazadas necesitan `--retry-rejected` una vez: hasta la 1.4.3 por la sesión, y hasta la 1.5.1 porque Kairos no estaba disponible o estaba ocupado.
 
-Un borrado no quita lo que escribió otra persona. Si alguien cambió la entrada después de tu última sincronización, el borrado espera y `rejections` lo muestra como un conflicto. Mira la entrada en el portal: si es tuya, bórrala allí y la siguiente sincronización termina el borrado. Para distinguir tu subida de otra después de un corte, la sesión tiene que poder leer el proyecto.
+Un borrado no quita lo que escribió otra persona. Si alguien cambió la entrada después de tu última sincronización, el borrado espera y `rejections` lo muestra como un conflicto. Mira la entrada en el portal: si es tuya, bórrala allí y la siguiente sincronización termina el borrado. Para las dos cosas, terminarlo y distinguir tu subida de otra después de un corte, la sesión tiene que poder leer el proyecto.
 
 ## En CI
 
