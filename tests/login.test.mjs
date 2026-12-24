@@ -316,7 +316,7 @@ test('as commands: login --device from the project binding, then status, then lo
 test('the browser opens without a shell: the URL is one argument, & included', async () => {
   const { browserCommand } = await import('../lib/auth/login.mjs');
   const url = 'https://kairos.example.test/oauth/authorize?a=1&b=2';
-  for (const [platform, command] of [['win32', 'explorer.exe'], ['darwin', 'open'], ['linux', 'xdg-open']]) {
+  for (const [platform, command] of [['win32', `${process.env.SystemRoot || 'C:\\Windows'}\\explorer.exe`], ['darwin', 'open'], ['linux', 'xdg-open']]) {
     const [bin, args, options] = browserCommand(url, platform);
     assert.deepEqual([bin, args], [command, [url]]);
     assert.equal(options.shell, undefined);
@@ -414,4 +414,154 @@ test('the built-in Administrator appears as LA in SDDL and is accepted as the us
     fresh.writeToken({ resource: kairos.url, token: 'admin-token' });
     assert.equal(fresh.readStored(kairos.url).token, 'admin-token');
   } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+});
+
+const callbackOf = url => new URL(new URL(url).searchParams.get('redirect_uri'));
+const live = () => kairos.oauth.tokens.filter(token => !kairos.oauth.revoked.includes(token));
+
+test('a request that is not a URL does not end the login', async () => {
+  const { connect } = await import('node:net');
+  const odd = async url => {
+    const { hostname, port } = callbackOf(url);
+    for (const target of ['//', 'http://[', '*']) {
+      const socket = connect(port, hostname);
+      socket.end(`GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
+      let text = ''; for await (const chunk of socket) text += chunk;
+      assert.match(text, /^HTTP\/1\.1 40[04]/);
+    }
+    await browser(url);
+  };
+  assert.equal((await login({ url: kairos.url, env, browser: odd })).status, 'logged_in');
+});
+
+test('the page of the browser says how the login ended, not how it began', async () => {
+  const seen = [];
+  const watching = async url => {
+    const location = (await fetch(url, { redirect: 'manual' })).headers.get('location');
+    callback = location;
+    const page = await fetch(location);
+    seen.push([page.status, await page.text()]);
+  };
+  let done, callback;
+  // While the code is being exchanged the page waits, and the same callback again is not another answer.
+  const twice = async (url, options) => { if (url.endsWith('/oauth/token')) { assert.deepEqual(seen, []); const page = await fetch(callback); seen.push([page.status, await page.text()]); } return fetch(url, options); };
+  await login({ url: kairos.url, env, fetcher: twice, browser: url => { done = watching(url); } });
+  await done;
+  assert.deepEqual(seen.map(([status]) => status).sort(), [200, 400]);
+  assert.match(seen.find(([status]) => status === 200)[1], /ya tiene acceso/);
+  assert.match(seen.find(([status]) => status === 400)[1], /ya tiene su respuesta/);
+  seen.length = 0;
+  const refusing = (url, options) => url.endsWith('/oauth/token') ? Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 })) : fetch(url, options);
+  await assert.rejects(login({ url: kairos.url, env, fetcher: refusing, browser: url => { done = watching(url); } }), { serverCode: 'invalid_grant' });
+  await done;
+  assert.equal(seen.some(([, text]) => /ya tiene acceso/.test(text)), false);
+  assert.ok(seen.some(([, text]) => /No se pudo completar/.test(text)));
+});
+
+test('a connection that asks nothing does not keep the login alive', async () => {
+  const { connect } = await import('node:net');
+  let socket;
+  const preconnecting = async url => { const { hostname, port } = callbackOf(url); socket = connect(port, hostname); socket.on('error', () => {}); await once(socket, 'connect'); await browser(url); };
+  await login({ url: kairos.url, env, browser: preconnecting });
+  if (!socket.closed) await Promise.race([once(socket, 'close'), new Promise((_, reject) => setTimeout(() => reject(new Error('still open')), 5000).unref())]);
+});
+
+test('a session that cannot be stored is closed in Kairos, and the way to do it by hand is said if it cannot', async () => {
+  mkdirSync(join(home, '.kairos', 'tokens', 'x'), { recursive: true });
+  mkdirSync(tokenFile(kairos.url));  // a folder where the file goes
+  for (const useDevice of [false, true]) await assert.rejects(login({ url: kairos.url, env, browser, useDevice, sleep: async () => {} }), error => error instanceof ContractError && error.code === 'transient' && /cannot store the session/.test(error.message));
+  assert.deepEqual([kairos.oauth.revoked.length, live().filter(token => kairos.oauth.tokens.slice(-2).includes(token))], [2, []]);
+  kairos.state.revokeStatus = 503;
+  await assert.rejects(login({ url: kairos.url, env, browser, say: text => said.push(text) }), { code: 'transient' });
+  assert.ok(said.some(text => /no se pudo guardar ni cerrar/.test(text)));
+  assert.equal(said.join('').includes(kairos.oauth.tokens.at(-1)), false);
+});
+
+test('a token answer without a valid end date is refused, and that session is closed', async () => {
+  kairos.state.expiresIn = 0;
+  try {
+    await assert.rejects(login({ url: kairos.url, env, browser }), { code: 'rejected' });
+    assert.equal(kairos.oauth.revoked.at(-1), kairos.oauth.tokens.at(-1));
+    kairos.state.expiresIn = 1e300;
+    assert.match((await login({ url: kairos.url, env, browser })).expires_at, /^21\d\d-/);
+  } finally { kairos.state.expiresIn = 7776000; }
+});
+
+test('the replaced session is closed before anything else is asked', async () => {
+  await login({ url: kairos.url, env, browser });
+  kairos.reset();
+  await login({ url: kairos.url, env, browser });
+  const paths = kairos.requests.map(item => item.url);
+  assert.ok(paths.indexOf('/oauth/revoke') > 0 && paths.indexOf('/oauth/revoke') < paths.indexOf('/v1/auth/me'), paths.join(' '));
+});
+
+test('logout never removes the session that another login has just stored', async () => {
+  const { writeToken } = await import('../lib/tokens.mjs');
+  await login({ url: kairos.url, env, browser });
+  const first = kairos.oauth.tokens.at(-1);
+  const meanwhile = async (url, options) => { if (url.endsWith('/oauth/revoke')) writeToken({ resource: kairos.url, token: 'mpo_FAKE_the_new_one', scope: 'read' }); return fetch(url, options); };
+  assert.equal((await logout({ url: kairos.url, fetcher: meanwhile })).revoked, true);
+  assert.equal(kairos.oauth.revoked.at(-1), first);
+  assert.equal(readStored(kairos.url).token, 'mpo_FAKE_the_new_one');
+  writeFileSync(`${tokenFile(kairos.url)}.abc.tmp`, 'left by a login that was cut');
+  await logout({ url: kairos.url });
+  assert.deepEqual(readdirSync(join(home, '.kairos', 'tokens')), []);
+});
+
+test('several logins at the same time leave one session: the last one stored', async () => {
+  const code = `import { login } from ${JSON.stringify(new URL('../lib/auth/login.mjs', import.meta.url).href)};
+    await login({ url: ${JSON.stringify(kairos.url)}, useDevice: true, sleep: async () => {} });`;
+  const before = kairos.oauth.tokens.length;
+  const ends = await Promise.all(Array.from({ length: 4 }, async () => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ...env, KAIROS_MEM_LANG: 'es' }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = ''; child.stderr.on('data', chunk => { err += chunk; });
+    return [(await once(child, 'close'))[0], err];
+  }));
+  assert.deepEqual(ends, Array(4).fill([0, '']));
+  const mine = kairos.oauth.tokens.slice(before);
+  assert.equal(mine.length, 4);
+  assert.deepEqual(mine.filter(token => !kairos.oauth.revoked.includes(token)), [readStored(kairos.url).token]);
+});
+
+test('Windows: a process that reads the token does not stop a login from storing the new one', { skip: process.platform !== 'win32' }, async () => {
+  const { closeSync, openSync } = await import('node:fs');
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const file = writeToken({ resource: kairos.url, token: 'mpo_FAKE_old_one', scope: 'read' });
+  const reader = spawn(process.execPath, ['-e', `const fs = require('fs'); fs.openSync(${JSON.stringify(file)}, 'r'); console.log('open'); setTimeout(() => {}, 2500);`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await once(reader.stdout, 'data');
+  const closed = once(reader, 'close');
+  writeToken({ resource: kairos.url, token: 'mpo_FAKE_new_one', scope: 'read' });
+  assert.equal(readStored(kairos.url).token, 'mpo_FAKE_new_one');
+  await closed;
+});
+
+test('an answer that is too large, cut or not an object is no session, and a cut one does not end the code', async () => {
+  const cut = () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('{"error":')); controller.error(new Error('cut')); } }), { status: 400 });
+  const on = answer => { let first = true; return (url, options) => { if (url.endsWith('/oauth/token') && first) { first = false; return Promise.resolve(answer()); } return fetch(url, options); }; };
+  for (const [answer, code] of [[() => new Response('null'), 'rejected'], [() => new Response('[1]'), 'rejected'], [() => new Response('{"access_token":"' + 'x'.repeat(70000) + '"}'), 'rejected'], [cut, 'transient']]) {
+    await assert.rejects(login({ url: kairos.url, env, browser, fetcher: on(answer) }), error => error instanceof ContractError && error.code === code);
+  }
+  assert.equal((await login({ url: kairos.url, env, useDevice: true, sleep: async () => {}, fetcher: on(cut) })).status, 'logged_in');
+});
+
+test('an http address that is not of this computer has a warning in login', async () => {
+  const { plainHttp } = await import('../lib/paths.mjs');
+  assert.deepEqual(['http://kairos.example.test', 'http://127.0.0.1:8000', 'http://[::1]:8000', 'http://localhost', 'http://app.localhost', 'https://kairos.example.test', 'http://127.0.0.1.example.test', 'http://localhost.example.test'].map(plainHttp), [true, false, false, false, false, false, true, true]);
+  const far = 'http://kairos.example.test', near = (url, options) => { const to = String(url).replace(far, kairos.url); return fetch(to, options); };
+  kairos.state.metadata = () => Object.fromEntries([['issuer', ''], ['token_endpoint', '/oauth/token'], ['authorization_endpoint', '/oauth/authorize'], ['device_authorization_endpoint', '/oauth/device_authorization'], ['revocation_endpoint', '/oauth/revoke']].map(([key, path]) => [key, far + path]));
+  kairos.state.deviceAnswer = () => ({ verification_uri: `${far}/app/device`, verification_uri_complete: undefined });
+  await login({ url: far, env, useDevice: true, fetcher: near, say: text => said.push(text), sleep: async () => {} });
+  assert.match(said[0], /viajan sin cifrar/);
+  said.length = 0;
+  kairos.state.metadata = () => ({}); kairos.state.deviceAnswer = () => ({});
+  await login({ url: kairos.url, env, browser, say: text => said.push(text) });
+  assert.equal(said.some(text => /sin cifrar/.test(text)), false);
+});
+
+test('the secrets of a login that a server repeats in an error are not shown', async () => {
+  for (const useDevice of [false, true]) {
+    const echo = async (url, options) => url.endsWith('/oauth/token') ? Response.json({ error: `bad ${options.body}` }, { status: 400 }) : fetch(url, options);
+    const error = await login({ url: kairos.url, env, browser, useDevice, sleep: async () => {}, fetcher: echo }).then(() => assert.fail('logged in'), item => item);
+    assert.deepEqual(error.toJSON().error, { code: 'rejected', message: 'the login was refused (400)', http_status: 400 });
+  }
 });
