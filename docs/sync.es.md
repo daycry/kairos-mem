@@ -113,7 +113,7 @@ kairos-mem sync
 | `uncertain` | Subidas cortadas a medias, o que Kairos no pudo confirmar. La pasada siguiente pregunta al servidor antes de enviarlas otra vez |
 | `deleted` | Borrados enviados |
 | `pending` | Entradas que quedan para otra pasada |
-| `stopped` | Por qué se detuvo antes del final, o por qué Kairos no pudo recibir algo que se intentará otra vez. `null` si no pasó nada de eso |
+| `stopped` | Por qué se detuvo antes del final, o que Kairos no estaba disponible o tardó demasiado con algo. `null` no significa que no quede nada: mira también `uncertain` y `pending` |
 | `state` | Lo que se trajo del portal, o `"unsupported"` |
 
 - Cada pasada sube 50 entradas como mucho. Si `pending` no es 0, repítela, o usa `--max` con hasta 1000.
@@ -164,6 +164,8 @@ En tres casos las entradas no tienen nada malo, así que esperan y suben solas m
 - Kairos no está disponible, está ocupado o ha llegado a un límite. `stopped` dice `transient` o `uncertain`, y la siguiente sincronización lo intenta otra vez.
 
 Las entradas que una versión anterior ya marcó como rechazadas necesitan `--retry-rejected` una vez: hasta la 1.4.3 por la sesión, y hasta la 1.5.1 porque Kairos no estaba disponible o estaba ocupado.
+
+Un borrado solo quita lo que subiste tú. Si alguien cambió la entrada en el portal después de tu última sincronización, Kairos rechaza el borrado y este espera: `rejections` lo muestra como un conflicto. Borra la entrada en el portal, y la siguiente sincronización lo termina.
 
 ## En CI
 

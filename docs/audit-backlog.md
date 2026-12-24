@@ -89,7 +89,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **Secretos ya guardados:** los que guardó en claro una versión que no conocía su formato se redactan al salir, pero siguen en `entries.jsonl` hasta olvidar la entrada. Una subida cortada antes de actualizar se repite tal cual.
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido. Tampoco se muestra como conflicto una entrada con el `source` de otro equipo si sola ya no cabe en la respuesta: queda pendiente.
-- **Olvidar una entrada cuya primera subida se cortó** envía su borrado sin saber si llegó. Si otro equipo ya había subido el mismo `source`, borraría la suya en Kairos. Hacen falta las tres cosas a la vez, y comprobarlo obligaría a guardar algo del texto olvidado o a volver a enviarlo.
+- **Olvidar una entrada cuya primera subida se cortó:** si otro equipo ya había subido el mismo `source`, la suya se distingue por la fecha del evento. Con una sesión que no puede leer el proyecto, o un Kairos sin `observation_state`, no se puede, y el borrado quitaría la del otro. Hacen falta las cuatro cosas a la vez.
 
 - **`http://` a otro equipo:** el token viaja sin cifrar. `login` y `doctor` avisan, no lo impiden.
 - **Codex en Windows con `cmd.exe`:** el plugin llama a `node` por su nombre, y `cmd.exe` busca antes en la carpeta actual. Codex usa PowerShell salvo que no lo encuentre. `setup --client codex` registra la ruta completa.

@@ -58,6 +58,16 @@ try {
   const last = current();
   check(last.version === 3 && last.deleted === true, 'status');
   ok();
+
+  // The sync recognises its own upload by the date of the event (lib/memory/sync.mjs).
+  step = 'an observation keeps the date of its event';
+  const item_id = randomUUID(), occurred_at = '2026-01-02T03:04:05Z', none = randomUUID();
+  check(!cli(['call', 'remember'], { event: { event_id: randomUUID(), item_id, version: 1, project_id: project, session_id: 'memory:documents-live', agent_id: 'documents-live',
+    event_type: 'note', occurred_at, generate: false, payload: { title: 'A synthetic note', content: 'Synthetic text', validation_status: 'observed' } } }).isError, 'remember');
+  const { states, items } = call('get_observations', { ids: [item_id, none], include_state: true, include_content: true }).structuredContent;
+  check(states[0].state === 'live' && states[0].version === 1 && states[1].state === 'unknown', 'states');
+  check(Date.parse(items.find(item => item.id === item_id).occurred_at) === Date.parse(occurred_at), 'date');
+  ok();
 } catch (error) {
   // Errors of the processes can contain credentials: only the text of the checks is shown.
   console.error(`Failed: ${step} (${/^[a-z ]+$/.test(error.message) ? error.message : error.name}${Number.isInteger(error.status) ? ', exit ' + error.status : ''})`);

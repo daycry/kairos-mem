@@ -113,7 +113,7 @@ kairos-mem sync
 | `uncertain` | Uploads cut half-way, or that Kairos could not confirm. The next pass asks the server before sending them again |
 | `deleted` | Deletions sent |
 | `pending` | Entries that are left for another pass |
-| `stopped` | Why it stopped before the end, or why Kairos could not take something that will be tried again. `null` if neither |
+| `stopped` | Why it stopped before the end, or that Kairos was unavailable or too late for something. `null` does not mean that nothing is left: look also at `uncertain` and `pending` |
 | `state` | What was brought from the portal, or `"unsupported"` |
 
 - Each pass uploads 50 entries at most. If `pending` is not 0, repeat it, or use `--max` with up to 1000.
@@ -164,6 +164,8 @@ In three cases nothing is wrong with the entries, so they wait and go up by them
 - Kairos is unavailable, busy or has reached a limit. `stopped` says `transient` or `uncertain`, and the next sync tries again.
 
 Entries that an earlier version already marked as rejected need `--retry-rejected` once: up to 1.4.3 because of the session, and up to 1.5.1 because Kairos was unavailable or busy.
+
+A deletion only removes what you uploaded. If somebody changed the entry in the portal after your last sync, Kairos refuses the deletion and it waits: `rejections` shows it as a conflict. Delete the entry in the portal, and the next sync ends it.
 
 ## In CI
 
