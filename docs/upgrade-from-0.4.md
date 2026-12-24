@@ -24,7 +24,7 @@
 4. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
 5. **Without the plugin**, register the MCP and the hooks in each client: `kairos-mem setup --client all --yes`, and run the login command of each client that is shown. In Codex, with or without the plugin, also approve the `kairos-mem` hooks (`/hooks`).
 6. **Check:** `kairos-mem doctor --online`.
-7. **Delete what is left of 0.4**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file. Then revoke the `mp_` key in the Kairos portal («Claves»), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
+7. **Delete what is left of 0.4**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file. Then revoke the `mp_` key in the Kairos portal («Tokens y claves»), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
 
 ## If you use custom-agents
 

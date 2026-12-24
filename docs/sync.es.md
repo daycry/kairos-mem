@@ -2,7 +2,7 @@
 
 # Sincronizar con Kairos
 
-> **Hace falta Kairos 0.7.0 o posterior.** Las versiones anteriores no tienen el inicio de sesión de `kairos-mem login`: con ellas solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
+> **Hace falta Kairos 0.7.0 o posterior**, con `MEMORY_PUBLIC_URL` puesta por quien lo administre. Las versiones anteriores no tienen el inicio de sesión de `kairos-mem login`: con ellas solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](#en-ci). La memoria local funciona igual sin Kairos.
 
 Sincronizar es opcional. Sirve para usar la misma memoria en varios equipos y verla en el portal de Kairos. Necesitas la dirección de un servidor de Kairos y el id de un proyecto en el que puedas escribir.
 

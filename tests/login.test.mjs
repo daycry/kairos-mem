@@ -220,12 +220,22 @@ test('device flow: a cut or a busy server does not end it; the wait grows up to 
     if (!url.endsWith('/oauth/token') || !bad.length) return fetch(url, options);
     const next = bad.shift();
     if (next === 'cut') throw new TypeError('fetch failed');
-    return new Response('{}', { status: next });
+    return new Response('{}', Array.isArray(next) ? { status: next[0], headers: { 'Retry-After': next[1] } } : { status: next });
   };
   const device = more => login({ url: kairos.url, env, useDevice: true, fetcher, sleep: async ms => { sleeps.push(ms / 1000); }, ...more });
   assert.equal((await device()).status, 'logged_in');
   assert.deepEqual(sleeps, [1, 2, 4, 8, 16, 30, 30, 30]);
+  // What the server asks for is waited once, and never past the end of the code.
+  sleeps.length = 0;
+  kairos.state.devicePolls = 1;
+  bad.push([429, '45']);
+  assert.equal((await device()).status, 'logged_in');
+  assert.deepEqual(sleeps.slice(0, 3), [1, 45, 2]);
   let clock = Date.now();
+  const start = clock;
+  bad.push([503, '3600']);
+  await assert.rejects(device({ now: () => clock, sleep: async ms => { clock += ms; } }), error => error.serverCode === 'expired_token');
+  assert.ok(clock - start <= 900000);
   bad.push(...Array(100).fill(503));
   await assert.rejects(device({ now: () => clock, sleep: async ms => { clock += ms; } }), error => error.serverCode === 'expired_token');
 });

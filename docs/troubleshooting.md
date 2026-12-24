@@ -130,7 +130,7 @@ Another process is writing. Try again in a few seconds. If it goes on, see the `
 | The computer has no browser, or you are connected by SSH | `kairos-mem login --device` |
 | `could not listen on 127.0.0.1 or [::1]…` | `kairos-mem login --device` |
 | `the login was not completed in 10 minutes` | Repeat it |
-| `this Kairos server does not offer the login of kairos-mem: …` | Check that `--url` is the exact address. If it is, the server needs Kairos 0.7.0 or later. The local memory works without it. See [Sync with Kairos](sync.md) |
+| `this Kairos server does not offer the login of kairos-mem: …` | Check that `--url` is the exact address. If it is, the server is older than Kairos 0.7.0, or whoever manages it has not set `MEMORY_PUBLIC_URL`. The local memory works without it. See [Sync with Kairos](sync.md) |
 | `Kairos could not be reached` | Check the address and the network |
 | `Kairos answered with a redirect (CODE): check --url…` | Use the final address, usually with `https`. If the project is linked to the other one, link it again: `kairos-mem setup --url <final address> --project <id> --yes` |
 | `this Kairos server says that its address is A, not B: …` | Use A. If the project is linked to B, link it again: `kairos-mem setup --url A --project <id> --yes`. If A is wrong, whoever runs Kairos has to correct `MEMORY_PUBLIC_URL` |

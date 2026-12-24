@@ -98,7 +98,7 @@ Los mensajes están en español en un sistema en español y en inglés en los de
 
 ## Conectar con Kairos (opcional)
 
-> **Hace falta Kairos 0.7.0 o posterior.** Las versiones anteriores no tienen el inicio de sesión de `kairos-mem login`: con ellas solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](docs/sync.es.md#en-ci). La memoria local funciona igual sin Kairos.
+> **Hace falta Kairos 0.7.0 o posterior**, con `MEMORY_PUBLIC_URL` puesta por quien lo administre. Las versiones anteriores no tienen el inicio de sesión de `kairos-mem login`: con ellas solo sirve una clave de API de Kairos que pueda leer y escribir, en `KAIROS_MEM_TOKEN` y con la dirección en `KAIROS_MEM_RESOURCE`, [como en CI](docs/sync.es.md#en-ci). La memoria local funciona igual sin Kairos.
 
 Enlaza el proyecto. Sin `--yes`, el comando solo muestra lo que cambiaría:
 

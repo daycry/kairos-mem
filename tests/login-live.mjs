@@ -75,8 +75,9 @@ async function login(args, shown, person, decision) {
       child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; const found = shown.exec(stderr); if (found) resolve(found[1]); });
     })]);
     if (text) await person(text, decision);
-    const [code] = await closed;
-    return parsed(code, stdout);
+    const [code] = await closed, result = parsed(code, stdout);
+    check(text, 'nothing shown');
+    return result;
   } finally { clearTimeout(timer); child.kill(); }
 }
 const device = decision => login(['--device'], /the code ([A-Z]{4}-[A-Z]{4})\b/, withCode, decision);
@@ -131,8 +132,8 @@ try {
 
   step = 'a declined login keeps the session';
   const last = await token();
-  check((await device({ approve: false })).body.error?.code === 'rejected', 'device');
-  check((await browser({ approve: false })).body.error?.code === 'rejected', 'browser');
+  check((await device({ approve: false })).body.error?.server_code === 'access_denied', 'device');
+  check((await browser({ approve: false })).body.error?.server_code === 'access_denied', 'browser');
   check(await token() === last && await accepted(last) === 200, 'session');
   ok();
 
