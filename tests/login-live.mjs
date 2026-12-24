@@ -27,7 +27,7 @@ const parsed = (code, stdout) => {
   return { code, body };
 };
 const cli = (args, input) => new Promise((resolve, reject) => {
-  const child = execFile(process.execPath, [bin, ...args, '--json'], { cwd, env, timeout: 30000 }, (error, stdout) => {
+  const child = execFile(process.execPath, [bin, ...args, ...(args[0] === 'token' ? [] : ['--json'])], { cwd, env, timeout: 30000 }, (error, stdout) => {
     try { resolve(parsed(error ? error.code : 0, stdout)); } catch { reject(Error('no JSON')); }
   });
   child.stdin.end(input ? JSON.stringify(input) : '');
@@ -98,7 +98,7 @@ try {
   check(done.code === 0 && done.body.scope === 'read write' && done.body.account === user && !('previous_revoked' in done.body), 'result');
   check(['read', 'write'].every(permission => done.body.project.permissions.includes(permission)), 'permissions');
   const first = await token();
-  check(first.startsWith('mpo_') && await accepted(first) === 200, 'token');
+  check(first?.startsWith('mpo_') && await accepted(first) === 200, 'token');
   ok();
 
   step = 'sync with the session';
