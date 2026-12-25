@@ -493,6 +493,34 @@ describe('what an earlier version kept', () => {
     assert.equal(store.get(key.id).body, 'before [REDACTED]');
   });
 
+  test('in a session, one text that cannot be analysed does not keep the secrets of the others', () => {
+    let store = openStore(repo, { env });
+    const { entry } = store.put(note('a', { data: { journal: { decisiones: ['HERE-a', 'STRAY'] } } }));
+    store = plant(store, 'a');
+    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('STRAY', 'x </private> y'));
+    rmSync(store.indexFile, { force: true });
+    store = openStore(repo, { env });
+    assert.deepEqual([store.scrub().unreadable, store.get(entry.id).data.journal.decisiones], [[entry.id], ['password=[REDACTED]', 'x </private> y']]);
+  });
+
+  test('a rewrite does not make it start again, and an old line with a secret goes', () => {
+    let store = openStore(repo, { env });
+    const ids = ['a', 'b', 'c'].map(id => store.put(note(id)).entry.id);
+    store.scrub();
+    store.forget(ids[1]);
+    assert.equal(store.scrub(), null, 'nothing was added');
+    store.put(note('c', { body: 'HERE-c' }));
+    store.compact();
+    store = plant(store, 'c');
+    assert.deepEqual(store.scrub().cleaned, [ids[2]], 'but what was added before the rewrite is looked at');
+    // An older version saves one with a secret and corrects it.
+    store.put(note('a', { body: 'HERE-a' }));
+    store.put(note('a', { body: 'corrected' }));
+    store = plant(store, 'a');
+    assert.deepEqual(store.scrub().cleaned, []);
+    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+  });
+
   test('with a damaged line it waits a day before it tries again', () => {
     const store = openStore(repo, { env });
     store.put(note('a'));
@@ -501,6 +529,10 @@ describe('what an earlier version kept', () => {
     store.scrub();
     assert.equal(store.scrubPending(), false);
     assert.equal(new Store(store.partition, { now: () => Date.now() + 90000000 }).scrubPending(), true);
+    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('{"id":"km_broken", \n', '{"id":"km_cut'));
+    const repaired = openStore(repo, { env });
+    repaired.scrub();
+    assert.equal(repaired.scrubState().damaged, undefined, 'the end of a line that was cut is not a damaged one');
   });
 
   test('an import and a join say which entries had one', () => {

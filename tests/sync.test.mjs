@@ -1227,13 +1227,14 @@ test('T33 D2 metadata and nested data are sanitized on disk', () => {
   store.list();
   for (const file of [store.file, store.indexFile]) assert.doesNotMatch(readFileSync(file, 'utf8'), /hidden|abcdefgh12/);
 });
-test('forget retries busy rewrite and index removal', () => {
-  const entry = save('busy');
+test('forget retries a busy rewrite, and never leaves the old index', () => {
+  const entry = save('busy', { title: 'Título olvidado' });
   const { renameSync, rmSync } = fs;
   const codes = ['EPERM', 'EBUSY', 'EACCES'];
   try {
     fs.renameSync = (from, to) => {
       if (to === store.file && codes.length === 3) throw Object.assign(new Error('busy'), { code: codes.shift() });
+      if (to === store.indexFile) throw Object.assign(new Error('full'), { code: 'ENOSPC' });
       return renameSync(from, to);
     };
     fs.rmSync = (path, options) => {
@@ -1243,6 +1244,7 @@ test('forget retries busy rewrite and index removal', () => {
     syncBuiltinESMExports();
     assert.equal(forget(store, entry.id), true);
     assert.deepEqual(codes, []);
+    assert.equal(fs.existsSync(store.indexFile), false);
   } finally {
     Object.assign(fs, { renameSync, rmSync });
     syncBuiltinESMExports();
@@ -1437,8 +1439,8 @@ describe('one pass', () => {
         ['cleaned by another computer', { version: 2 }, { title: 'Hito', content: 'password=[REDACTED]' }, 0],
         ['another version with the secret', { version: 2 }, { title: 'Hito', content: SECRET }, 1],
         ['something newer', { version: 2 }, { title: 'Hito', content: 'another text' }, 0],
-        ['something newer with the secret', { version: 2 }, { title: 'Hito', content: `better words, ${SECRET}` }, 0, true],
-        ['something newer that is too large', { version: 2 }, null, 0, true],
+        ['something newer with the secret', { version: 2 }, { title: 'Hito', content: `better words, ${SECRET}` }, 0, 'changed'],
+        ['something newer that is too large', { version: 2 }, null, 0, 'changed'],
       ];
       for (const [name, row, item, uploads, stays] of cases) {
         kairos.state.tool = accepted;
@@ -1468,6 +1470,44 @@ describe('one pass', () => {
       const { stdout } = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
       assert.deepEqual(stdout.memory.remote_secrets, [entry.id]);
       assert.equal(stdout.info.filter(text => /Kairos puede tener aún el secreto/.test(text)).length, 1);
+    });
+
+    test('the warning about Kairos stays until its text is clean, and a retry with more permissions replaces it', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] }), flag = () => store.get(entry.id).sync.remote_secret;
+      await pass();
+      plant();
+      store.scrub();
+      kairos.state.tool = name => name === 'remember' ? toolError('validate permission is required', { code: 'forbidden' }) : accepted();
+      await pass();
+      assert.equal(flag(), 'refused');
+      const { retryRejected } = await import('../lib/memory/sync.mjs');
+      assert.equal(retryRejected(store), 1);
+      kairos.state.tool = accepted;
+      assert.equal((await pass()).sent, 1);
+      assert.deepEqual([flag(), remembered().at(-1).payload.content], [undefined, 'password=[REDACTED]']);
+      // Someone changes it there: with the secret, more times, and at last without it.
+      store.patch(entry.id, { sync: { ...store.get(entry.id).sync, remote_secret: 'refused' } });
+      for (const [version, row, content, expected] of [[3, { validation_status: 'validated' }, SECRET, 'changed'], [4, {}, `again ${SECRET}`, 'changed'], [5, {}, 'clean', undefined]]) {
+        await reads({ version, ...row }, { title: 'Hito', content });
+        await pass();
+        assert.equal(flag(), expected, content);
+      }
+    });
+
+    test('changed there between the read and the upload: it waits for the next read', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] });
+      await pass();
+      plant();
+      store.scrub();
+      await reads({}, null);
+      const { tool } = kairos.state;
+      kairos.state.tool = (name, args) => name === 'remember' ? toolError('Conflicting event or version', { code: 'conflict' }) : tool(name, args);
+      assert.equal((await pass()).pending, 1);
+      assert.equal(store.get(entry.id).sync.remote_secret, undefined);
+      await reads({ version: 2 }, { title: 'Hito', content: SECRET });
+      await pass(); await pass();
+      assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
+      assert.equal(remembered().at(-1).version, 3);
     });
 
     test('a second filter before it goes up keeps the mark, and a session keeps the validation of the portal', async () => {
