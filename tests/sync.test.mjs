@@ -491,7 +491,7 @@ describe('portal curation', () => {
     save('legacy');
     assert.equal((await pass()).state, 'unsupported');
     assert.deepEqual(calls(), []);
-    assert.match((await command('doctor')).stdout.info[0], /T-108/);
+    assert.ok((await command('doctor')).stdout.info.some(line => /T-108/.test(line)));
     assert.equal((await command('memory', 'status')).stdout.sync.state_supported, null);
     await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
     assert.equal((await command('memory', 'status')).stdout.sync.state_supported, false);

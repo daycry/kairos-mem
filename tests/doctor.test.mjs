@@ -95,10 +95,25 @@ test('it says in which clients that capture the MCP of this Kairos is not seen, 
   write(join(xdg, 'opencode', 'opencode.json'), { plugins: ['@daycry/kairos-mem'], mcp: { servers: { kairos: { type: 'remote', url } } } });
   write(join(home, '.cursor', 'mcp.json'), { mcpServers: { kairos: { url } } });
   assert.equal(await seen(), null);
+  // The address as a person writes it, a worktree of the repository and an OpenCode file with comments.
+  const { clientsWithoutMcp } = await import('../lib/register.mjs');
+  const missing = (root, resource) => withHome(() => clientsWithoutMcp(root, resource, clients));
+  write(join(codex, 'config.toml'), '[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\nurl = "https://Kairos.Example.com:443/base/mcp/"\n');
+  assert.equal((await missing(repo, 'https://kairos.example.com/base')).includes('codex'), false);
+  const tree = join(home, 'tree');
+  spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'one']);
+  assert.equal(spawnSync('git', ['-C', repo, 'worktree', 'add', '-q', tree]).status, 0);
+  assert.deepEqual(await missing(tree, kairos.url), ['codex']);
+  write(join(xdg, 'opencode', 'opencode.json'), {});
+  write(join(xdg, 'opencode', 'opencode.jsonc'), `{ // mine\n "plugins": ["@daycry/kairos-mem"],\n // "url": "${url}"\n}`);
+  assert.deepEqual(await missing(tree, kairos.url), ['codex', 'opencode']);
+  write(join(tree, 'opencode.jsonc'), `{ // mine\n "mcp": { "kairos": { "type": "remote", "url": "${url}" } } }`);
+  assert.deepEqual(await missing(tree, kairos.url), ['codex']);
+  write(join(codex, 'config.toml'), `[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\nurl = "${url}"\n`);
   // What setup writes without the plugin, and files that cannot be read.
   write(join(claude, 'settings.json'), { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '"node" "/x/kairos-mem.mjs" hook --runtime claude --event SessionStart' }] }] } });
   write(join(claude, '.claude.json'), '{broken');
-  assert.equal(await seen(), 'claude');
+  assert.equal(await seen(), 'claude, opencode');
 });
 
 test('it warns 14 days before the token expires, and says «token caducado» after', async () => {

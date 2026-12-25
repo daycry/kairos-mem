@@ -18,7 +18,7 @@
 
 ## Pasos
 
-1. **Vacía la cola del 0.4 en cada proyecto.** Hazlo antes de cambiar ningún fichero: tras el paso 2, el 0.4.x ya no te deja mirar, enviar ni retirar (`managed_hook_changed`). Ejecuta estos comandos en el proyecto, con tu versión en la ruta. Si responden `automation_not_enabled`, no hay nada que enviar y puedes ir al paso 2.
+1. **Vacía la cola del 0.4 en cada proyecto.** Hazlo antes de cambiar ningún fichero: tras el paso 2, el 0.4.x ya no te deja mirar, enviar ni retirar (`managed_hook_changed`). Ejecuta estos comandos en el proyecto, con tu versión en la ruta. Si responden `automation_not_enabled`, el proyecto no captura y puedes ir al paso 2. Si apagaste la captura cuando aún quedaba algo por enviar, vuelve a activarla antes.
 
    ```sh
    node .kairos/runtime/<versión>/bin/kairos.mjs sync --root .
@@ -28,7 +28,7 @@
    node .kairos/runtime/<versión>/bin/kairos.mjs status --root .
    ```
 
-   Repite `status` hasta que `pending`, `admission_pending`, `unknown` **y `failed`**, dentro de `phases`, estén a 0. Una captura que agotó sus cinco intentos se queda en `failed`, y `sync` no la reintenta. `attention` muestra hasta 20 de ellas con su `event_id`. Con cada una, vuelve a enviarla o retírala:
+   Repite `status` hasta que `pending`, `admission_pending`, `unknown` **y `failed`**, dentro de `phases`, estén a 0, y también el `admission_pending` que está fuera de `phases`: esas capturas solo están en la memoria de un proceso, y se pierden si apagas el equipo. Una captura que agotó sus cinco intentos se queda en `failed`, y `sync` no la reintenta. `attention` muestra hasta 20 de ellas con su `event_id`. Con cada una, vuelve a enviarla o retírala:
 
    ```sh
    node .kairos/runtime/<versión>/bin/kairos.mjs queue-retry --event-id <id> --root . --yes
@@ -38,8 +38,8 @@
    node .kairos/runtime/<versión>/bin/kairos.mjs queue-retire --event-id <id> --root . --yes
    ```
 
-   `queue-retire` pierde esa captura si nunca llegó al servidor. Es la única salida para una con `capture_source_corrupt`.
-2. **Desconecta el 0.4 de cada proyecto.** Guarda una copia de los ficheros que vas a editar. Después quita del `.mcp.json`, del `.codex/config.toml` o del `opencode.json` del proyecto la entrada `kairos` del puente stdio, y los hooks de Kairos de `.claude/settings.json`, `.codex/hooks.json` o `.opencode/plugins/`. No borres todavía el fichero de clave ni `.kairos/runtime/`: sin ellos y sin las copias no puedes volver atrás.
+   `queue-retire` pierde esa captura si nunca llegó al servidor. Es la única salida para una con `capture_source_corrupt`. Una con `capture_processing_failed` ya está en el servidor: si vuelve a `failed`, retírala.
+2. **Desconecta el 0.4 de cada proyecto.** Si usas Codex, haz los pasos 1 y 2 en **todos** tus proyectos antes de seguir: con la entrada nueva del paso 6 en `~/.codex/config.toml` y la antigua todavía en un proyecto, Codex no arranca en él (`url is not supported for stdio`). Guarda una copia de los ficheros que vas a editar. Después quita del `.mcp.json`, del `.codex/config.toml` o del `opencode.json` del proyecto la entrada `kairos` del puente stdio, y los hooks de Kairos de `.claude/settings.json`, `.codex/hooks.json` o `.opencode/plugins/`. No borres todavía el fichero de clave ni `.kairos/runtime/`: sin ellos y sin las copias no puedes volver atrás. Si vuelves atrás después del paso 6, quita también `[mcp_servers.kairos]` de `~/.codex/config.toml`.
 3. **Instala `kairos-mem`.** Los pasos siguientes usan el comando `kairos-mem`, y los plugins no lo ponen en el `PATH`: instala siempre el paquete, también con plugin (todavía no está en el registro de npm).
 
    ```sh
