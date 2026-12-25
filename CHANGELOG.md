@@ -8,6 +8,7 @@
 - After a `<private>` prompt, no answer of that session is kept.
 - There is a new hook, `Stop` (`afterAgentResponse` in Cursor). With the plugin you do nothing in Claude Code; in **Codex**, approve it with `/hooks`. If you installed with `setup --client`, run it again.
 - **The AI summary, off by default, is another one.** For sessions of Claude Code, a background process asks `claude` for what was done, decided and left. It now sends your prompts and the final answers of the agent to Anthropic, and keeps them on your disk until the summary is done. It works with the login of your `claude`, without an API key. You turn it on with `"haiku"` or `"sonnet"` in `~/.kairos/config.json`; a project can only turn it off. **`"ai_summary": true` no longer turns anything on**, and `doctor` says it.
+- Fixed: when a text ended with a comment line under a name such as `Password:`, the filter could hide items of an earlier list, or the whole text.
 
 ## 1.8.0
 

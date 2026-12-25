@@ -8,6 +8,7 @@
 - Después de un mensaje `<private>` no se guarda ninguna respuesta de esa sesión.
 - Hay un hook nuevo, `Stop` (`afterAgentResponse` en Cursor). Con el plugin no haces nada en Claude Code; en **Codex**, apruébalo con `/hooks`. Si instalaste con `setup --client`, ejecútalo otra vez.
 - **El resumen con IA, apagado por defecto, es otro.** Para las sesiones de Claude Code, un proceso de fondo pregunta a `claude` qué se hizo, qué se decidió y qué queda. Ahora envía a Anthropic tus mensajes y las respuestas finales del agente, y los guarda en tu disco hasta que el resumen está hecho. Funciona con la sesión iniciada de tu `claude`, sin clave de API. Lo enciendes con `"haiku"` o `"sonnet"` en `~/.kairos/config.json`; un proyecto solo puede apagarlo. **`"ai_summary": true` ya no enciende nada**, y `doctor` lo dice.
+- Corregido: si un texto terminaba con una línea de comentario bajo un nombre como `Password:`, el filtro podía ocultar elementos de una lista anterior, o el texto entero.
 
 ## 1.8.0
 

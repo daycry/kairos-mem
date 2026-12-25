@@ -557,3 +557,8 @@ test('shared payload cases: a whole capture is scanned in one order and an open 
     });
   }
 });
+
+test('a comment that ends the text does not send the search for a list back to its start', () => {
+  assert.equal(sanitizeText('# Plan\n\n- one\n- two\n\nPassword:\n## Pending').value, '# Plan\n\n- one\n- two\n\nPassword:\n[REDACTED] Pending');
+  assert.equal(sanitizeText('# Plan\n\n- one\n\ntoken: Qx7a\n\nText.\n\nPassword:\n## Pending').value, '# Plan\n\n- one\n\ntoken: [REDACTED]\n\nText.\n\nPassword:\n[REDACTED] Pending');
+});
