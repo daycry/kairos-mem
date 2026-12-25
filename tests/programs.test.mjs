@@ -67,7 +67,7 @@ test('the programs that kairos-mem starts do not get the credential of CI', asyn
   assert.equal(browserCommand('https://kairos.example.test/')[2].env.KAIROS_MEM_TOKEN, undefined);
   const { aiSummary } = await import('../lib/journal/ai.mjs');
   let seen;
-  aiSummary('<data></data>', { model: 'haiku', claude: 'claude', env: { ANTHROPIC_API_KEY: 'k', KAIROS_MEM_TOKEN: 'mpo_TEST_env' },
+  aiSummary('', { model: 'haiku', claude: 'claude', env: { ANTHROPIC_API_KEY: 'k', KAIROS_MEM_TOKEN: 'mpo_TEST_env' },
     runner: (command, args, options) => { seen = options.env; return { status: 0, stdout: '{}' }; } });
   assert.deepEqual([seen.KAIROS_MEM_TOKEN, seen.ANTHROPIC_API_KEY], [undefined, 'k']);
   // Whoever starts something passes an environment: a new one without it would inherit everything.

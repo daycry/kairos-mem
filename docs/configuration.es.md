@@ -25,7 +25,7 @@ Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuar
 | `context` | texto | `off`, `auto` | `auto` | Da contexto al agente al empezar una sesión |
 | `journal.turns` | booleano | `true`, `false` | `true` | Con `false` no se leen los mensajes: una sesión guarda solo sus datos y los ficheros cambiados, y no se aplica el filtro de sesiones vacías |
 | `journal.result` | booleano | `true`, `false` | `true` | Guarda el comienzo de la última respuesta del agente como [resultado de la sesión](how-it-works.es.md#el-resultado-de-una-sesión). Con `journal.turns: false` tampoco se guarda |
-| `journal.ai_summary` | texto | `false`, `"haiku"`, `"sonnet"` | `false` | Pide un resumen a ese modelo de Claude. Solo lo enciende tu fichero de usuario; un proyecto solo puede apagarlo, con `false`. Consulta [Resumen con IA](#resumen-con-ia) |
+| `journal.ai_summary` | texto | `false`, `"haiku"`, `"sonnet"` | `false` | Pide un resumen a ese modelo de Claude. Solo lo enciende tu fichero de usuario; un proyecto solo puede apagarlo, con `false` o con cualquier otro valor que no sea un modelo. Consulta [Resumen con IA](#resumen-con-ia) |
 | `journal.orphan_window_min` | entero | 1 a 525600 minutos | `1440` | Tiempo sin actividad tras el que se recupera una sesión que nunca se cerró |
 | `journal.inactivity_window_min` | entero | 1 a 525600 minutos | `30` | Lo mismo, cuando kairos-mem puede ver que la transcripción del cliente tampoco tiene actividad |
 | `journal.replay.budget_ms` | entero | 0 a 5000 ms | `300` | Tiempo para procesar cierres pendientes al empezar una sesión |
@@ -185,7 +185,7 @@ Está apagado por defecto, y solo funciona con sesiones de **Claude Code**. Para
 
 `"sonnet"` usa el modelo Sonnet vigente, que cuesta más. Para dejar fuera un proyecto, escribe `"ai_summary": false` en el `journal` de su `.kairos/project.json`. Un proyecto no puede encenderlo: un repositorio que clonas no debe gastar tu cuota.
 
-**Qué hace.** Cuando una sesión se ha cerrado, el proceso que los hooks lanzan en segundo plano pregunta a `claude` qué se hizo, qué se decidió y qué queda. La respuesta sustituye al resumen, las decisiones y los pendientes de su entrada. Si la sesión sigue después, el resumen siguiente parte del anterior.
+**Qué hace.** Cuando una sesión se ha cerrado, el proceso que los hooks lanzan en segundo plano pregunta a `claude` qué se hizo, qué se decidió y qué queda. La respuesta sustituye al resumen, las decisiones y los pendientes de su entrada. Si la sesión sigue después, el resumen siguiente parte del anterior. La sesión siguiente lo ve marcado como escrito por la IA y sin comprobar.
 
 **Qué envía a Anthropic.** Tus mensajes y las respuestas finales del agente en esa sesión, sin los secretos que conoce el filtro, más las decisiones, los pendientes y los commits de la entrada. De cada texto, 4.000 caracteres como mucho, y de una sesión, 40.000: el principio y, sobre todo, el final. Hasta que se hace el resumen, esos textos [esperan en tu disco](privacy.es.md#los-textos-del-resumen-con-ia).
 
@@ -193,7 +193,7 @@ Está apagado por defecto, y solo funciona con sesiones de **Claude Code**. Para
 
 **Cómo se llama.** `claude -p --safe-mode`, sin herramientas, en una carpeta vacía y sin guardar la sesión: no ejecuta tus hooks, plugins ni servidores MCP, ni lee tu `CLAUDE.md`. Necesita un Claude Code que conozca `--safe-mode`; con uno más antiguo no hay resumen.
 
-**Si falla**, la entrada conserva su resumen normal, y `kairos-mem doctor` dice por qué. Tras 3 fallos de una sesión se borran sus textos. Las causas habituales:
+**Si falla**, la entrada conserva su resumen normal, y `kairos-mem doctor` dice por qué. Cada sesión tiene 3 intentos como mucho, también si el proceso se corta; después se borran sus textos. Las causas habituales:
 
 | Causa | Qué hacer |
 |---|---|

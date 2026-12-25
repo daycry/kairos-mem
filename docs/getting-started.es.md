@@ -214,11 +214,11 @@ kairos-mem setup --client codex --yes
 
 | Cliente | Fichero | Qué añade |
 |---|---|---|
-| `claude` | `~/.claude/settings.json` | Tres hooks. Con el proyecto enlazado, muestra el comando `claude mcp add` para que lo ejecutes tú |
-| `codex` | `~/.codex/hooks.json` | Tres hooks |
+| `claude` | `~/.claude/settings.json` | Cuatro hooks. Con el proyecto enlazado, muestra el comando `claude mcp add` para que lo ejecutes tú |
+| `codex` | `~/.codex/hooks.json` | Cuatro hooks |
 | `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, solo con el proyecto enlazado |
 | `opencode` | `~/.config/opencode/opencode.json` | La carpeta del paquete en `plugins`. Con el proyecto enlazado, `mcp.servers.kairos` |
-| `cursor` | `~/.cursor/hooks.json` | Tres hooks |
+| `cursor` | `~/.cursor/hooks.json` | Cuatro hooks |
 | `cursor` | `~/.cursor/mcp.json` | `mcpServers.kairos`, solo con el proyecto enlazado |
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian esas carpetas, salvo la de Cursor. Antes de cambiar un fichero, deja una copia a su lado, `<fichero>.kairos-mem-<número>.bak`. No hay un comando para deshacerlo: quita a mano las entradas que contienen `kairos-mem.mjs`, la tabla `[mcp_servers.kairos]` de `config.toml` y, en Claude Code, el servidor con `claude mcp remove --scope user kairos`.

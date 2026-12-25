@@ -63,8 +63,9 @@ Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kair
 | Lugar | Qué tiene |
 |---|---|
 | `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización |
-| `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola. En `private/`, un fichero vacío por cada sesión con un mensaje `<private>`, durante 45 días. En `texts/`, los [textos del resumen con IA](#los-textos-del-resumen-con-ia) |
+| `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola. En `texts/`, los [textos del resumen con IA](#los-textos-del-resumen-con-ia) |
 | `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
+| `private/` | Igual, para las sesiones con un mensaje `<private>`. Cada uno se borra a los 45 días |
 | `cursor/` | Ficheros vacíos cuyo nombre es un hash de un evento de Cursor. Cada uno se borra pasado un día, en el siguiente inicio de sesión o mensaje en Cursor |
 | `auth-me/` | Permisos de tu token en Kairos. Ni el token ni tu nombre |
 | `~/.kairos/tokens/` | El token de `kairos-mem login` |
@@ -104,10 +105,13 @@ Con [`journal.ai_summary`](configuration.es.md#resumen-con-ia) encendido, y solo
 
 Hasta que se hace el resumen, están en `journal/<proyecto>/texts/`, sin los secretos que conoce el filtro. Lo que lleva `<private>` no está ahí. Se borran:
 
-- cuando el resumen está hecho, o tras 3 fallos;
-- en el siguiente inicio de sesión, si apagaste el resumen o la captura;
+- cuando el resumen está hecho, o tras 3 intentos;
+- en el siguiente inicio de sesión en el proyecto, si apagaste ahí el resumen o la captura;
+- los de todos tus proyectos en el siguiente inicio de sesión en cualquiera de ellos, si apagaste el resumen en tu fichero de usuario;
 - con la sesión, si no deja entrada, o si [olvidas su entrada](#borrar-una-entrada) antes del resumen;
-- tras 7 días sin cambios, en un inicio de sesión.
+- tras 7 días sin cambios, en el siguiente inicio de sesión en cualquier proyecto.
+
+`resumen-ia.json`, junto a esa carpeta, guarda cuántos resúmenes se han hecho, lo que han costado, el último error, y los id y los intentos de las sesiones que esperan. No tiene texto de las sesiones.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
 

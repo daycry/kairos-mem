@@ -3,7 +3,7 @@
 //   V1 chat.message                        V2 session hook `prompt`          → the turn capture (only its decisions and pending items)
 //   V1 experimental.chat.system.transform  V2 session hook `context`         → the memory context, in every request of the session
 //   V1 event session.idle                  V2 event session.execution.succeeded → the session close (an idempotent envelope),
-//      after its last answer, read with V1 client.session.messages and V2 session.context
+//      and then its last answer, read with V1 client.session.messages and V2 session.context
 // The system prompt is rebuilt for every request: the context is computed once per session and the
 // same text goes in each time, so the model does not forget it and the prompt cache still matches.
 // Subagents have a session of their own whose prompts the model writes: they are never captured nor
@@ -56,9 +56,10 @@ function journal(env) {
     },
     // In-process: no hook launcher kills us, so the 350 ms budget of a cold hook does not apply.
     async close(sessionId, directory, messages) {
+      // The close first: `opencode run` can end while the answer is read. The entry is built later, from the log.
+      await safe(() => captureEnd({ session_id: sessionId, reason: 'idle', cwd: directory }, { root: directory, env, runtime: 'opencode', elapsed: () => 0 }));
       const answer = lastAnswer(await lookup(messages));
       await safe(() => captureResult({ session_id: sessionId, last_assistant_message: answer }, { root: directory, env, runtime: 'opencode' }));
-      await safe(() => captureEnd({ session_id: sessionId, reason: 'idle', cwd: directory }, { root: directory, env, runtime: 'opencode', elapsed: () => 0 }));
       await startBackgroundSync(directory, env);
     },
   };

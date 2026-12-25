@@ -40,7 +40,7 @@ const server = createServer((req, res) => {
     await new Promise(resolve => setTimeout(resolve, THINKING_MS));
     const path = req.url.split('?')[0];
     const stream = /"stream":\s*true/.test(body);
-    const ofSummary = path.endsWith('/messages') && body.includes('<data>');
+    const ofSummary = path.endsWith('/messages') && body.includes('<data-');
     if (ofSummary) summary = body;
     const text = ofSummary ? JSON.stringify({ resumen: SUMMARY, decisiones: ['Usar Redis para las colas'], pendientes: [] }) : ANSWER;
     if (path.endsWith('/responses')) {
@@ -161,7 +161,9 @@ if (client === 'claude') {
   // The AI summary, which a background process asks the same claude for, once the session has closed.
   mkdirSync(join(home, '.kairos'), { recursive: true });
   writeFileSync(join(home, '.kairos', 'config.json'), JSON.stringify({ journal: { ai_summary: 'haiku' } }));
+  const before = closed();
   await turn('Decidimos usar Redis para las colas.');
+  check('the close of the session to summarise is queued', closed() > before);  // without it there is nothing to summarise yet
   await turn('sigue');
   const done = () => state().some(path => path.endsWith('entries.jsonl') && readFileSync(path, 'utf8').includes(SUMMARY));
   for (let second = 0; second < 90 && !done(); second++) await new Promise(resolve => setTimeout(resolve, 1000));

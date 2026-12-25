@@ -25,7 +25,7 @@ For each key: the project file wins over your user file, and your user file wins
 | `context` | text | `off`, `auto` | `auto` | Gives context to the agent at the start of a session |
 | `journal.turns` | boolean | `true`, `false` | `true` | With `false`, the prompts are not read: a session keeps only its data and the changed files, and the filter of empty sessions does not apply |
 | `journal.result` | boolean | `true`, `false` | `true` | Keeps the start of the last answer of the agent as the [result of the session](how-it-works.md#the-result-of-a-session). With `journal.turns: false` it is not kept either |
-| `journal.ai_summary` | text | `false`, `"haiku"`, `"sonnet"` | `false` | Asks that model of Claude for a summary. Only your user file turns it on; a project can only turn it off, with `false`. See [AI summary](#ai-summary) |
+| `journal.ai_summary` | text | `false`, `"haiku"`, `"sonnet"` | `false` | Asks that model of Claude for a summary. Only your user file turns it on; a project can only turn it off, with `false` or any other value that is not a model. See [AI summary](#ai-summary) |
 | `journal.orphan_window_min` | integer | 1 to 525600 minutes | `1440` | Idle time after which a session that never closed is recovered |
 | `journal.inactivity_window_min` | integer | 1 to 525600 minutes | `30` | The same, when kairos-mem can see that the transcript of the client is idle too |
 | `journal.replay.budget_ms` | integer | 0 to 5000 ms | `300` | Time to process pending closes at the start of a session |
@@ -185,7 +185,7 @@ It is off by default, and only works for sessions of **Claude Code**. To turn it
 
 `"sonnet"` uses the current Sonnet model, which costs more. To leave one project out, write `"ai_summary": false` in the `journal` of its `.kairos/project.json`. A project cannot turn it on: a repository that you clone must not spend your quota.
 
-**What it does.** When a session has closed, the process that the hooks start in the background asks `claude` what was done, what was decided and what is left. The answer replaces the summary, the decisions and the pending items of its entry. If the session goes on later, the next summary starts from the previous one.
+**What it does.** When a session has closed, the process that the hooks start in the background asks `claude` what was done, what was decided and what is left. The answer replaces the summary, the decisions and the pending items of its entry. If the session goes on later, the next summary starts from the previous one. The next session sees it marked as written by the AI and not checked.
 
 **What it sends to Anthropic.** Your prompts and the final answers of the agent in that session, without the secrets that the filter knows, plus the decisions, pending items and commits of the entry. Of each text, 4,000 characters at most, and of a session, 40,000: the beginning and, mostly, the end. Until the summary is done, those texts [wait on your disk](privacy.md#the-texts-of-the-ai-summary).
 
@@ -193,7 +193,7 @@ It is off by default, and only works for sessions of **Claude Code**. To turn it
 
 **How it is called.** `claude -p --safe-mode`, without tools, in an empty folder and without saving the session: it does not run your hooks, plugins or MCP servers, nor read your `CLAUDE.md`. It needs a Claude Code that knows `--safe-mode`; with an older one there is no summary.
 
-**If it fails**, the entry keeps its normal summary, and `kairos-mem doctor` says why. After 3 failures of a session its texts are deleted. The usual causes:
+**If it fails**, the entry keeps its normal summary, and `kairos-mem doctor` says why. Each session gets 3 attempts at most, also if the process is cut; then its texts are deleted. The usual causes:
 
 | Cause | What to do |
 |---|---|

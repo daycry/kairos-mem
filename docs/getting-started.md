@@ -214,11 +214,11 @@ kairos-mem setup --client codex --yes
 
 | Client | File | What it adds |
 |---|---|---|
-| `claude` | `~/.claude/settings.json` | Three hooks. With a Kairos binding, it prints the `claude mcp add` command for you to run |
-| `codex` | `~/.codex/hooks.json` | Three hooks |
+| `claude` | `~/.claude/settings.json` | Four hooks. With a Kairos binding, it prints the `claude mcp add` command for you to run |
+| `codex` | `~/.codex/hooks.json` | Four hooks |
 | `codex` | `~/.codex/config.toml` | `[mcp_servers.kairos]`, only with a Kairos binding |
 | `opencode` | `~/.config/opencode/opencode.json` | The folder of the package in `plugins`. With a Kairos binding, `mcp.servers.kairos` |
-| `cursor` | `~/.cursor/hooks.json` | Three hooks |
+| `cursor` | `~/.cursor/hooks.json` | Four hooks |
 | `cursor` | `~/.cursor/mcp.json` | `mcpServers.kairos`, only with a Kairos binding |
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` change those folders, except that of Cursor. Before changing a file, it leaves a copy next to it, `<file>.kairos-mem-<number>.bak`. There is no command to undo it: remove by hand the entries that contain `kairos-mem.mjs`, the table `[mcp_servers.kairos]` of `config.toml` and, in Claude Code, the server with `claude mcp remove --scope user kairos`.

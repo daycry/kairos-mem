@@ -63,8 +63,9 @@ State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-me
 | Place | What it has |
 |---|---|
 | `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync |
-| `journal/<project>/` | Session logs, pending closes and the queue. In `private/`, an empty file for each session with a `<private>` prompt, for 45 days. In `texts/`, the [texts of the AI summary](#the-texts-of-the-ai-summary) |
+| `journal/<project>/` | Session logs, pending closes and the queue. In `texts/`, the [texts of the AI summary](#the-texts-of-the-ai-summary) |
 | `sessions/` | Empty files whose name is a hash of the session id |
+| `private/` | The same, for the sessions with a `<private>` prompt. Each one is deleted after 45 days |
 | `cursor/` | Empty files whose name is a hash of an event of Cursor. Each one is deleted after a day, at the next session start or prompt in Cursor |
 | `auth-me/` | Permissions of your token in Kairos. Not the token or your name |
 | `~/.kairos/tokens/` | The token of `kairos-mem login` |
@@ -104,10 +105,13 @@ With [`journal.ai_summary`](configuration.md#ai-summary) on, and only then, your
 
 Until the summary is done, they are in `journal/<project>/texts/`, without the secrets that the filter knows. What has `<private>` is not there. They are deleted:
 
-- when the summary is done, or after 3 failures;
-- at the next session start, if you turned off the summary or the capture;
+- when the summary is done, or after 3 attempts;
+- at the next session start in the project, if you turned off the summary or the capture there;
+- those of all your projects at the next session start in any of them, if you turned off the summary in your user file;
 - with the session, if it leaves no entry, or if you [forget its entry](#delete-one-entry) before the summary;
-- after 7 days without changes, at a session start.
+- after 7 days without changes, at the next session start in any project.
+
+`resumen-ia.json`, next to that folder, keeps how many summaries were done, what they cost, the last error, and the ids and attempts of the sessions that wait. It has no text of the sessions.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
 

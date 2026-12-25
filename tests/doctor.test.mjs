@@ -262,7 +262,7 @@ test('a wrong value of journal leaves the decision to the next file', async () =
   assert.deepEqual([(await read({}, {})).turns, (await read({}, {})).ai_summary], [true, false]);
   // Only the user turns on what spends their quota; the project can turn it off.
   const ai = async (project, user) => { const { ai_summary: model, ai_problem: problem } = await read({ ai_summary: project }, { ai_summary: user }); return [model, Boolean(problem)]; };
-  assert.deepEqual([await ai(undefined, 'haiku'), await ai(false, 'haiku'), await ai('sonnet', 'haiku'), await ai('haiku', undefined), await ai(undefined, true), await ai(true, 'haiku'), await ai(undefined, 'opus')],
-    [['haiku', false], [false, false], ['haiku', false], [false, true], [false, true], ['haiku', true], [false, false]]);
+  assert.deepEqual([await ai(undefined, 'haiku'), await ai(false, 'haiku'), await ai('sonnet', 'haiku'), await ai('haiku', undefined), await ai(undefined, true), await ai(true, 'haiku'), await ai(undefined, 'opus'), await ai('no', 'haiku'), await ai(0, 'haiku'), await ai(null, 'haiku')],
+    [['haiku', false], [false, false], ['haiku', false], [false, true], [false, true], ['haiku', true], [false, false], [false, false], [false, false], [false, false]]);
   assert.equal((await read({ orphan_window_min: 'x' }, { orphan_window_min: 60 })).orphan_window_min, 60);
 });

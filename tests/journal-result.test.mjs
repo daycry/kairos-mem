@@ -2,7 +2,7 @@
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { capturePrompt, readLog, readRecords } from '../lib/journal/prompt.mjs';
@@ -11,6 +11,8 @@ import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay, retireState } from '../lib/journal/materialize.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
+import { LOG_MAX_BYTES, appendRecord } from '../lib/journal/log.mjs';
+import { publicEntry } from '../lib/journal/select.mjs';
 import { sessionSummary } from '../lib/memory/sync.mjs';
 import { openStore } from '../lib/store.mjs';
 
@@ -40,6 +42,12 @@ describe('which text it is', () => {
     ['not a heading, a table, a rule nor code', '# Título bastante largo para contar\n\n```js\nconst a = "un código bastante largo";\n```\n\n| a | b |\n|---|---|\n\n---\n\nLas pruebas del almacén pasan en los tres sistemas.', 'Las pruebas del almacén pasan en los tres sistemas.'],
     ['not a word that says nothing', 'Hecho.\n\nLa cache usa ahora SQLite y sus pruebas pasan.', 'La cache usa ahora SQLite y sus pruebas pasan.'],
     ['an introduction goes with its list', 'He corregido dos fallos del cierre:\n\n- el cerrojo quedaba abierto\n- el índice se perdía', 'He corregido dos fallos del cierre: el cerrojo quedaba abierto; el índice se perdía'],
+    ['a list right after its introduction', 'He corregido dos fallos del cierre:\n- el cerrojo quedaba abierto\n- el índice se perdía', 'He corregido dos fallos del cierre: el cerrojo quedaba abierto; el índice se perdía'],
+    ['a fence inside a longer one', '````md\n```js\nconst secretThing = "código largo";\n```\n````\n\nLas pruebas del almacén pasan en los tres sistemas.', 'Las pruebas del almacén pasan en los tres sistemas.'],
+    ['a line that starts with inline code', '```npm test``` pasa entero en los tres sistemas.', 'npm test pasa entero en los tres sistemas.'],
+    ['a table without its first bar, a heading by its underline and indented code', 'Resumen de los cambios de hoy\n=====\n\n    const a = "un código bastante largo";\n\nFichero | Cambio realizado\n--- | ---\na.mjs | uno bastante largo de verdad\n\nLas pruebas del almacén pasan en los tres sistemas.', 'Las pruebas del almacén pasan en los tres sistemas.'],
+    ['identifiers as they are', '**He cambiado** `__init__.py`, `src/**/*.mjs` y snake__case, según la [guía](https://x.test/Foo_(bar)).', 'He cambiado __init__.py, src/**/*.mjs y snake__case, según la guía.'],
+    ['tags, comments, quotes and CRLF', '<!-- una\r\nnota larga de verdad -->\r\n<details><summary>Ver</summary>\r\n\r\n> La cache usa ahora SQLite\r\n> y sus pruebas pasan.', 'La cache usa ahora SQLite y sus pruebas pasan.'],
     ['code that never ends', 'Listo.\n```\nun bloque de código sin cerrar que es largo', null],
     ['nothing useful', 'Sí.', null], ['empty', '', null], ['not a text', 7, null],
     ['a private block', 'La clave del panel nuevo es <private>azul</private> y ya funciona.', null],
@@ -58,6 +66,15 @@ describe('which text it is', () => {
     assert.doesNotMatch(resultText(`El token nuevo de la integración es ${token} y ya funciona.`), /ghp_aB3/);
     assert.doesNotMatch(resultText(`El token nuevo de la integración es **${token.slice(0, 12)}**${token.slice(12)} y ya funciona.`), /ghp_aB3/);
     assert.doesNotMatch(resultText(`${'palabra '.repeat(35)}${token}`), /ghp_/);
+    assert.match(resultText('He cambiado la de la base de datos. Nueva clave:\n- Zx81hunter22azul'), /clave: \[REDACTED\]/);
+  });
+
+  test('half an emoji at the cut does not hide the whole text, and a hostile answer does not take long', () => {
+    for (const before of [297, 298, 299]) assert.match(resultText('漢'.repeat(before) + '😀😀漢漢'), /^漢{297,}/);
+    const started = Date.now();
+    assert.equal(resultText('<' + ' '.repeat(400000)), null);
+    resultText('**a '.repeat(2000)); resultText('['.repeat(4000)); resultText('[a]('.repeat(1000)); resultText('- '.repeat(2000)); resultText('`'.repeat(3999)); resultText('<a '.repeat(1300));
+    assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
   });
 });
 
@@ -138,4 +155,43 @@ test('one question without changes is still discarded, with or without an answer
   turn('hola'); answer('Hola, dime en qué puedo ayudarte con el proyecto.'); close();
   const result = await replay(repo, { env });
   assert.deepEqual([result.materializados, result.descartadas], [0, 1]);
+});
+
+test('turned off before the close, the result that waited in the log is not kept', async () => {
+  for (const [index, value] of [{ result: false }, { turns: false }].entries()) {
+    const sid = `off${index}`;
+    settings({});
+    turn('Decidimos A.', sid); turn('ok', sid); answer('La cache usa ahora SQLite y sus pruebas pasan.', sid);
+    settings({ journal: value });
+    close(sid);
+    await replay(repo, { env });
+    assert.deepEqual([entryOf(sid).data.journal.resultado, existsSync(log(sid))], [undefined, false]);
+  }
+});
+
+test('an answer that arrives when its turn is already in the entry is not lost', async () => {
+  turn('Decidimos A.'); close();
+  await replay(repo, { env });
+  assert.equal(existsSync(log()), false);
+  assert.equal(answer('La cache usa ahora SQLite y sus pruebas pasan.'), true);
+  close();
+  await replay(repo, { env });
+  assert.deepEqual([entryOf().data.journal.resultado, entryOf().data.journal.turnos, existsSync(log())], ['La cache usa ahora SQLite y sus pruebas pasan.', 1, false]);
+});
+
+test('hundreds of answers do not push the turns out of the log', () => {
+  turn('Decidimos usar Postgres.');
+  const result = i => ({ ts: '2026-12-25T10:00:00Z', rid: i.toString(16).padStart(16, '0'), resultado: `${i} ${'palabra '.repeat(36)}` });
+  appendFileSync(log(), Array.from({ length: 799 }, (_, i) => JSON.stringify(result(i)) + '\n').join(''));
+  assert.ok(statSync(log()).size > LOG_MAX_BYTES);
+  appendRecord(log(), result(799));
+  const { records, resultado } = readLog(log());
+  assert.deepEqual([records.map(record => record.decisiones), resultado.texto.slice(0, 4)], [[['Decidimos usar Postgres.']], '799 ']);
+});
+
+test('300 characters with accents are shown whole', () => {
+  turn('Decidimos A.');
+  const text = 'Añadió información útil según la revisión técnica. '.repeat(5).trim();
+  const shown = publicEntry({ id: 'km_01MAPQ3MN216N4Z5JQFWFT33TQ', session_id: 's1', title: 'Sesión', data: { journal: { resultado: text } } });
+  assert.deepEqual([shown.resultado, shown.output_truncated], [text, false]);
 });
