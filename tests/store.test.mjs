@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ContractError } from '../lib/errors.mjs';
 import { redact } from '../lib/redact.mjs';
-import { openStore, partitionFor } from '../lib/store.mjs';
+import { openStore, partitionFor, Store } from '../lib/store.mjs';
 
 let home, env, repo;
 const STORE = fileURLToPath(new URL('../lib/store.mjs', import.meta.url));
@@ -392,20 +392,24 @@ describe('what an earlier version kept', () => {
   };
   const disk = store => store.list() && readFileSync(store.file, 'utf8') + readFileSync(store.indexFile, 'utf8');
 
-  test('goes through the filter of today once for each version, and leaves the disk', () => {
+  test('goes through each filter once, and leaves the disk', () => {
     let store = openStore(repo, { env });
     const a = store.put(note('a', { title: 'Title HERE-a', body: 'before HERE-a after', data: { x: ['HERE-a'] } })).entry, b = store.put(note('b')).entry;
     store.patch(a.id, { promoted: 'rule' });
     store = plant(store, 'a');
+    assert.equal(store.scrubPending(), true);
     assert.deepEqual(store.scrub({ budgetMs: Infinity }).cleaned, [a.id]);
+    assert.equal(store.scrubPending(), false);
     const entry = store.get(a.id);
     assert.deepEqual([entry.title, entry.body, entry.data.x[0], entry.promoted, entry.version, entry.created_at], ['Title password=[REDACTED]', 'before password=[REDACTED] after', 'password=[REDACTED]', 'rule', 3, a.created_at]);
     assert.deepEqual(store.get(b.id), b);
     assert.doesNotMatch(disk(store), /Fixture-9182x/);
-    assert.equal(store.scrub({ budgetMs: Infinity }), null, 'nothing left to do');
+    store.scrub();  // the entry that it changed itself
+    assert.equal(store.scrub(), null, 'nothing left to do');
     assert.equal(store.put(note('a', { title: `Title ${SECRET}`, body: `before ${SECRET} after`, data: { x: [SECRET] } })).replaced, false, 'saving it again changes nothing');
-    assert.deepEqual(store.scrub({ budgetMs: Infinity, version: 'next' }).cleaned, [], 'the next version finds nothing');
+    assert.deepEqual(store.scrub({ budgetMs: Infinity, filter: 'next' }).cleaned, [], 'the next filter finds nothing');
     assert.equal(store.get(a.id).version, 3);
+    assert.deepEqual(Object.keys(store.scrubState().cleaned), [a.id], 'and doctor still knows it');
   });
 
   test('an old version of an entry that is clean now goes too', () => {
@@ -422,10 +426,10 @@ describe('what an earlier version kept', () => {
     let store = openStore(repo, { env });
     for (const id of ['a', 'b', 'c']) store.put(note(id, { body: `HERE-${id}` }));
     store = plant(store, 'a', 'b', 'c');
-    assert.equal(store.scrub({ budgetMs: -1 }).done, false);
-    assert.match(disk(store), /Fixture-9182x/);
-    const state = store.scrub({ budgetMs: Infinity });
-    assert.deepEqual([state.done, state.cleaned.length], [true, 3]);
+    // Two installed versions do not make each other start again.
+    assert.equal(store.scrub({ budgetMs: -1, filter: 'one' }).done, false);
+    for (let i = 0; i < 6; i++) store.scrub({ budgetMs: -1, filter: i % 2 ? 'one' : 'two' });
+    assert.equal(Object.keys(store.scrubState().cleaned).length, 3);
     assert.doesNotMatch(disk(store), /Fixture-9182x/);
   });
 
@@ -442,7 +446,7 @@ describe('what an earlier version kept', () => {
     store = openStore(repo, { env });
     rmSync(store.indexFile, { force: true });
     store.scrub({ budgetMs: Infinity });
-    assert.deepEqual(store.get(entry.id).sync, sync);
+    assert.deepEqual(store.get(entry.id).sync, { ...sync, scrubbed: store.get(entry.id).hash });
     assert.notEqual(store.get(entry.id).hash, entry.hash, 'it goes up again');
   });
 
@@ -454,6 +458,41 @@ describe('what an earlier version kept', () => {
     const keys = ids.map(id => store.get(id).sync.key);
     assert.equal(new Set(keys).size, 2);
     assert.ok(keys.every(key => /^[0-9a-f]{64}$/.test(key)));
+  });
+
+  test('what an older version saves afterwards goes through it too', () => {
+    let store = openStore(repo, { env });
+    store.put(note('a'));
+    store.scrub();
+    store = new Store(store.partition, { now: () => Date.now() + 5000 });
+    store.put(note('b', { body: 'HERE-b' }));
+    store = plant(store, 'b');
+    assert.equal(store.scrub().cleaned.length, 1);
+    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+  });
+
+  test('a text that the filter cannot analyse is not destroyed, and it is said', () => {
+    let store = openStore(repo, { env });
+    const { entry } = store.put(note('a', { body: 'a long text HERE-a' }));
+    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('HERE-a', 'with a stray </private>'));
+    rmSync(store.indexFile, { force: true });
+    store = openStore(repo, { env });
+    assert.deepEqual(store.scrub().unreadable, [entry.id]);
+    assert.match(store.get(entry.id).body, /a long text/);
+    store = new Store(store.partition, { now: () => Date.now() + 5000 });
+    store.put(note('a', { body: 'corrected' }));
+    store.scrub();
+    assert.deepEqual(store.scrubState().unreadable, []);
+  });
+
+  test('a cut mark is not a secret, and a damaged state starts again', () => {
+    const store = openStore(repo, { env });
+    const { entry } = store.put(note('a', { title: `${'x'.repeat(285)} password=[REDACT`.slice(0, 300) }));
+    for (const text of ['{"filters":{"f":1},"cleaned":[]}', '[]', 'null', '{bad', '{"version":"V"}']) {
+      writeFileSync(join(store.dir, 'scrub.json'), text);
+      assert.deepEqual(store.scrub({ filter: 'f' }).cleaned, [], text);
+    }
+    assert.equal(store.get(entry.id).version, 1);
   });
 
   test('what the filter leaves is not changed by the filter', () => {

@@ -28,7 +28,12 @@ Before writing to disk, the text goes through a filter that replaces secrets wit
 
 It is applied again before sending to Kairos, and on showing results.
 
-Each new version of kairos-mem also applies its filter to what is already kept, when a session is saved or in a sync, and writes the file again without the old text. With many entries it takes several times. `kairos-mem doctor` says which entries had something that looks like a secret: change it, because it was on your disk. An entry whose upload was cut is cleaned after that upload ends, and nothing is cleaned while `entries.jsonl` has a damaged line.
+When a new version of kairos-mem brings another filter, what is already kept goes through it too. The hooks start it in the background, and so does `kairos-mem sync`. The file is written again without the old text.
+
+- `kairos-mem doctor` says for 30 days which entries had something that looks like a secret; `kairos-mem doctor --json` always lists all of them, in `memory.cleaned`. **Change those secrets**: they were on your disk.
+- If the entry was in Kairos, its clean text goes up as a new version. The previous one stays in the history of Kairos and in its backups.
+- What the filter hides by mistake cannot be recovered.
+- It does not clean: an entry whose upload was cut, until that upload ends; a text that the filter cannot analyse, which stays in the file and `doctor` names; anything, while `entries.jsonl` has a damaged line; nor the session logs and the queue of `journal/`, which are deleted after 30 days.
 
 If the filter cannot analyse a text, it replaces the whole of it.
 
@@ -103,7 +108,7 @@ These changes stay on your computer: `promote`, `supersede`, `dedupe` and the ar
 kairos-mem memory forget <id> --confirm
 ```
 
-It rewrites the store without any version of its text. If the entry was in Kairos, the next sync deletes it there. To do it now:
+It rewrites the store without any version of its text. If the entry was in Kairos, the next sync deletes it there. Kairos stops showing it, but keeps its versions until the project is deleted: if it had a secret, change it. To do it now:
 
 ```sh
 kairos-mem sync

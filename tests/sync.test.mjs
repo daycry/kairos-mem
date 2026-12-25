@@ -1386,45 +1386,108 @@ describe('one pass', () => {
     };
     const disk = () => readFileSync(store.file, 'utf8');
 
+    const sync = async (...args) => (await run(['sync', '--json', ...args], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } })).stdout;
+    // What Kairos has now, for a session that can read.
+    const reads = async (row, item) => {
+      kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities, features: { ...AUTH_ME.capabilities.features, observation_state: true } } } });
+      await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+      kairos.state.tool = (name, args) => name === 'get_observations'
+        ? observationReply(args, () => ({ state: 'live', version: 1, validation_status: 'observed', deleted: false, superseded_by: null, updated_at: '2026-12-25T10:00:00Z', ...row }), { items: args.include_content && item ? args.ids.map(id => ({ id, ...item })) : [] })
+        : accepted();
+    };
+
     test('leaves the disk, and what is in Kairos is replaced', async () => {
       const entry = save('a', { body: 'HERE', relations: [] });
       await pass();
-      fs.rmSync(join(store.dir, 'scrub.json'));
       plant();
-      await pass();
+      assert.equal((await sync()).sent, 1);
       assert.doesNotMatch(disk(), /Fixture-9182x/);
-      await pass();
       const sent = remembered();
       assert.deepEqual(sent.map(event => [event.version, event.item_id]), [[1, sent[0].item_id], [2, sent[0].item_id]]);
       assert.equal(sent[1].payload.content, 'password=[REDACTED]');
-      assert.equal((await pass()).sent, 0);
+      assert.equal((await sync()).sent, 0);
       const { stdout } = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
       assert.ok(stdout.info.some(text => text.includes(entry.id) && !text.includes('Fixture')), JSON.stringify(stdout.info));
+      assert.deepEqual(Object.keys(stdout.memory.cleaned), [entry.id]);
     });
 
-    test('an upload that was cut is repeated as it was, and cleaned after it', async () => {
-      const entry = save('a', { body: 'HERE', relations: [] });
-      const { event, key } = eventOf(entry, { projectId: 'my-project', version: 1 });
-      store.patch(entry.id, { sync: { state: 'uncertain', key, event, item_id: event.item_id, hash: entry.hash, validation: 'observed' } });
+    test('an upload that was cut is repeated as it was, and cleaned after it, also when Kairos refuses it', async () => {
+      for (const refused of [false, true]) {
+        const entry = save(`a${refused}`, { body: 'HERE', relations: [] });
+        const { event, key } = eventOf(entry, { projectId: 'my-project', version: 1 });
+        store.patch(entry.id, { sync: { state: 'uncertain', key, event, item_id: event.item_id, hash: entry.hash, validation: 'observed' } });
+        plant();
+        assert.deepEqual(store.scrub().waiting, [entry.id]);
+        assert.match(disk(), /Fixture-9182x/);
+        const before = remembered().length;
+        if (refused) kairos.state.tool = name => name === 'remember' ? toolError('invalid event', { code: 'invalid_event' }) : accepted();
+        await sync();
+        assert.equal(remembered()[before].event_id, event.event_id);
+        assert.doesNotMatch(disk(), /Fixture-9182x/);
+        if (refused) assert.deepEqual(Object.keys(store.get(entry.id).sync.event), ['event_id', 'item_id', 'version', 'occurred_at']);
+        else { await sync(); assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]'); }
+      }
+    });
+
+    test('what changed in Kairos meanwhile is not a conflict: nobody edited it here', async () => {
+      const cases = [
+        ['deleted there', { state: 'deleted', deleted: true }, null, 0],
+        ['superseded there', { state: 'superseded', superseded_by: '0b9f3c1e-1111-4222-8333-944455556666' }, null, 0],
+        ['validated there', { validation_status: 'validated' }, null, 1],
+        ['cleaned by another computer', { version: 2 }, { title: 'Hito', content: 'password=[REDACTED]' }, 0],
+        ['another version with the secret', { version: 2 }, { title: 'Hito', content: SECRET }, 1],
+        ['something newer', { version: 2 }, { title: 'Hito', content: 'another text' }, 0],
+      ];
+      for (const [name, row, item, uploads] of cases) {
+        kairos.state.tool = accepted;
+        const entry = save(name, { body: 'HERE', relations: [] });
+        await pass();
+        plant();
+        await reads(row, item);
+        const before = remembered().length;
+        await sync(); await sync(); await sync();
+        const { sync: state } = store.get(entry.id);
+        assert.deepEqual([name, state.conflict, state.state, remembered().length - before], [name, undefined, 'synced', uploads]);
+        if (uploads) assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
+        assert.equal(pendingEntries(store).length, 0, name);
+        forget(store, entry.id);
+        kairos.state.tool = accepted;
+        await pass();
+      }
+    });
+
+    test('an edit of the user after the cleaning is still a conflict', async () => {
+      save('a', { body: 'HERE', relations: [] });
+      await pass();
       plant();
-      assert.deepEqual(store.scrub().waiting, [entry.id]);
-      assert.match(disk(), /Fixture-9182x/);
+      store.scrub();
+      const { entry } = store.put({ kind: 'milestone', title: 'Hito', body: 'edited', category: 'hito', source: { plugin: 'custom-agents', id: 'a' }, refs: [{ type: 'initiative', id: 'demo' }] });
+      await reads({ version: 2 }, { title: 'Hito', content: 'another text' });
+      await sync();
+      assert.ok(store.get(entry.id).sync.conflict);
+    });
+
+    test('one that only this computer superseded is replaced in Kairos too', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] }), newer = save('b', { relations: [] });
       await pass();
-      assert.equal(remembered()[0].event_id, event.event_id);
-      assert.doesNotMatch(disk(), /Fixture-9182x/);
-      await pass();
+      store.patch(entry.id, { superseded_by: newer.id });
+      plant();
+      await sync();
       assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
     });
 
-    test('one that was deleted in Kairos does not go up again', async () => {
-      const entry = save('a', { body: 'HERE', relations: [] });
+    test('a deletion that waits does not keep it, and a hook starts the cleaning without a session', async () => {
+      const entry = save('HERE');
       await pass();
-      store.patch(entry.id, { sync: { ...store.get(entry.id).sync, remote_deleted: true } });
-      fs.rmSync(join(store.dir, 'scrub.json'));
       plant();
-      store.scrub();
+      forget(store, entry.id);
+      assert.doesNotMatch(readFileSync(join(store.dir, 'forgotten.jsonl'), 'utf8'), /Fixture-9182x/);
+      save('b', { body: 'HERE', relations: [] });
+      plant();
+      const { startBackgroundSync } = await import('../lib/background.mjs');
+      await startBackgroundSync(repo, { ...process.env, ...env, KAIROS_HOME: join(home, 'kairos'), KAIROS_MEM_TOKEN: '', KAIROS_MEM_NO_AUTOSYNC: '' });
+      for (let i = 0; i < 100 && disk().includes('Fixture-9182x'); i++) await new Promise(done => setTimeout(done, 200));
       assert.doesNotMatch(disk(), /Fixture-9182x/);
-      assert.equal(pendingEntries(store).length, 0);
     });
   });
 

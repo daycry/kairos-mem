@@ -4,7 +4,10 @@
 
 ## Unreleased
 
-- **Security.** What an earlier version kept goes through the secret filter of the installed version, once for each version, when a session is saved or in a sync. Until now a secret of a format that was not known then was hidden only on showing it and on sending it, and stayed in `entries.jsonl`. The entry goes up again and replaces the one in Kairos. `kairos-mem doctor` says which entries had one: change those secrets.
+- **Security.** When the secret filter changes, what is already kept goes through the new one, in the background process that the hooks start or in a sync. Until now a secret of a format that was not known then was hidden only on showing it and on sending it, and stayed in `entries.jsonl`. If the entry was in Kairos, its clean text goes up as a new version; Kairos keeps the previous ones in its history. `kairos-mem doctor` says which entries had one: change those secrets.
+- An upload that was cut and then refused by Kairos no longer keeps its whole text next to the entry, and a deletion that waits redacts its `source`.
+- `kairos-mem setup --client claude,codex` works in PowerShell, which turned the list into another one.
+- The guide to upgrade from 0.4.x asks you to disconnect 0.4 from all your projects before you install the plugin: in the ones left, each session would go to Kairos twice.
 
 ## 1.7.0
 

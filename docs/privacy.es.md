@@ -28,7 +28,12 @@ Antes de escribir en el disco, el texto pasa por un filtro que sustituye los sec
 
 Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados.
 
-Cada versión nueva de kairos-mem aplica también su filtro a lo que ya está guardado, al guardar una sesión o al sincronizar, y escribe otra vez el fichero sin el texto antiguo. Con muchas entradas necesita varias veces. `kairos-mem doctor` dice qué entradas tenían algo que parece un secreto: cámbialo, porque estuvo en tu disco. Una entrada cuya subida se cortó se limpia cuando termina esa subida, y no se limpia nada mientras `entries.jsonl` tenga una línea dañada.
+Cuando una versión nueva de kairos-mem trae otro filtro, lo que ya está guardado pasa también por él. Lo lanzan los hooks en segundo plano, y también `kairos-mem sync`. El fichero se escribe otra vez sin el texto antiguo.
+
+- `kairos-mem doctor` dice durante 30 días qué entradas tenían algo que parece un secreto; `kairos-mem doctor --json` las da siempre todas, en `memory.cleaned`. **Cambia esos secretos**: estuvieron en tu disco.
+- Si la entrada estaba en Kairos, su texto limpio sube como versión nueva. La anterior sigue en el historial de Kairos y en sus copias de seguridad.
+- Lo que el filtro oculte por error no se puede recuperar.
+- No limpia: una entrada cuya subida se cortó, hasta que termine esa subida; un texto que el filtro no puede analizar, que sigue en el fichero y que `doctor` nombra; nada, mientras `entries.jsonl` tenga una línea dañada; ni los registros de sesión y la cola de `journal/`, que se borran a los 30 días.
 
 Si el filtro no puede analizar un texto, lo sustituye entero.
 
@@ -103,7 +108,7 @@ Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el áre
 kairos-mem memory forget <id> --confirm
 ```
 
-Reescribe el almacén sin ninguna versión de su texto. Si la entrada estaba en Kairos, la siguiente sincronización la borra allí. Para hacerlo ahora:
+Reescribe el almacén sin ninguna versión de su texto. Si la entrada estaba en Kairos, la siguiente sincronización la borra allí. Kairos deja de mostrarla, pero conserva sus versiones hasta que se borre el proyecto: si tenía un secreto, cámbialo. Para hacerlo ahora:
 
 ```sh
 kairos-mem sync
