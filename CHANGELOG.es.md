@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.8.0
 
 - **Seguridad.** Cuando cambia el filtro de secretos, lo ya guardado pasa por el nuevo, en el proceso de fondo que lanzan los hooks o al sincronizar. Hasta ahora, un secreto de un formato que entonces no se conocía solo se ocultaba al mostrarlo y al enviarlo, y seguía en `entries.jsonl`. Si la entrada estaba en Kairos, su texto limpio sube como versión nueva, salvo que alguien la cambiara allí o que tu sesión no pueda sustituirla; Kairos conserva las anteriores en su historial. `kairos-mem doctor` dice qué entradas tenían alguno, y en cuáles el texto vigente de Kairos puede tenerlo aún: cambia esos secretos.
 - Una subida que se cortó y que Kairos rechazó después ya no guarda su texto entero junto a la entrada, y un borrado en espera oculta los secretos de su `source`.

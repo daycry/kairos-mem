@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.7.0 · todo en orden
+kairos-mem 1.8.0 · todo en orden
 proyecto: /home/ana/shop · captura summary · contexto auto · solo local
 sesión: ninguna
 memoria: 0 entrada(s)
@@ -137,7 +137,7 @@ Sube lo pendiente y trae los cambios del portal. `kairos-mem memory sync` es el 
 | Opción | Qué hace |
 |---|---|
 | `--max N` | Entradas para esta pasada, de 1 a 1000. Por defecto, 50 para subir y 200 para comprobar |
-| `--retry-rejected` | Devuelve a la cola las entradas rechazadas |
+| `--retry-rejected` | Devuelve a la cola las entradas rechazadas, y también el texto limpio que Kairos no aceptó |
 | `--resolve ID keep-local` | Resuelve un conflicto con tu versión |
 | `--resolve ID take-remote` | Resuelve un conflicto con la de Kairos |
 | `--background` | La que usan los hooks: omite la pasada si hay otra en marcha o acaba de terminar una |
@@ -388,7 +388,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.7.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.8.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` es `null` sin un proyecto enlazado.
@@ -534,7 +534,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.7.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.8.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` es obligatoria. `kairos-mem --version` muestra solo el número.

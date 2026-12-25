@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.7.0 · all in order
+kairos-mem 1.8.0 · all in order
 project: /home/ana/shop · capture summary · context auto · local only
 login: none
 memory: 0 entries
@@ -137,7 +137,7 @@ Uploads what is pending and brings the changes of the portal. `kairos-mem memory
 | Option | What it does |
 |---|---|
 | `--max N` | Entries for this pass, from 1 to 1000. By default, 50 to upload and 200 to check |
-| `--retry-rejected` | Puts the rejected entries back in the queue |
+| `--retry-rejected` | Puts the rejected entries back in the queue, and also the clean text that Kairos did not accept |
 | `--resolve ID keep-local` | Resolves a conflict with your version |
 | `--resolve ID take-remote` | Resolves a conflict with the one in Kairos |
 | `--background` | The one the hooks use: it skips the pass if another one is running or has just finished |
@@ -388,7 +388,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.7.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.8.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` is `null` without a linked project.
@@ -534,7 +534,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.7.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.8.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` is required. `kairos-mem --version` prints only the number.

@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.8.0
 
 - **Security.** When the secret filter changes, what is already kept goes through the new one, in the background process that the hooks start or in a sync. Until now a secret of a format that was not known then was hidden only on showing it and on sending it, and stayed in `entries.jsonl`. If the entry was in Kairos, its clean text goes up as a new version, unless someone changed it there or your session cannot replace it; Kairos keeps the previous ones in its history. `kairos-mem doctor` says which entries had one, and in which the current text of Kairos can still have it: change those secrets.
 - An upload that was cut and then refused by Kairos no longer keeps its whole text next to the entry, and a deletion that waits redacts its `source`.

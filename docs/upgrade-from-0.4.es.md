@@ -45,7 +45,7 @@
 3. **Instala `kairos-mem`.** Los pasos siguientes usan el comando `kairos-mem`, y los plugins no lo ponen en el `PATH`: instala siempre el paquete, también con plugin (todavía no está en el registro de npm).
 
    ```sh
-   npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.7.0/daycry-kairos-mem-1.7.0.tgz
+   npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.8.0/daycry-kairos-mem-1.8.0.tgz
    ```
 
    Y el plugin de tu cliente. En Claude Code: `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`. En Codex: `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem`.
