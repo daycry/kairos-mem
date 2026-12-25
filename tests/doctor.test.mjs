@@ -66,6 +66,41 @@ test('a bound project without a session works locally and says how to sync', asy
   assert.ok(json.warnings.some(item => item.startsWith(`sin sesión con ${kairos.url}`)));
 });
 
+test('it says in which clients that capture the MCP of this Kairos is not seen, and it is not a warning', async () => {
+  bind();
+  const claude = join(home, 'claude'), codex = join(home, 'codex'), xdg = join(home, 'xdg');
+  const url = `${kairos.url}/mcp/`, clients = { ...env, CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex, XDG_CONFIG_HOME: xdg, HOME: home, USERPROFILE: home };
+  const write = (path, value) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value)); };
+  const seen = async () => {
+    const report = await withHome(() => diagnose(repo, { env: clients }));
+    assert.equal(report.warnings.some(item => item.includes('MCP')), false);
+    return /en: (.*?)\. La memoria/.exec(report.info?.[0] ?? '')?.[1] ?? null;
+  };
+  assert.equal(await seen(), null, 'no client captures here');
+  // The plugin of Claude Code and Codex, and the hooks or the plugin that setup registers in the other two.
+  write(join(claude, 'settings.json'), { enabledPlugins: { 'kairos-mem@kairos-mem': true } });
+  write(join(codex, 'config.toml'), '[plugins."kairos-mem@kairos-mem"]\nenabled = true\n');
+  write(join(xdg, 'opencode', 'opencode.json'), { plugins: ['@daycry/kairos-mem'] });
+  write(join(home, '.cursor', 'hooks.json'), { hooks: { sessionStart: [{ command: '"node" "/x/kairos-mem.mjs" hook --runtime cursor --event SessionStart' }] } });
+  assert.equal(await seen(), 'claude, codex, opencode, cursor');
+  // The old bridge, another server, a comment and another project do not count.
+  write(join(repo, '.mcp.json'), { mcpServers: { kairos: { command: 'node', args: ['kairos.mjs', 'mcp', '--url', kairos.url] } } });
+  write(join(claude, '.claude.json'), { mcpServers: { kairos: { url: 'https://other.example/mcp/' } }, projects: { [join(home, 'another')]: { mcpServers: { kairos: { url } } } } });
+  write(join(codex, 'config.toml'), `[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\n# url = "${url}"\n`);
+  assert.equal(await seen(), 'claude, codex, opencode, cursor');
+  // By address, with any name and with or without the final slash.
+  write(join(claude, '.claude.json'), { projects: { [repo]: { mcpServers: { memoria: { type: 'http', url } } } } });
+  write(join(codex, 'config.toml'), `[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\nurl = "${url.slice(0, -1)}"\n`);
+  assert.equal(await seen(), 'opencode, cursor');
+  write(join(xdg, 'opencode', 'opencode.json'), { plugins: ['@daycry/kairos-mem'], mcp: { servers: { kairos: { type: 'remote', url } } } });
+  write(join(home, '.cursor', 'mcp.json'), { mcpServers: { kairos: { url } } });
+  assert.equal(await seen(), null);
+  // What setup writes without the plugin, and files that cannot be read.
+  write(join(claude, 'settings.json'), { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '"node" "/x/kairos-mem.mjs" hook --runtime claude --event SessionStart' }] }] } });
+  write(join(claude, '.claude.json'), '{broken');
+  assert.equal(await seen(), 'claude');
+});
+
 test('it warns 14 days before the token expires, and says «token caducado» after', async () => {
   bind();
   const now = Date.parse('2026-01-01T00:00:00Z');

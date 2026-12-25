@@ -2,6 +2,11 @@
 
 # Changelog
 
+## Unreleased
+
+- `kairos-mem doctor` says in which clients it does not see the MCP of your Kairos. The plugin captures without it, but the agent does not have the Kairos tools.
+- The guide to upgrade from 0.4.x says how to empty the captures in `failed` before you disconnect it, that the new MCP is registered by hand also with the plugin, how to have the `kairos-mem` command, and where the old queue is.
+
 ## 1.6.0
 
 - If Kairos is unavailable or busy when an entry goes up, the entry waits and goes up later. Until now it was marked as rejected and needed `--retry-rejected`; what is already marked needs it once.

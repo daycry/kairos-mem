@@ -222,7 +222,7 @@ Están aquí en español; `doctor` los escribe en [tu idioma](configuration.es.m
 | `no se pudo consultar /v1/auth/me (CÓDIGO)` | El servidor no responde, o la dirección no es la de Kairos | Revisa la `url` y la red |
 | `el MCP de Kairos no responde (CÓDIGO)` | Lo mismo, en la ruta `/mcp` | Revisa el servidor o el proxy |
 
-Una línea que empieza por `info:` no es un aviso. `El servidor no devuelve el estado de curación…` quiere decir que la versión del servidor no devuelve los cambios del portal; subir sí funciona.
+Una línea que empieza por `info:` no es un aviso. `El servidor no devuelve el estado de curación…` quiere decir que la versión del servidor no devuelve los cambios del portal; subir sí funciona. `no se ve el MCP de URL en: CLIENTES…` quiere decir que el agente no tiene las herramientas de Kairos en esos clientes: [regístralo](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp). Puedes ignorarlo si no las quieres, o si el cliente recibe el MCP de otro sitio, por ejemplo de otro plugin.
 
 ## Si sigue sin resolverse
 

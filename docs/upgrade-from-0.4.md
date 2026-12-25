@@ -4,7 +4,7 @@
 
 `kairos-mem` 1.0 replaces the `@daycry/kairos` 0.4.x package. It is not compatible with it: it uses neither `mp_` keys nor the stdio bridge, and it does not copy any runtime inside each project. It is a clean cut: the two do not run side by side.
 
-> **If you need the memory in Kairos, the server has to be on 0.7.0 or later first.** The login of step 4 needs it. With an earlier version, `kairos-mem` keeps the memory on your computer only, unless you give it an API key in `KAIROS_MEM_TOKEN`. Stay on 0.4.x, with its key, until your server is updated. To know if it has the login, install `kairos-mem` (step 2) and run `kairos-mem login --url <Kairos url>`: it does not touch 0.4.x. See [Sync with Kairos](sync.md).
+> **If you need the memory in Kairos, the server has to be on 0.7.0 or later first.** The login of step 5 needs it. With an earlier version, `kairos-mem` keeps the memory on your computer only, unless you give it an API key in `KAIROS_MEM_TOKEN`. Stay on 0.4.x, with its key, until your server is updated. To know if it has the login, install `kairos-mem` (step 3) and run `kairos-mem login --url <Kairos url>`: it does not touch 0.4.x. See [Sync with Kairos](sync.md).
 
 ## What changes
 
@@ -18,13 +18,47 @@
 
 ## Steps
 
-1. **Disconnect 0.4 from each project.** First send what it still has to send: `node .kairos/runtime/<version>/bin/kairos.mjs sync --root .`, and repeat the same command with `status` instead of `sync` until `pending`, `admission_pending` and `unknown`, inside `phases`, are 0: after the next change, 0.4.x no longer lets you look or send. If it answers `automation_not_enabled`, there is nothing to send. Then keep a copy of the files that you are going to edit, and remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`, and the Kairos hooks from `.claude/settings.json`, `.codex/hooks.json` or `.opencode/plugins/`. Do not delete the key file or `.kairos/runtime/` yet: without them and the copies you cannot go back.
-2. **Install `kairos-mem`.** In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`. Without the plugin, `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.6.0/daycry-kairos-mem-1.6.0.tgz` (the package is not in the npm registry yet).
-3. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
-4. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
-5. **Without the plugin**, register the MCP and the hooks in each client: `kairos-mem setup --client all --yes`, and run the login command of each client that is shown. In Codex, with or without the plugin, also approve the `kairos-mem` hooks (`/hooks`).
-6. **Check:** `kairos-mem doctor --online`.
-7. **Delete what is left of 0.4**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file. Then revoke the `mp_` key in the Kairos portal (**Proyecto → Claves**, Project → Keys; up to Kairos 0.7.0, **Configuración → Tokens y claves**), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
+1. **Empty the queue of 0.4 in each project.** Do it before you change any file: after step 2, 0.4.x no longer lets you look, send or drop (`managed_hook_changed`). Run these commands in the project, with your version in the path. If they answer `automation_not_enabled`, there is nothing to send and you can go to step 2.
+
+   ```sh
+   node .kairos/runtime/<version>/bin/kairos.mjs sync --root .
+   ```
+
+   ```sh
+   node .kairos/runtime/<version>/bin/kairos.mjs status --root .
+   ```
+
+   Repeat `status` until `pending`, `admission_pending`, `unknown` **and `failed`**, inside `phases`, are 0. A capture that used up its five attempts stays in `failed`, and `sync` does not try it again. `attention` lists up to 20 of them with their `event_id`. For each one, send it again or drop it:
+
+   ```sh
+   node .kairos/runtime/<version>/bin/kairos.mjs queue-retry --event-id <id> --root . --yes
+   ```
+
+   ```sh
+   node .kairos/runtime/<version>/bin/kairos.mjs queue-retire --event-id <id> --root . --yes
+   ```
+
+   `queue-retire` loses that capture if it never reached the server. It is the only way out for one with `capture_source_corrupt`.
+2. **Disconnect 0.4 from each project.** Keep a copy of the files that you are going to edit. Then remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`, and the Kairos hooks from `.claude/settings.json`, `.codex/hooks.json` or `.opencode/plugins/`. Do not delete the key file or `.kairos/runtime/` yet: without them and the copies you cannot go back.
+3. **Install `kairos-mem`.** The next steps use the `kairos-mem` command, and the plugins do not put it in the `PATH`: install the package always, also with a plugin (it is not in the npm registry yet).
+
+   ```sh
+   npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.6.0/daycry-kairos-mem-1.6.0.tgz
+   ```
+
+   And the plugin of your client. In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`.
+4. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
+5. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
+6. **Register the new MCP, also with the plugin.** In step 2 you removed the old `kairos` entry, and the plugin does not add the new one: without this step the memory works, but the agent does not have the Kairos tools. Inside the project, with your clients separated by commas (`claude`, `codex`, `opencode`, `cursor`):
+
+   ```sh
+   kairos-mem setup --client claude,codex --yes
+   ```
+
+   Then do what `next_steps` says: in Claude Code, run the `claude mcp add` command that it shows; in every client, log in. Where the plugin is on, `setup` does not add its hooks; without the plugin, it also registers them. In Codex, with or without the plugin, approve the `kairos-mem` hooks (`/hooks`).
+7. **Check:** `kairos-mem doctor --online`. A line with `info:` says in which clients it does not see the MCP. It cannot know if the client logged in: check it with `/mcp` in Claude Code or `codex mcp list` in Codex.
+8. **Delete what is left of 0.4 in the project**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file. Then revoke the `mp_` key in the Kairos portal (**Proyecto → Claves**, Project → Keys; up to Kairos 0.7.0, **Configuración → Tokens y claves**), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
+9. **Delete the old queue**, when you have finished with **all** your projects: they share the folder. It can keep the text of captures that were never sent. It is `%LOCALAPPDATA%\Kairos\memory` on Windows and `~/.local/state/Kairos/memory` on Linux and macOS, or the one you gave to `--state-dir`. Close the agents and wait 15 minutes first: the process that sends the queue ends on its own. Do not mistake it for `kairos-mem`, in the same place, which is the new memory.
 
 ## If you use custom-agents
 

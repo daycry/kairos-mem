@@ -222,7 +222,7 @@ They are here in English; `doctor` writes them in [your language](configuration.
 | `/v1/auth/me could not be read (CODE)` | The server does not answer, or the address is not that of Kairos | Check the `url` and the network |
 | `the Kairos MCP does not answer (CODE)` | The same, on the `/mcp` path | Check the server or the proxy |
 
-A line that starts with `info:` is not a warning. `The server does not return the curation state…` means that the version of the server does not bring back the changes of the portal; uploading works.
+A line that starts with `info:` is not a warning. `The server does not return the curation state…` means that the version of the server does not bring back the changes of the portal; uploading works. `the MCP of URL is not seen in: CLIENTS…` means that the agent does not have the Kairos tools in those clients: [register it](sync.md#the-kairos-tools-in-the-agent-mcp). You can ignore it if you do not want them, or if the client gets the MCP from another place, for example another plugin.
 
 ## If it is still not solved
 
