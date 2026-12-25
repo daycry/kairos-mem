@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- El filtro de secretos tarda mucho menos con algunos textos largos, como un YAML con todo en una línea. Oculta lo mismo que en la 1.9.0.
+- Probado contra el Kairos 0.9.0 real.
+
 ## 1.9.0
 
 - **Cada sesión guarda su resultado.** kairos-mem guarda el primer párrafo de la última respuesta del agente, hasta 300 caracteres y sin los secretos que conoce el filtro, y se lo da a la sesión siguiente. Tus mensajes son muchas veces un «sí» o un «continúa», así que lo que se hizo no estaba en la memoria. No pregunta a ningún modelo ni gasta tokens al guardarlo. Va a Kairos con la entrada si el proyecto está enlazado. Para apagarlo: `"journal": { "result": false }`.

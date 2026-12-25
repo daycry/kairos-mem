@@ -90,7 +90,6 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido. Tampoco se muestra como conflicto una entrada con el `source` de otro equipo si sola ya no cabe en la respuesta: queda pendiente.
 - **Olvidar una entrada cuya subida se cortó, con una sesión que no puede leer el proyecto:** no hay forma de saber si lo que hay en Kairos es de otra persona que subió el mismo `source`, y el borrado lo quitaría. Con lectura se distingue por la fecha del evento. Los borrados que escribió la 1.5.1 no llevan ese dato.
-- **Al vendorizar la próxima versión de Kairos,** que retira `client/`: `mcp-write-tools.json` se copia de su ubicación nueva (`vendor/kairos/SOURCE.json` apunta aún a `client/lib/`) y se añade `privacy-budget-cases.json` de `docs/contracts/`. Según Kairos, la 1.6.0 coincide en sus 14 casos (2026-12-25).
 - **Entrada importada de otro equipo cuya primera subida se cortó:** olvidarla en el segundo equipo no envía ningún borrado. Ya pasaba en la 1.5.1.
 
 - **`http://` a otro equipo:** el token viaja sin cifrar. `login` y `doctor` avisan, no lo impiden.
