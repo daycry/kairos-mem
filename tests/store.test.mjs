@@ -9,6 +9,7 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ContractError } from '../lib/errors.mjs';
+import { redact } from '../lib/redact.mjs';
 import { openStore, partitionFor } from '../lib/store.mjs';
 
 let home, env, repo;
@@ -377,4 +378,87 @@ test('a store kept open sees what another process saved, forgot or rewrote', () 
   other.forget(first.id);
   assert.equal(mine.get(first.id), null);
   assert.deepEqual(mine.list().map(record => record.id), [second.id]);
+});
+
+describe('what an earlier version kept', () => {
+  const SECRET = 'password=Fixture-9182x';
+  // As if the filter of that day had not known the format.
+  const plant = (store, ...ids) => {
+    let text = readFileSync(store.file, 'utf8');
+    for (const id of ids) text = text.replaceAll(`HERE-${id}`, SECRET);
+    writeFileSync(store.file, text);
+    rmSync(store.indexFile, { force: true });
+    return openStore(repo, { env });
+  };
+  const disk = store => store.list() && readFileSync(store.file, 'utf8') + readFileSync(store.indexFile, 'utf8');
+
+  test('goes through the filter of today once for each version, and leaves the disk', () => {
+    let store = openStore(repo, { env });
+    const a = store.put(note('a', { title: 'Title HERE-a', body: 'before HERE-a after', data: { x: ['HERE-a'] } })).entry, b = store.put(note('b')).entry;
+    store.patch(a.id, { promoted: 'rule' });
+    store = plant(store, 'a');
+    assert.deepEqual(store.scrub({ budgetMs: Infinity }).cleaned, [a.id]);
+    const entry = store.get(a.id);
+    assert.deepEqual([entry.title, entry.body, entry.data.x[0], entry.promoted, entry.version, entry.created_at], ['Title password=[REDACTED]', 'before password=[REDACTED] after', 'password=[REDACTED]', 'rule', 3, a.created_at]);
+    assert.deepEqual(store.get(b.id), b);
+    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+    assert.equal(store.scrub({ budgetMs: Infinity }), null, 'nothing left to do');
+    assert.equal(store.put(note('a', { title: `Title ${SECRET}`, body: `before ${SECRET} after`, data: { x: [SECRET] } })).replaced, false, 'saving it again changes nothing');
+    assert.deepEqual(store.scrub({ budgetMs: Infinity, version: 'next' }).cleaned, [], 'the next version finds nothing');
+    assert.equal(store.get(a.id).version, 3);
+  });
+
+  test('an old version of an entry that is clean now goes too', () => {
+    let store = openStore(repo, { env });
+    const { entry } = store.put(note('a', { body: 'HERE-a' }));
+    store.put(note('a', { body: 'clean' }));
+    store = plant(store, 'a');
+    assert.deepEqual(store.scrub({ budgetMs: Infinity }).cleaned, []);
+    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+    assert.equal(store.get(entry.id).body, 'clean');
+  });
+
+  test('goes on where it was when its time ends', () => {
+    let store = openStore(repo, { env });
+    for (const id of ['a', 'b', 'c']) store.put(note(id, { body: `HERE-${id}` }));
+    store = plant(store, 'a', 'b', 'c');
+    assert.equal(store.scrub({ budgetMs: -1 }).done, false);
+    assert.match(disk(store), /Fixture-9182x/);
+    const state = store.scrub({ budgetMs: Infinity });
+    assert.deepEqual([state.done, state.cleaned.length], [true, 3]);
+    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+  });
+
+  test('leaves the ids of the sync as they are, and a damaged line where it is', () => {
+    let store = openStore(repo, { env });
+    const { entry } = store.put(note('a', { body: 'HERE-a' }));
+    const sync = { state: 'synced', key: 'ab'.repeat(32), item_id: '0b9f3c1e-1111-4222-8333-944455556666', version: 2, event_id: '1b9f3c1e-1111-4222-8333-944455556666', hash: entry.hash, validation: 'observed' };
+    store.patch(entry.id, { sync });
+    store = plant(store, 'a');
+    appendFileSync(store.file, '{"id":"km_broken", \n');
+    assert.equal(store.scrub({ budgetMs: Infinity }), null);
+    assert.match(readFileSync(store.file, 'utf8'), /km_broken/);
+    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('{"id":"km_broken", \n', ''));
+    store = openStore(repo, { env });
+    rmSync(store.indexFile, { force: true });
+    store.scrub({ budgetMs: Infinity });
+    assert.deepEqual(store.get(entry.id).sync, sync);
+    assert.notEqual(store.get(entry.id).hash, entry.hash, 'it goes up again');
+  });
+
+  test('two entries whose source had a secret stay two', () => {
+    let store = openStore(repo, { env });
+    const ids = ['a', 'b'].map(id => store.put(note(id, { source: { plugin: 'p', id: `HERE-${id}` } })).entry.id);
+    store = plant(store, 'a', 'b');
+    store.scrub({ budgetMs: Infinity });
+    const keys = ids.map(id => store.get(id).sync.key);
+    assert.equal(new Set(keys).size, 2);
+    assert.ok(keys.every(key => /^[0-9a-f]{64}$/.test(key)));
+  });
+
+  test('what the filter leaves is not changed by the filter', () => {
+    const { cases } = JSON.parse(readFileSync(new URL('../vendor/kairos/redaction-cases.json', import.meta.url), 'utf8'));
+    const again = cases.filter(item => typeof item.input === 'string' && redact(redact(item.input)) !== redact(item.input)).map(item => item.id);
+    assert.deepEqual(again, []);
+  });
 });

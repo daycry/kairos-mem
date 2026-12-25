@@ -26,7 +26,11 @@ Antes de escribir en el disco, el texto pasa por un filtro que sustituye los sec
 - tokens de acceso, también los de `kairos-mem login`, el token de un enlace de invitación de Kairos, secretos de cliente OAuth de Google y cadenas que parecen aleatorias;
 - claves privadas, credenciales en direcciones y en comandos como `curl`, `mysql` o `docker login`.
 
-Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados. Si el filtro no puede analizar un texto, lo sustituye entero.
+Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados.
+
+Cada versión nueva de kairos-mem aplica también su filtro a lo que ya está guardado, al guardar una sesión o al sincronizar, y escribe otra vez el fichero sin el texto antiguo. Con muchas entradas necesita varias veces. `kairos-mem doctor` dice qué entradas tenían algo que parece un secreto: cámbialo, porque estuvo en tu disco. Una entrada cuya subida se cortó se limpia cuando termina esa subida, y no se limpia nada mientras `entries.jsonl` tenga una línea dañada.
+
+Si el filtro no puede analizar un texto, lo sustituye entero.
 
 **Ningún filtro lo detecta todo.** Una contraseña en una frase corriente puede pasar. No escribas secretos en un mensaje. Si alguno se guarda, [olvida la entrada](#borrar-una-entrada) y cambia el secreto.
 

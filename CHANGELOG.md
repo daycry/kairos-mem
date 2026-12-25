@@ -2,6 +2,10 @@
 
 # Changelog
 
+## Unreleased
+
+- **Security.** What an earlier version kept goes through the secret filter of the installed version, once for each version, when a session is saved or in a sync. Until now a secret of a format that was not known then was hidden only on showing it and on sending it, and stayed in `entries.jsonl`. The entry goes up again and replaces the one in Kairos. `kairos-mem doctor` says which entries had one: change those secrets.
+
 ## 1.7.0
 
 - `kairos-mem doctor` says in which clients it does not see the MCP of your Kairos. The plugin captures without it, but the agent does not have the Kairos tools.

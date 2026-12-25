@@ -1377,6 +1377,57 @@ describe('one pass', () => {
     assert.ok((await run(['doctor', '--json'], { cwd: repo, env: env_ })).stdout.warnings.some(text => text.startsWith('Cerrojo dañado')));
   });
 
+  describe('a secret that an earlier version kept', () => {
+    const SECRET = 'password=Fixture-9182x';
+    const plant = () => {
+      writeFileSync(store.file, readFileSync(store.file, 'utf8').replaceAll('HERE', SECRET));
+      fs.rmSync(store.indexFile, { force: true });
+      store = openStore(repo, { env });
+    };
+    const disk = () => readFileSync(store.file, 'utf8');
+
+    test('leaves the disk, and what is in Kairos is replaced', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] });
+      await pass();
+      fs.rmSync(join(store.dir, 'scrub.json'));
+      plant();
+      await pass();
+      assert.doesNotMatch(disk(), /Fixture-9182x/);
+      await pass();
+      const sent = remembered();
+      assert.deepEqual(sent.map(event => [event.version, event.item_id]), [[1, sent[0].item_id], [2, sent[0].item_id]]);
+      assert.equal(sent[1].payload.content, 'password=[REDACTED]');
+      assert.equal((await pass()).sent, 0);
+      const { stdout } = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
+      assert.ok(stdout.info.some(text => text.includes(entry.id) && !text.includes('Fixture')), JSON.stringify(stdout.info));
+    });
+
+    test('an upload that was cut is repeated as it was, and cleaned after it', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] });
+      const { event, key } = eventOf(entry, { projectId: 'my-project', version: 1 });
+      store.patch(entry.id, { sync: { state: 'uncertain', key, event, item_id: event.item_id, hash: entry.hash, validation: 'observed' } });
+      plant();
+      assert.deepEqual(store.scrub().waiting, [entry.id]);
+      assert.match(disk(), /Fixture-9182x/);
+      await pass();
+      assert.equal(remembered()[0].event_id, event.event_id);
+      assert.doesNotMatch(disk(), /Fixture-9182x/);
+      await pass();
+      assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
+    });
+
+    test('one that was deleted in Kairos does not go up again', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] });
+      await pass();
+      store.patch(entry.id, { sync: { ...store.get(entry.id).sync, remote_deleted: true } });
+      fs.rmSync(join(store.dir, 'scrub.json'));
+      plant();
+      store.scrub();
+      assert.doesNotMatch(disk(), /Fixture-9182x/);
+      assert.equal(pendingEntries(store).length, 0);
+    });
+  });
+
   test('rewrites a store whose old versions are more than half of it', () => {
     const entry = save('a', { body: 'T-1 toca a.js ' + 'x'.repeat(2000) });
     save('b');

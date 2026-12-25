@@ -86,7 +86,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 - **`.git` vacío dentro de otro repositorio:** si la ruta de la carpeta que lo contiene lleva `;` (`:` en Linux y macOS), git puede responder sobre el repositorio exterior.
 - **`ai_summary`:** los hooks nunca lo ejecutan; solo actúa con `memory journal replay` a mano.
 - **`sync` acaba con código 0** aunque Kairos rechace entradas o el envío se detenga: hay que mirar el JSON.
-- **Secretos ya guardados:** los que guardó en claro una versión que no conocía su formato se redactan al salir, pero siguen en `entries.jsonl` hasta olvidar la entrada. Una subida cortada antes de actualizar se repite tal cual.
+- **Secretos ya guardados:** cada versión pasa su filtro por lo guardado (`Store.scrub`) al guardar una sesión o al sincronizar, no en el momento de instalarse. Hasta entonces siguen en `entries.jsonl`, y también mientras el fichero tenga una línea dañada. Una subida cortada antes de actualizar se repite tal cual y se limpia después. Si el filtro nuevo oculta algo que no era un secreto, ese texto se pierde.
 - **Equipo muy lento:** el tope de 300 ms al iniciar puede agotarse antes del primer cierre y dejarlos en cola. Se sube con `journal.replay.budget_ms`.
 - **Conflicto que no se puede resolver con un servidor anterior a la fix3 de T-108,** si el ítem siempre viene omitido. Tampoco se muestra como conflicto una entrada con el `source` de otro equipo si sola ya no cabe en la respuesta: queda pendiente.
 - **Olvidar una entrada cuya subida se cortó, con una sesión que no puede leer el proyecto:** no hay forma de saber si lo que hay en Kairos es de otra persona que subió el mismo `source`, y el borrado lo quitaría. Con lectura se distingue por la fecha del evento. Los borrados que escribió la 1.5.1 no llevan ese dato.
@@ -99,7 +99,7 @@ La 1.1 corrigió además una fuga que ya estaba en la 1.0.0: nombres de ficheros
 ## Pendiente de otros
 
 - **Perfil `agent` de herramientas** (cabecera `X-Kairos-Tool-Profile`): `setup` ya la escribe si Kairos lo anuncia en `/v1/auth/me`. Kairos lo publica desde la 0.6.0; para preguntárselo hace falta una credencial, que `login` ya consigue con la 0.7.0. Falta verlo con una sesión real.
-- **Duplicados con el conocimiento aprobado de custom-agents:** omitir del contexto las entradas cuyo `id` coincide con un `.md` de `docs/knowledge/approved/`.
+- **Duplicados con el conocimiento aprobado de custom-agents:** descartado el 2026-12-25. Una entrada de kairos-mem no comparte `id` con los `.md` de `docs/knowledge/approved/`: `candidates ack` pone `canon_id` solo en las sesiones que sirven de prueba, y la lista del contexto no las usa. Se retoma si custom-agents empieza a llamar a `candidates` o a `save`.
 - **Entorno `release` de GitHub sin revisor:** hoy nada pide aprobación antes de publicar. Lo configura el dueño del repo.
 - **Formas raras de un token en un texto** y códigos de dispositivo (M5 y M6 de [review-k8b.md](review-k8b.md)): el motor de redacción es común, así que se propone a Kairos.
 

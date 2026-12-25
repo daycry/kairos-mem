@@ -26,7 +26,11 @@ Before writing to disk, the text goes through a filter that replaces secrets wit
 - access tokens, also those of `kairos-mem login`, the token of a Kairos invitation link, Google OAuth client secrets and random-looking strings;
 - private keys, credentials in addresses and in commands such as `curl`, `mysql` or `docker login`.
 
-It is applied again before sending to Kairos, and on showing results. If the filter cannot analyse a text, it replaces the whole of it.
+It is applied again before sending to Kairos, and on showing results.
+
+Each new version of kairos-mem also applies its filter to what is already kept, when a session is saved or in a sync, and writes the file again without the old text. With many entries it takes several times. `kairos-mem doctor` says which entries had something that looks like a secret: change it, because it was on your disk. An entry whose upload was cut is cleaned after that upload ends, and nothing is cleaned while `entries.jsonl` has a damaged line.
+
+If the filter cannot analyse a text, it replaces the whole of it.
 
 **No filter detects everything.** A password in an ordinary sentence can pass. Do not write secrets in a prompt. If one is kept, [forget the entry](#delete-one-entry) and change the secret.
 

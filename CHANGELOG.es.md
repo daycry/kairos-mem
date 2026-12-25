@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- **Seguridad.** Lo que guardó una versión anterior pasa por el filtro de secretos de la versión instalada, una vez por versión, al guardar una sesión o al sincronizar. Hasta ahora, un secreto de un formato que entonces no se conocía solo se ocultaba al mostrarlo y al enviarlo, y seguía en `entries.jsonl`. La entrada sube otra vez y sustituye a la que hay en Kairos. `kairos-mem doctor` dice qué entradas tenían alguno: cambia esos secretos.
+
 ## 1.7.0
 
 - `kairos-mem doctor` dice en qué clientes no ve el MCP de tu Kairos. El plugin captura sin él, pero el agente no tiene las herramientas de Kairos.
