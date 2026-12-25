@@ -1437,8 +1437,10 @@ describe('one pass', () => {
         ['cleaned by another computer', { version: 2 }, { title: 'Hito', content: 'password=[REDACTED]' }, 0],
         ['another version with the secret', { version: 2 }, { title: 'Hito', content: SECRET }, 1],
         ['something newer', { version: 2 }, { title: 'Hito', content: 'another text' }, 0],
+        ['something newer with the secret', { version: 2 }, { title: 'Hito', content: `better words, ${SECRET}` }, 0, true],
+        ['something newer that is too large', { version: 2 }, null, 0, true],
       ];
-      for (const [name, row, item, uploads] of cases) {
+      for (const [name, row, item, uploads, stays] of cases) {
         kairos.state.tool = accepted;
         const entry = save(name, { body: 'HERE', relations: [] });
         await pass();
@@ -1447,13 +1449,52 @@ describe('one pass', () => {
         const before = remembered().length;
         await sync(); await sync(); await sync();
         const { sync: state } = store.get(entry.id);
-        assert.deepEqual([name, state.conflict, state.state, remembered().length - before], [name, undefined, 'synced', uploads]);
+        assert.deepEqual([name, state.conflict, state.state, state.remote_secret, remembered().length - before], [name, undefined, 'synced', stays, uploads]);
         if (uploads) assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
         assert.equal(pendingEntries(store).length, 0, name);
         forget(store, entry.id);
         kairos.state.tool = accepted;
         await pass();
       }
+    });
+
+    test('one that this session cannot replace is not a rejection: doctor says that Kairos still has it', async () => {
+      const entry = save('a', { body: 'HERE', relations: [] });
+      await pass();
+      plant();
+      kairos.state.tool = name => name === 'remember' ? toolError('validate permission is required', { code: 'forbidden' }) : accepted();
+      assert.equal((await sync()).rejected, 0);
+      assert.equal((await sync()).pending, 0);
+      const { stdout } = await run(['doctor', '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
+      assert.deepEqual(stdout.memory.remote_secrets, [entry.id]);
+      assert.equal(stdout.info.filter(text => /Kairos puede tener aún el secreto/.test(text)).length, 1);
+    });
+
+    test('a second filter before it goes up keeps the mark, and a session keeps the validation of the portal', async () => {
+      const entry = session('s1', { decisiones: ['HERE'] });
+      await pass();
+      store.patch(entry.id, { validation_status: 'validated', sync: { ...store.get(entry.id).sync, validation: 'validated' } });
+      plant();
+      store.scrub({ filter: 'one' });
+      writeFileSync(store.file, readFileSync(store.file, 'utf8').replaceAll('password=[REDACTED]', SECRET));
+      fs.rmSync(store.indexFile, { force: true });
+      store = openStore(repo, { env });
+      store.scrub({ filter: 'two' });
+      assert.equal(store.get(entry.id).sync.scrubbed, store.get(entry.id).hash);
+      await sync();
+      assert.equal(remembered().at(-1).payload.validation_status, 'validated');
+    });
+
+    test('without a project in Kairos, sync cleans too before it says that there is nothing to sync with', async () => {
+      save('a', { body: 'HERE', relations: [] });
+      fs.rmSync(join(repo, '.kairos'), { recursive: true });
+      const own = openStore(repo, { env });
+      fs.mkdirSync(own.dir, { recursive: true });
+      fs.copyFileSync(store.file, own.file);
+      store = own;
+      plant();
+      assert.equal((await sync()).error.code, 'usage');
+      assert.doesNotMatch(disk(), /Fixture-9182x/);
     });
 
     test('an edit of the user after the cleaning is still a conflict', async () => {

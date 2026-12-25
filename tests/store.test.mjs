@@ -460,29 +460,55 @@ describe('what an earlier version kept', () => {
     assert.ok(keys.every(key => /^[0-9a-f]{64}$/.test(key)));
   });
 
-  test('what an older version saves afterwards goes through it too', () => {
+  test('what an older version saves afterwards goes through it too, whatever its date and its id', () => {
     let store = openStore(repo, { env });
-    store.put(note('a'));
+    new Store(store.partition, { now: () => Date.now() + 1e10 }).put(note('future'));
     store.scrub();
-    store = new Store(store.partition, { now: () => Date.now() + 5000 });
-    store.put(note('b', { body: 'HERE-b' }));
+    const { entry } = store.put(note('b', { body: 'HERE-b' }));
     store = plant(store, 'b');
     assert.equal(store.scrub().cleaned.length, 1);
-    assert.doesNotMatch(disk(store), /Fixture-9182x/);
+    // One that it imports, older than all, after the file was written again.
+    const old = { ...entry, id: 'km_00000000000000000000000000', source: { plugin: 'p', id: 'old' }, body: SECRET, created_at: '2020-01-01T00:00:00Z', updated_at: '2020-01-01T00:00:00Z' };
+    store.compact();
+    appendFileSync(store.file, JSON.stringify(old) + '\n');
+    assert.deepEqual(openStore(repo, { env }).scrub().cleaned, [old.id]);
+    assert.doesNotMatch(disk(openStore(repo, { env })), /Fixture-9182x/);
   });
 
-  test('a text that the filter cannot analyse is not destroyed, and it is said', () => {
+  test('a field that the filter cannot analyse is not destroyed, and it is said; the others are cleaned', () => {
     let store = openStore(repo, { env });
-    const { entry } = store.put(note('a', { body: 'a long text HERE-a' }));
-    writeFileSync(store.file, readFileSync(store.file, 'utf8').replace('HERE-a', 'with a stray </private>'));
-    rmSync(store.indexFile, { force: true });
-    store = openStore(repo, { env });
+    const swap = (from, to) => { writeFileSync(store.file, readFileSync(store.file, 'utf8').replace(from, to)); rmSync(store.indexFile, { force: true }); store = openStore(repo, { env }); };
+    const { entry } = store.put(note('a', { title: 'Title HERE-a', body: 'a long text STRAY' }));
+    store = plant(store, 'a');
+    swap('STRAY', 'with a stray </private>');
     assert.deepEqual(store.scrub().unreadable, [entry.id]);
-    assert.match(store.get(entry.id).body, /a long text/);
-    store = new Store(store.partition, { now: () => Date.now() + 5000 });
+    assert.deepEqual([store.get(entry.id).title, store.get(entry.id).body], ['Title password=[REDACTED]', 'a long text with a stray </private>']);
     store.put(note('a', { body: 'corrected' }));
     store.scrub();
     assert.deepEqual(store.scrubState().unreadable, []);
+    // A private key without its end is the clearest secret: it goes, and the text before it stays.
+    const key = store.put(note('key', { body: 'before KEY' })).entry;
+    swap('KEY', '-----BEGIN RSA PRIVATE KEY----- FixtureKeyBody');
+    assert.deepEqual(store.scrub().cleaned, [key.id]);
+    assert.equal(store.get(key.id).body, 'before [REDACTED]');
+  });
+
+  test('with a damaged line it waits a day before it tries again', () => {
+    const store = openStore(repo, { env });
+    store.put(note('a'));
+    appendFileSync(store.file, '{"id":"km_broken", \n');
+    assert.equal(store.scrubPending(), true);
+    store.scrub();
+    assert.equal(store.scrubPending(), false);
+    assert.equal(new Store(store.partition, { now: () => Date.now() + 90000000 }).scrubPending(), true);
+  });
+
+  test('an import and a join say which entries had one', () => {
+    const store = openStore(repo, { env }), other = join(home, 'other');
+    mkdirSync(join(other, '.git'), { recursive: true });
+    const a = store.put(note('a')).entry, b = store.put(note('b')).entry, target = openStore(other, { env });
+    target.adopt([{ ...a, body: SECRET }, b], { cleaned: { [b.id]: '2026-12-01T00:00:00Z' } });
+    assert.deepEqual([Object.keys(target.scrubState().cleaned).sort(), target.scrubState().cleaned[b.id]], [[a.id, b.id].sort(), '2026-12-01T00:00:00Z']);
   });
 
   test('a cut mark is not a secret, and a damaged state starts again', () => {

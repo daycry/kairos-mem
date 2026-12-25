@@ -4,7 +4,7 @@
 
 ## Sin publicar
 
-- **Seguridad.** Cuando cambia el filtro de secretos, lo ya guardado pasa por el nuevo, en el proceso de fondo que lanzan los hooks o al sincronizar. Hasta ahora, un secreto de un formato que entonces no se conocía solo se ocultaba al mostrarlo y al enviarlo, y seguía en `entries.jsonl`. Si la entrada estaba en Kairos, su texto limpio sube como versión nueva; Kairos conserva las anteriores en su historial. `kairos-mem doctor` dice qué entradas tenían alguno: cambia esos secretos.
+- **Seguridad.** Cuando cambia el filtro de secretos, lo ya guardado pasa por el nuevo, en el proceso de fondo que lanzan los hooks o al sincronizar. Hasta ahora, un secreto de un formato que entonces no se conocía solo se ocultaba al mostrarlo y al enviarlo, y seguía en `entries.jsonl`. Si la entrada estaba en Kairos, su texto limpio sube como versión nueva, salvo que alguien la cambiara allí o que tu sesión no pueda sustituirla; Kairos conserva las anteriores en su historial. `kairos-mem doctor` dice qué entradas tenían alguno, y en cuáles el texto vigente de Kairos puede tenerlo aún: cambia esos secretos.
 - Una subida que se cortó y que Kairos rechazó después ya no guarda su texto entero junto a la entrada, y un borrado en espera oculta los secretos de su `source`.
 - `kairos-mem setup --client claude,codex` funciona en PowerShell, que convertía la lista en otra.
 - La guía para actualizar desde el 0.4.x pide desconectar el 0.4 de todos tus proyectos antes de instalar el plugin: en los que queden, cada sesión llegaría dos veces a Kairos.

@@ -31,9 +31,9 @@ Se aplica otra vez antes de enviar a Kairos, y al mostrar resultados.
 Cuando una versión nueva de kairos-mem trae otro filtro, lo que ya está guardado pasa también por él. Lo lanzan los hooks en segundo plano, y también `kairos-mem sync`. El fichero se escribe otra vez sin el texto antiguo.
 
 - `kairos-mem doctor` dice durante 30 días qué entradas tenían algo que parece un secreto; `kairos-mem doctor --json` las da siempre todas, en `memory.cleaned`. **Cambia esos secretos**: estuvieron en tu disco.
-- Si la entrada estaba en Kairos, su texto limpio sube como versión nueva. La anterior sigue en el historial de Kairos y en sus copias de seguridad.
+- Si la entrada estaba en Kairos, su texto limpio sube como versión nueva. La anterior sigue en el historial de Kairos y en sus copias de seguridad. El texto limpio no sustituye al vigente si alguien lo cambió allí, o si tu sesión no puede hacerlo, por ejemplo porque la entrada está validada y no puedes validar: `doctor` lo dice cuando ese texto puede tener aún el secreto.
 - Lo que el filtro oculte por error no se puede recuperar.
-- No limpia: una entrada cuya subida se cortó, hasta que termine esa subida; un texto que el filtro no puede analizar, que sigue en el fichero y que `doctor` nombra; nada, mientras `entries.jsonl` tenga una línea dañada; ni los registros de sesión y la cola de `journal/`, que se borran a los 30 días.
+- No limpia: una entrada cuya subida se cortó, hasta que termine esa subida; un campo cuyo texto el filtro no puede analizar, que sigue en el fichero y que `doctor` nombra; nada, mientras `entries.jsonl` tenga una línea dañada; ni los registros de sesión y la cola de `journal/`, que se borran a los 30 días.
 
 Si el filtro no puede analizar un texto, lo sustituye entero.
 
