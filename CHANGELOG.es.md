@@ -2,6 +2,13 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- **Cada sesión guarda su resultado.** kairos-mem guarda el primer párrafo de la última respuesta del agente, hasta 300 caracteres y sin los secretos que conoce el filtro, y se lo da a la sesión siguiente. Tus mensajes son muchas veces un «sí» o un «continúa», así que lo que se hizo no estaba en la memoria. No pregunta a ningún modelo ni gasta tokens al guardarlo. Va a Kairos con la entrada si el proyecto está enlazado. Para apagarlo: `"journal": { "result": false }`.
+- Después de un mensaje `<private>` no se guarda ninguna respuesta de esa sesión.
+- Hay un hook nuevo, `Stop` (`afterAgentResponse` en Cursor). Con el plugin no haces nada en Claude Code; en **Codex**, apruébalo con `/hooks`. Si instalaste con `setup --client`, ejecútalo otra vez.
+- **El resumen con IA, apagado por defecto, es otro.** Para las sesiones de Claude Code, un proceso de fondo pregunta a `claude` qué se hizo, qué se decidió y qué queda. Ahora envía a Anthropic tus mensajes y las respuestas finales del agente, y los guarda en tu disco hasta que el resumen está hecho. Funciona con la sesión iniciada de tu `claude`, sin clave de API. Lo enciendes con `"haiku"` o `"sonnet"` en `~/.kairos/config.json`; un proyecto solo puede apagarlo. **`"ai_summary": true` ya no enciende nada**, y `doctor` lo dice.
+
 ## 1.8.0
 
 - **Seguridad.** Cuando cambia el filtro de secretos, lo ya guardado pasa por el nuevo, en el proceso de fondo que lanzan los hooks o al sincronizar. Hasta ahora, un secreto de un formato que entonces no se conocía solo se ocultaba al mostrarlo y al enviarlo, y seguía en `entries.jsonl`. Si la entrada estaba en Kairos, su texto limpio sube como versión nueva, salvo que alguien la cambiara allí o que tu sesión no pueda sustituirla; Kairos conserva las anteriores en su historial. `kairos-mem doctor` dice qué entradas tenían alguno, y en cuáles el texto vigente de Kairos puede tenerlo aún: cambia esos secretos.

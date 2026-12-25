@@ -5,6 +5,7 @@
 ```mermaid
 flowchart LR
   P[Mensaje] -->|UserPromptSubmit| L[Registro de la sesión]
+  A[Respuesta] -->|Stop| L
   E[Fin de sesión] -->|SessionEnd| Q[Cola]
   L --> M[Siguiente inicio de sesión]
   Q --> M
@@ -13,7 +14,7 @@ flowchart LR
   S <-->|sincronización opcional| K[Kairos]
 ```
 
-1. Cada mensaje deja sus decisiones y pendientes en un registro de la sesión.
+1. Cada mensaje deja sus decisiones y pendientes en un registro de la sesión, y cada respuesta, su primer párrafo.
 2. El fin de la sesión deja una nota en una cola.
 3. El siguiente inicio de sesión convierte esa nota en una entrada del almacén local.
 4. Después da al agente la memoria más útil como contexto.
@@ -25,6 +26,7 @@ flowchart LR
 |---|---|---|---|
 | `SessionStart` | Procesa cierres pendientes, recupera sesiones cortadas, da el contexto y lanza la sincronización | 30 s | 30 s |
 | `UserPromptSubmit` | Extrae las decisiones y los pendientes del mensaje | 15 s, en segundo plano | 15 s |
+| `Stop` | Guarda el comienzo de la respuesta del agente | 15 s, en segundo plano | 15 s |
 | `SessionEnd` | Pone el cierre en la cola y lanza la sincronización | 5 s | 3 s |
 
 - El límite lo aplica el cliente. En un uso normal los hooks tardan mucho menos.
@@ -33,7 +35,7 @@ flowchart LR
 - No se arranca un proceso por cada herramienta que usa el agente.
 - Los subagentes no se capturan.
 
-**En Claude Code el hook del mensaje es asíncrono**, para no retrasarte. Una sesión que termina una fracción de segundo después de su mensaje puede perder ese turno.
+**En Claude Code los hooks del mensaje y de la respuesta son asíncronos**, para no retrasarte. Una sesión que termina una fracción de segundo después de su mensaje puede perder ese turno, y una que termina justo después de la última respuesta, como hace `claude -p`, puede perder su resultado.
 
 ### OpenCode 2
 
@@ -43,7 +45,7 @@ No hay procesos aparte: el plugin corre dentro de OpenCode.
 |---|---|
 | Hook `prompt` | `UserPromptSubmit` |
 | Hook `context` | `SessionStart`. El contexto se calcula una vez por sesión y va en cada petición |
-| Evento `session.execution.succeeded` | `SessionEnd`, cada vez que el agente termina de responder |
+| Evento `session.execution.succeeded` | `Stop` y `SessionEnd`, cada vez que el agente termina de responder |
 
 ### Cursor
 
@@ -51,6 +53,7 @@ No hay procesos aparte: el plugin corre dentro de OpenCode.
 |---|---|---|
 | `sessionStart` | `SessionStart`. Cursor no lo espera, así que el contexto podría llegar después del primer mensaje | 30 s |
 | `beforeSubmitPrompt` | `UserPromptSubmit`. Cursor lo espera | 15 s |
+| `afterAgentResponse` | `Stop`, por cada mensaje del agente. Cuenta el último | 15 s |
 | `sessionEnd` | `SessionEnd`. Cursor no lo espera | 30 s |
 
 - El proyecto es el que Cursor indica en el evento. Con varias carpetas abiertas, es la primera que sea un proyecto, aunque estés trabajando en otra. Si no indica ninguno, no se captura nada.
@@ -67,6 +70,17 @@ kairos-mem parte el mensaje en frases y guarda las que tienen un marcador de dec
 | Pendiente | `pending`, `next session`, `don't forget`, `remind me`, `todo:`, `to-do:` | `pendiente`, `queda por`, `falta por`, `más tarde`, `en otra sesión`, `recuérdame`, `no olvides` |
 
 Lee los primeros 4.000 caracteres de cada mensaje. Guarda hasta 8 decisiones y 8 pendientes por sesión, de 200 caracteres cada uno. Una decisión dicha de otra forma no se detecta: guárdala con [`memory save`](cli.es.md#memory-save).
+
+## El resultado de una sesión
+
+Lo que se hizo está en las respuestas del agente, no en tus mensajes. kairos-mem guarda el primer párrafo de la última como resultado de la sesión, sin preguntar a ningún modelo:
+
+- Deja fuera el código, las tablas, los títulos y las marcas de Markdown. Una introducción que termina en dos puntos va con lo que la sigue.
+- Guarda 300 caracteres como mucho, cortados en una frase o en una palabra.
+- Una respuesta que no dice nada, como `Hecho.`, se salta, y sigue el resultado anterior.
+- No guarda ninguna respuesta posterior a un mensaje `<private>` en esa sesión, ni las de los subagentes.
+
+Es una cita de lo que dijo el agente, no una comprobación de que sea verdad. Para apagarlo, escribe `"journal": { "result": false }` en tus [ajustes](configuration.es.md#claves-para-los-dos-ficheros). Para un resumen de toda la sesión está el [resumen con IA](configuration.es.md#resumen-con-ia), apagado por defecto.
 
 ## Cola
 
@@ -89,13 +103,14 @@ Cada sesión tiene una entrada. Si reanudas una sesión, su entrada crece. Conti
 - la fecha, el cliente, el id de la sesión y el motivo del cierre;
 - el número de mensajes;
 - las decisiones y los pendientes;
+- el [resultado](#el-resultado-de-una-sesión);
 - el asunto y el id corto de hasta 10 commits, del reflog de la carpeta de trabajo. Son los hechos allí entre el primer mensaje y el cierre, aunque los haya hecho otra sesión. Lo que trae un `git pull` no cuenta. No se guarda ninguno si esa carpeta ya no está o es de otro repositorio. Si era otra copia de trabajo (worktree) u otro clon del proyecto y ya no está, tampoco se guardan ficheros cambiados. Un commit deshecho después con `git reset` sigue en la lista;
 - hasta 10 rutas de ficheros: primero las de los commits, y después las que tienen cambios sin confirmar, de `git status`. Estas últimas son las del árbol de trabajo cuando se procesa el cierre, aunque las haya cambiado otra sesión;
 - datos que otro plugin añade con un [enriquecedor](../contracts/memory/v1/README.es.md#extensión-enriquecedores-enricher-1), como las tareas que cambiaron.
 
 ### Qué sesiones no dejan entrada
 
-Una sesión se descarta si se cumple **todo** esto: un mensaje como mucho, sin ficheros cambiados, sin commits, sin decisiones, sin pendientes y sin datos de un enriquecedor. Se conserva si git no respondió, porque entonces no se sabe si había cambios.
+Una sesión se descarta si se cumple **todo** esto: un mensaje como mucho, sin ficheros cambiados, sin commits, sin decisiones, sin pendientes y sin datos de un enriquecedor. Una respuesta del agente no la salva. Se conserva si git no respondió, porque entonces no se sabe si había cambios.
 
 `kairos-mem memory journal status` muestra las últimas descartadas y el porqué.
 
@@ -105,7 +120,7 @@ El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesió
 
 | Orden | Bloque | Qué lleva | Límite |
 |---:|---|---|---|
-| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con decisiones, pendientes, tareas, commits o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
+| 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con un resultado, decisiones, pendientes, tareas, commits o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Su resultado, y hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
 | 2 | Memoria validada | Primero las entradas que promoviste a regla o flujo, después las validadas | 8 |
 | 3 | Pendientes | Los de las sesiones anteriores, después los de las 3 últimas | 6 |
 

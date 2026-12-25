@@ -5,6 +5,7 @@
 ```mermaid
 flowchart LR
   P[Prompt] -->|UserPromptSubmit| L[Session log]
+  A[Answer] -->|Stop| L
   E[Session end] -->|SessionEnd| Q[Queue]
   L --> M[Next session start]
   Q --> M
@@ -13,7 +14,7 @@ flowchart LR
   S <-->|optional sync| K[Kairos]
 ```
 
-1. Each prompt leaves its decisions and pending items in a session log.
+1. Each prompt leaves its decisions and pending items in a session log, and each answer, its first paragraph.
 2. The end of the session leaves a note in a queue.
 3. The next session start turns that note into an entry of the local store.
 4. It then gives the agent the most useful memory as context.
@@ -25,6 +26,7 @@ flowchart LR
 |---|---|---|---|
 | `SessionStart` | Processes pending closes, recovers cut sessions, gives the context and starts the sync | 30 s | 30 s |
 | `UserPromptSubmit` | Extracts the decisions and pending items of the prompt | 15 s, in the background | 15 s |
+| `Stop` | Keeps the start of the answer of the agent | 15 s, in the background | 15 s |
 | `SessionEnd` | Puts the close in the queue and starts the sync | 5 s | 3 s |
 
 - The client applies the limit. In normal use the hooks take much less.
@@ -33,7 +35,7 @@ flowchart LR
 - No process runs for each tool the agent uses.
 - Subagents are not captured.
 
-**In Claude Code the prompt hook is asynchronous**, so as not to delay you. A session that ends within a fraction of a second of its prompt can lose that turn.
+**In Claude Code the hooks of the prompt and of the answer are asynchronous**, so as not to delay you. A session that ends within a fraction of a second of its prompt can lose that turn, and one that ends right after the last answer, as `claude -p` does, can lose its result.
 
 ### OpenCode 2
 
@@ -43,7 +45,7 @@ There are no separate processes: the plugin runs inside OpenCode.
 |---|---|
 | `prompt` hook | `UserPromptSubmit` |
 | `context` hook | `SessionStart`. The context is computed once per session and goes in each request |
-| `session.execution.succeeded` event | `SessionEnd`, each time the agent finishes answering |
+| `session.execution.succeeded` event | `Stop` and `SessionEnd`, each time the agent finishes answering |
 
 ### Cursor
 
@@ -51,6 +53,7 @@ There are no separate processes: the plugin runs inside OpenCode.
 |---|---|---|
 | `sessionStart` | `SessionStart`. Cursor does not wait for it, so the context could arrive after the first prompt | 30 s |
 | `beforeSubmitPrompt` | `UserPromptSubmit`. Cursor waits for it | 15 s |
+| `afterAgentResponse` | `Stop`, for each message of the agent. The last one counts | 15 s |
 | `sessionEnd` | `SessionEnd`. Cursor does not wait for it | 30 s |
 
 - The project is the one Cursor names in the event. With several folders open, it is the first one that is a project, also if you are working in another. If it names none, nothing is captured.
@@ -67,6 +70,17 @@ kairos-mem splits the prompt into sentences and keeps those with a decision or p
 | Pending | `pending`, `next session`, `don't forget`, `remind me`, `todo:`, `to-do:` | `pendiente`, `queda por`, `falta por`, `más tarde`, `en otra sesión`, `recuérdame`, `no olvides` |
 
 It reads the first 4,000 characters of each prompt. It keeps up to 8 decisions and 8 pending items for each session, of 200 characters each. A decision in other words is not detected: save it with [`memory save`](cli.md#memory-save).
+
+## The result of a session
+
+What was done is said in the answers of the agent, not in your prompts. kairos-mem keeps the first paragraph of the last one as the result of the session, without asking any model:
+
+- It leaves out code, tables, headings and the marks of Markdown. An introduction that ends in a colon goes with what follows it.
+- It keeps 300 characters at most, cut at a sentence or at a word.
+- An answer that says nothing, such as `Done.`, is skipped, and the previous result stays.
+- It does not keep any answer after a `<private>` prompt in that session, nor those of subagents.
+
+It is a quote of what the agent said, not a check that it is true. To turn it off, write `"journal": { "result": false }` in your [settings](configuration.md#keys-for-both-files). For a summary of the whole session there is the [AI summary](configuration.md#ai-summary), off by default.
 
 ## Queue
 
@@ -89,13 +103,14 @@ Each session has one entry. If you resume a session, its entry grows. It contain
 - the date, the client, the session id and the reason of the close;
 - the number of prompts;
 - the decisions and pending items;
+- the [result](#the-result-of-a-session);
 - the subject and the short id of up to 10 commits, from the reflog of the working folder. They are those made there between the first prompt and the close, also if another session made them. What a `git pull` brings does not count. None are kept if that folder is gone or belongs to another repository. If it was another worktree or clone of the project and is gone, no changed files are kept either. A commit undone later with `git reset` stays in the list;
 - up to 10 paths of files: first those of the commits, and then those with uncommitted changes, from `git status`. The latter are those of the working tree when the close is processed, also if another session changed them;
 - data that another plugin adds with an [enricher](../contracts/memory/v1/README.md#extension-enrichers-enricher-1), such as the tasks that changed.
 
 ### Which sessions leave no entry
 
-A session is discarded if **all** of this is true: one prompt at most, no changed files, no commits, no decisions, no pending items and no data from an enricher. It is kept if git did not answer, because then it is not known whether there were changes.
+A session is discarded if **all** of this is true: one prompt at most, no changed files, no commits, no decisions, no pending items and no data from an enricher. An answer of the agent does not save it. It is kept if git did not answer, because then it is not known whether there were changes.
 
 `kairos-mem memory journal status` shows the last discarded ones and why.
 
@@ -105,7 +120,7 @@ The limit is **4,000 characters**. It is given on starting and on resuming a ses
 
 | Order | Block | What it has | Limit |
 |---:|---|---|---|
-| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with decisions, pending items, tasks, commits or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
+| 1 | Sessions | The newest one that says something, and another one. For the second one, a session with a result, decisions, pending items, tasks, commits or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Its result, and up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
 | 2 | Validated memory | Entries you promoted to rule or workflow first, then the validated ones | 8 |
 | 3 | Pending items | Those of the sessions above, then those of the latest 3 | 6 |
 

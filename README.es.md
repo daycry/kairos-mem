@@ -8,7 +8,7 @@ La memoria vive en tu equipo y no necesita cuenta. Si usas [Kairos](https://gith
 
 ## Qué hace
 
-- **Captura cada sesión** con tres hooks: inicio de sesión, mensaje y fin de sesión.
+- **Captura cada sesión** con cuatro hooks: inicio de sesión, mensaje, respuesta y fin de sesión.
 - **Da contexto al empezar:** sesiones recientes, memoria validada y pendientes, en 4.000 caracteres como mucho.
 - **Busca, corrige y olvida** memoria con el comando `kairos-mem`.
 - **Redacta los secretos** antes de escribir en el disco.
@@ -17,7 +17,7 @@ La memoria vive en tu equipo y no necesita cuenta. Si usas [Kairos](https://gith
 
 ## Qué no hace
 
-- No guarda tus mensajes enteros, las respuestas del modelo ni el contenido de tus ficheros. Sí guarda las frases tuyas que suenan a decisión o a pendiente. Consulta [Privacidad](docs/privacy.es.md).
+- No guarda tus mensajes enteros, las respuestas enteras del modelo ni el contenido de tus ficheros. Sí guarda las frases tuyas que suenan a decisión o a pendiente, y el primer párrafo de la última respuesta. Consulta [Privacidad](docs/privacy.es.md).
 - No captura fuera de un repositorio git, salvo que la carpeta tenga su propio `.kairos/project.json`.
 - No envía nada a Kairos hasta que enlazas el proyecto e inicias sesión.
 - Todavía no está en el registro de npm. Instálalo desde la release de GitHub.

@@ -14,6 +14,7 @@ const SESSION_LIMIT_MS = 180000;
 // No real model answers at once. In Claude Code the prompt hook is async, so as not to delay the user, and a
 // session that ends before it has run (0.3 s here with an instant answer) loses that turn.
 const THINKING_MS = 1500;
+const READING_MS = 5000;
 const base = mkdtempSync(join(tmpdir(), 'kairos-live-'));
 const dir = name => { const path = join(base, name); mkdirSync(path, { recursive: true }); return path; };
 const repo = dir('repo'), home = dir('home'), profile = dir('profile'), config = dir('config');
@@ -25,7 +26,9 @@ const git = (...args) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c'
 git('init', '-q'); writeFileSync(join(repo, 'README.md'), '# live\n'); git('add', '-A'); git('commit', '-qm', 'init');
 
 // ---- the fake model: one short answer in the protocol of each client
-let asked = '';
+let asked = '', summary = '';
+const SUMMARY = 'La cola del proyecto pasa a Redis.';
+const ANSWER = 'La cache del proyecto usa ahora SQLite y sus pruebas pasan.';
 const events = (res, list) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const [name, data] of list) res.write(`${name ? `event: ${name}\n` : ''}data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`); res.end(); };
 const json = (res, data) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
 const typed = list => list.map(data => [data.type, data]);
@@ -37,23 +40,26 @@ const server = createServer((req, res) => {
     await new Promise(resolve => setTimeout(resolve, THINKING_MS));
     const path = req.url.split('?')[0];
     const stream = /"stream":\s*true/.test(body);
+    const ofSummary = path.endsWith('/messages') && body.includes('<data>');
+    if (ofSummary) summary = body;
+    const text = ofSummary ? JSON.stringify({ resumen: SUMMARY, decisiones: ['Usar Redis para las colas'], pendientes: [] }) : ANSWER;
     if (path.endsWith('/responses')) {
       return events(res, typed([{ type: 'response.created', response: { id: 'r1' } },
-        { type: 'response.output_item.done', item: { type: 'message', role: 'assistant', id: 'm1', content: [{ type: 'output_text', text: 'hecho' }] } },
+        { type: 'response.output_item.done', item: { type: 'message', role: 'assistant', id: 'm1', content: [{ type: 'output_text', text: ANSWER }] } },
         { type: 'response.completed', response: { id: 'r1', usage: { input_tokens: 1, input_tokens_details: null, output_tokens: 1, output_tokens_details: null, total_tokens: 2 } } }]));
     }
     if (path.endsWith('/chat/completions')) {
       const head = { id: 'x', created: 1, model: 'm' };
-      if (!stream) return json(res, { ...head, object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'hecho' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
-      return events(res, [{ delta: { role: 'assistant', content: 'hecho' }, index: 0 }, { delta: {}, index: 0, finish_reason: 'stop' }]
+      if (!stream) return json(res, { ...head, object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: ANSWER }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+      return events(res, [{ delta: { role: 'assistant', content: ANSWER }, index: 0 }, { delta: {}, index: 0, finish_reason: 'stop' }]
         .map(choice => [null, { ...head, object: 'chat.completion.chunk', choices: [choice] }]).concat([[null, '[DONE]']]));
     }
     if (path.endsWith('/count_tokens')) return json(res, { input_tokens: 1 });
     if (path.endsWith('/messages')) {
       const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
-      if (!stream) return json(res, { ...message, content: [{ type: 'text', text: 'hecho' }], stop_reason: 'end_turn' });
+      if (!stream) return json(res, { ...message, content: [{ type: 'text', text }], stop_reason: 'end_turn' });
       return events(res, typed([{ type: 'message_start', message }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hecho' } }, { type: 'content_block_stop', index: 0 },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, { type: 'content_block_stop', index: 0 },
         { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } }, { type: 'message_stop' }]));
     }
     return json(res, { data: [], models: [] });
@@ -72,13 +78,19 @@ function install(command, args) {
   if (result.status !== 0) { console.log(result.stdout); process.exit(1); }
   return result.stdout;
 }
-function run(command, args) {
+// `message`: the session stays open some seconds after its answer, as when somebody types. With a plain `claude -p` the
+// process ends at once and cuts its async hooks: docs/how-it-works.md says that such a session can lose its result.
+function run(command, args, message = null) {
   asked = '';
   const started = Date.now();
   return new Promise(resolve => {
-    const child = spawn(command, args, { cwd: repo, env, shell: WINDOWS && command !== process.execPath, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { out += chunk; });
+    const child = spawn(command, args, { cwd: repo, env, shell: WINDOWS && command !== process.execPath, stdio: [message ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    let out = '', leaving = false;
+    if (message) child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: message } }) + '\n');
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
+      out += chunk;
+      if (message && !leaving && out.includes('"type":"result"')) { leaving = true; setTimeout(() => child.stdin.end(), READING_MS); }
+    });
     const limit = setTimeout(() => child.kill('SIGKILL'), SESSION_LIMIT_MS);
     child.on('close', code => { clearTimeout(limit); resolve({ code, out, asked, ms: Date.now() - started }); });
   });
@@ -92,7 +104,7 @@ const CLIENTS = {
     Object.assign(env, { CLAUDE_CONFIG_DIR: profile, ANTHROPIC_BASE_URL: origin, ANTHROPIC_API_KEY: 'fake', DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
     install('claude', ['plugin', 'marketplace', 'add', source()]);
     install('claude', ['plugin', 'install', 'kairos-mem@kairos-mem']);
-    return text => run('claude', ['-p', quoted(text)]);
+    return text => run('claude', ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], text);
   },
   codex() {
     env.CODEX_HOME = profile;
@@ -141,8 +153,23 @@ if (state().some(path => /[\\/]pending[\\/][0-9a-f]+\.json$/.test(path))) {
 }
 last = await turn('que historial tienes');
 check('the next session receives the decision', last.asked.includes('Decidimos usar SQLite'), last.out);
+check('and what the agent answered at the end', last.asked.includes(ANSWER), last.out);
 last = await turn('sigue');
 check('a session with nothing to say does not hide it', last.asked.includes('Decidimos usar SQLite'), last.out);
+
+if (client === 'claude') {
+  // The AI summary, which a background process asks the same claude for, once the session has closed.
+  mkdirSync(join(home, '.kairos'), { recursive: true });
+  writeFileSync(join(home, '.kairos', 'config.json'), JSON.stringify({ journal: { ai_summary: 'haiku' } }));
+  await turn('Decidimos usar Redis para las colas.');
+  await turn('sigue');
+  const done = () => state().some(path => path.endsWith('entries.jsonl') && readFileSync(path, 'utf8').includes(SUMMARY));
+  for (let second = 0; second < 90 && !done(); second++) await new Promise(resolve => setTimeout(resolve, 1000));
+  check('the AI summary replaces the one of the rules', done(), state().filter(path => path.endsWith('estado.json')).map(path => readFileSync(path, 'utf8')).join('\n'));
+  const request = JSON.parse(summary || '{}');
+  check('its request has the session, the cheap model and no tools', /haiku/.test(request.model) && !request.tools?.length && summary.includes('Decidimos usar Redis'), summary);
+  check('and nothing of what waited for it is left', !state().some(path => /[\\/]texts[\\/].*\.jsonl$/.test(path) && readFileSync(path, 'utf8').includes('Redis')));
+}
 
 if (client === 'codex') {
   // Codex gives SessionEnd 3 s. A close that was cut is recovered from the prompt log after 30 idle minutes.

@@ -71,7 +71,7 @@ codex plugin marketplace add daycry/kairos-mem
 codex plugin add kairos-mem@kairos-mem
 ```
 
-Open Codex, type `/hooks` and approve the three kairos-mem hooks: `SessionStart`, `UserPromptSubmit` and `SessionEnd`. Codex does not run a hook you have not approved, so until then nothing is captured.
+Open Codex, type `/hooks` and approve the four kairos-mem hooks: `SessionStart`, `UserPromptSubmit`, `Stop` and `SessionEnd`. Codex does not run a hook you have not approved, so until then nothing is captured. If you come from a version before 1.9.0, `Stop` is new: approve it too.
 
 ### Update
 
@@ -181,7 +181,7 @@ kairos-mem setup --client cursor
 kairos-mem setup --client cursor --yes
 ```
 
-It adds three hooks to `~/.cursor/hooks.json`. Cursor reads the file again by itself; if the hooks do not appear in the **Hooks** tab of **Customize**, restart it. Run `setup` inside your project: if it is linked to Kairos, it also registers [the Kairos MCP server](sync.md#the-kairos-tools-in-the-agent-mcp).
+It adds four hooks to `~/.cursor/hooks.json`. Cursor reads the file again by itself; if the hooks do not appear in the **Hooks** tab of **Customize**, restart it. Run `setup` inside your project: if it is linked to Kairos, it also registers [the Kairos MCP server](sync.md#the-kairos-tools-in-the-agent-mcp).
 
 - **If you also use Claude Code:** Cursor runs the hooks of `~/.claude/settings.json` too, unless you turn off **Include Third-Party Plugins, Skills, and Other Configs** in its settings. kairos-mem notices it and counts each prompt once. On Windows, do not count on those hooks alone: PowerShell does not accept the way they are written.
 - **On Windows, check your accents:** Cursor passes the prompts through PowerShell. The command that `setup` registers kept the accents in two of the three ways of passing them that we tried, and we have not tried a real Cursor. If an entry shows odd characters instead of an accent, [tell us](https://github.com/daycry/kairos-mem/issues).
@@ -196,7 +196,7 @@ Update the CLI. Repeat `setup --client cursor --yes` if the folder of the packag
 
 ### Uninstall
 
-Remove the three hooks with `kairos-mem.mjs` from `~/.cursor/hooks.json`, and `kairos` from `mcpServers` in `~/.cursor/mcp.json` if you added it. Then uninstall the CLI.
+Remove the four hooks with `kairos-mem.mjs` from `~/.cursor/hooks.json`, and `kairos` from `mcpServers` in `~/.cursor/mcp.json` if you added it. Then uninstall the CLI.
 
 ## Claude Code and Codex without the plugin
 

@@ -8,10 +8,11 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import plugin, { KairosMem, setup } from '../opencode/kairos-mem.mjs';
-import { userText } from '../opencode/text.mjs';
+import { lastAnswer, userText } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay } from '../lib/journal/materialize.mjs';
 import { packageRoot } from '../lib/register.mjs';
+import { openStore } from '../lib/store.mjs';
 
 let home, env, repo;
 const message = text => ({ message: { role: 'user' }, parts: [{ type: 'text', text }, { type: 'file', url: 'x' }] });
@@ -62,6 +63,19 @@ test('bad input never throws into OpenCode and writes nothing', async () => {
   await hooks['experimental.chat.system.transform']({ sessionID: 'ok' }, null);
   assert.equal(existsSync(journalDirs(repo, env).prompts), false);
   assert.equal(userText({ parts: [{ type: 'text', text: 'a', synthetic: true }] }), '');
+});
+
+test('the result of the session is the last answer, read from the messages of each version', async () => {
+  const text = 'La cache usa ahora SQLite y sus pruebas pasan.';
+  const v1 = [{ info: { role: 'user' }, parts: [{ type: 'text', text: 'pregunta' }] }, { info: { role: 'assistant' }, parts: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }];
+  const v2 = [{ type: 'user', text: 'pregunta' }, { type: 'assistant', content: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }, { type: 'system' }];
+  assert.deepEqual([lastAnswer(v1), lastAnswer(v2), lastAnswer(v1.slice(0, 1)), lastAnswer(null), lastAnswer([{ type: 'assistant' }])], [text, text, '', '', '']);
+  const client = { session: { get: async ({ path }) => ({ data: { id: path.id } }), messages: async ({ path }) => ({ data: path.id === 'ses_1' ? v1 : [] }) } };
+  const hooks = await KairosMem({ directory: repo, client }, { env });
+  await hooks['chat.message']({ sessionID: 'ses_1' }, message('Decidimos usar SQLite.'));
+  await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
+  await replay(repo, { env });
+  assert.equal(openStore(repo, { env }).findBySource('kairos-mem', 'session/ses_1').data.journal.resultado, text);
 });
 
 // OpenCode V2. Checked against the real 2.0.12 on 2026-12-22 with a fake model: the shape of the

@@ -13,6 +13,12 @@
         "timeout": 15
       }
     ],
+    "afterAgentResponse": [
+      {
+        "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event Stop",
+        "timeout": 15
+      }
+    ],
     "sessionEnd": [
       {
         "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event SessionEnd",

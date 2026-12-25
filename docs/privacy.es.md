@@ -9,14 +9,17 @@ kairos-mem trabaja en tu equipo. No tiene telemetría. Solo habla con el servido
 | Se guarda | No se guarda |
 |---|---|
 | Frases de tus mensajes con una decisión o un pendiente: hasta 8 de cada por sesión, de 200 caracteres | El resto de tus mensajes |
-| Número de mensajes, fecha, cliente e id de la sesión | Las respuestas del modelo |
+| El comienzo de la última respuesta del agente: su primer párrafo, hasta 300 caracteres | El resto de sus respuestas |
+| Número de mensajes, fecha, cliente e id de la sesión | El razonamiento del modelo |
 | Rutas de hasta 10 ficheros, cambiados o confirmados | El contenido de tus ficheros |
 | Asunto e id corto de hasta 10 commits hechos en el repositorio con la sesión abierta | El resto del mensaje del commit y sus cambios |
 | Ruta de la carpeta de trabajo y de la transcripción del cliente | El contenido de la transcripción: nunca se abre |
 | Lo que guardas con `memory save` | Lo que hacen las herramientas del agente |
 | | Los mensajes que el modelo escribe a sus subagentes |
 
-Las frases son **citas literales** de lo que escribiste. Están en el almacén local, y van a Kairos si sincronizas.
+Las frases y el comienzo de esa respuesta son **citas literales**. Están en el almacén local, y van a Kairos si sincronizas. Para no guardar nada de las respuestas, escribe `"journal": { "result": false }` en [cualquiera de los dos ficheros de ajustes](configuration.es.md#claves-para-los-dos-ficheros).
+
+El [resumen con IA](configuration.es.md#resumen-con-ia), apagado por defecto, guarda más durante un tiempo: consulta [sus textos](#los-textos-del-resumen-con-ia).
 
 ## Redacción de secretos
 
@@ -43,7 +46,8 @@ Si el filtro no puede analizar un texto, lo sustituye entero.
 
 | Dónde la escribes | Qué pasa |
 |---|---|
-| En un mensaje | El mensaje **entero** no se captura. El resto de la sesión sí |
+| En un mensaje | El mensaje **entero** no se captura, ni ninguna respuesta del agente desde ahí en esa sesión, porque podría repetirlo. Tus demás mensajes sí |
+| En una respuesta del agente | Esa respuesta no se captura |
 | En `memory save` o `memory correct` | Se quita el bloque. Sin etiqueta de cierre, se quita todo lo que sigue |
 
 ```text
@@ -59,7 +63,7 @@ Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kair
 | Lugar | Qué tiene |
 |---|---|
 | `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización |
-| `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola |
+| `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola. En `private/`, un fichero vacío por cada sesión con un mensaje `<private>`, durante 45 días. En `texts/`, los [textos del resumen con IA](#los-textos-del-resumen-con-ia) |
 | `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
 | `cursor/` | Ficheros vacíos cuyo nombre es un hash de un evento de Cursor. Cada uno se borra pasado un día, en el siguiente inicio de sesión o mensaje en Cursor |
 | `auth-me/` | Permisos de tu token en Kairos. Ni el token ni tu nombre |
@@ -81,7 +85,7 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 
 | Qué | Cuándo |
 |---|---|
-| Entradas de sesión: decisiones, pendientes, asuntos de los commits, rutas de ficheros, fechas, cliente, id de la sesión y avisos | Al empezar y terminar una sesión, o con `kairos-mem sync` |
+| Entradas de sesión: decisiones, pendientes, comienzo de la última respuesta del agente, asuntos de los commits, rutas de ficheros, fechas, cliente, id de la sesión y avisos | Al empezar y terminar una sesión, o con `kairos-mem sync` |
 | Entradas de `memory save`: título, cuerpo, categoría, etiquetas, referencias y relaciones | Igual |
 | Borrado de una entrada ya subida, sin su texto | Igual |
 | Identificadores de entradas, para preguntar por su estado | Igual |
@@ -94,7 +98,16 @@ Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memor
 
 La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revísala antes con `kairos-mem memory search`.
 
-**El resumen con IA no va a Kairos, sino a Anthropic.** Con `journal.ai_summary` encendido, `kairos-mem memory journal replay` le da a `claude` las decisiones y los pendientes de cada sesión, también sin un proyecto enlazado.
+### Los textos del resumen con IA
+
+Con [`journal.ai_summary`](configuration.es.md#resumen-con-ia) encendido, y solo entonces, tus mensajes y las respuestas finales del agente en Claude Code van a **Anthropic**, a través de tu `claude`, también sin un proyecto enlazado. No van a Kairos: lo que sube es el resumen, como parte de la entrada.
+
+Hasta que se hace el resumen, están en `journal/<proyecto>/texts/`, sin los secretos que conoce el filtro. Lo que lleva `<private>` no está ahí. Se borran:
+
+- cuando el resumen está hecho, o tras 3 fallos;
+- en el siguiente inicio de sesión, si apagaste el resumen o la captura;
+- con la sesión, si no deja entrada, o si [olvidas su entrada](#borrar-una-entrada) antes del resumen;
+- tras 7 días sin cambios, en un inicio de sesión.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
 

@@ -8,7 +8,7 @@ The memory lives on your computer and needs no account. If you use [Kairos](http
 
 ## What it does
 
-- **Captures each session** with three hooks: session start, prompt and session end.
+- **Captures each session** with four hooks: session start, prompt, answer and session end.
 - **Gives context at the start:** recent sessions, validated memory and pending items, in 4,000 characters at most.
 - **Searches, corrects and forgets** memory with the `kairos-mem` command.
 - **Redacts secrets** before writing to disk.
@@ -17,7 +17,7 @@ The memory lives on your computer and needs no account. If you use [Kairos](http
 
 ## What it does not do
 
-- It does not store your prompts whole, the answers of the model or the content of your files. It does store sentences of yours that sound like a decision or a pending item. See [Privacy](docs/privacy.md).
+- It does not store your prompts whole, the whole answers of the model or the content of your files. It does store sentences of yours that sound like a decision or a pending item, and the first paragraph of the last answer. See [Privacy](docs/privacy.md).
 - It does not capture outside a git repository, unless the folder has its own `.kairos/project.json`.
 - It does not send anything to Kairos until you link the project and log in.
 - It is not in the npm registry yet. Install it from the GitHub release.

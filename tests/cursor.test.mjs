@@ -68,12 +68,15 @@ describe('the hooks', () => {
   test('a session is captured and the next one gets it, without the email nor the transcript', async () => {
     assert.deepEqual(await hook('SessionStart', start()), QUIET);
     assert.deepEqual(await hook('UserPromptSubmit', turn('We decided to use SQLite for the cache.')), QUIET);
+    assert.deepEqual(await hook('Stop', base({ hook_event_name: 'afterAgentResponse', text: 'The cache uses SQLite now and its tests pass.' })), QUIET);
+    assert.deepEqual(await hook('Stop', base({ hook_event_name: 'stop', status: 'completed', loop_count: 0 }), { runtime: 'claude' }), QUIET);
     assert.deepEqual(await hook('SessionEnd', end()), QUIET);
     settle();
     const next = await hook('SessionStart', start('conv-2'));
     const answer = JSON.parse(next.out);
     assert.deepEqual([next.code, next.err, Object.keys(answer)], [0, '', ['additional_context']]);
     assert.match(answer.additional_context, /We decided to use SQLite for the cache/);
+    assert.match(answer.additional_context, /result \(quote of the agent\): The cache uses SQLite now and its tests pass\./);
     const text = stateFiles().map(name => readFileSync(name, 'utf8')).join('\n');
     assert.match(text, /"runtime":"cursor"/);
     const found = await finish(spawn(process.execPath, [BIN, 'memory', 'journal', 'select', '--runtime', 'cursor'], { cwd: repo, env: childEnv() }), '');
@@ -183,14 +186,14 @@ test('the first call: again after a while for a start, never for a turn, and alw
 describe('setup --client cursor', () => {
   const bin = '/opt/kairos-mem/bin/kairos-mem.mjs';
 
-  test('adds the three hooks, keeps the others, replaces ours and is idempotent', () => {
+  test('adds the hooks, keeps the others, replaces ours and is idempotent', () => {
     const created = mergeCursorHooks(null, { bin });
     assert.equal(created.action, 'create');
     const data = JSON.parse(created.text);
     assert.deepEqual([data.version, Object.keys(data.hooks)], [1, Object.keys(CURSOR_EVENTS)]);
     assert.equal(mergeCursorHooks(created.text, { bin }).action, 'unchanged');
     const mine = { command: './audit.sh', loop_limit: 3 };
-    assert.deepEqual(Object.values(data.hooks).map(([hook]) => hook.timeout), [30, 15, 30]);
+    assert.deepEqual(Object.values(data.hooks).map(([hook]) => hook.timeout), [30, 15, 15, 30]);
     const [own] = data.hooks.sessionStart;
     const before = '\uFEFF' + JSON.stringify({ version: 1, other: true, hooks: { stop: [mine], sessionStart: [{ ...own, timeout: 60 }, mine, own] } });
     const after = JSON.parse(mergeCursorHooks(before, { bin: '/new/kairos-mem.mjs' }).text);

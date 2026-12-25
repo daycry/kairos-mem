@@ -24,14 +24,15 @@ For each key: the project file wins over your user file, and your user file wins
 | `capture` | text | `off`, `summary`, `full` | `summary` in a git repository or in a folder with `.kairos/project.json`; always `off` elsewhere | Captures the sessions. `full` does the same as `summary` today |
 | `context` | text | `off`, `auto` | `auto` | Gives context to the agent at the start of a session |
 | `journal.turns` | boolean | `true`, `false` | `true` | With `false`, the prompts are not read: a session keeps only its data and the changed files, and the filter of empty sessions does not apply |
-| `journal.ai_summary` | boolean | `true`, `false` | `false` | Asks `claude` for a summary. See [AI summary](#ai-summary) |
+| `journal.result` | boolean | `true`, `false` | `true` | Keeps the start of the last answer of the agent as the [result of the session](how-it-works.md#the-result-of-a-session). With `journal.turns: false` it is not kept either |
+| `journal.ai_summary` | text | `false`, `"haiku"`, `"sonnet"` | `false` | Asks that model of Claude for a summary. Only your user file turns it on; a project can only turn it off, with `false`. See [AI summary](#ai-summary) |
 | `journal.orphan_window_min` | integer | 1 to 525600 minutes | `1440` | Idle time after which a session that never closed is recovered |
 | `journal.inactivity_window_min` | integer | 1 to 525600 minutes | `30` | The same, when kairos-mem can see that the transcript of the client is idle too |
 | `journal.replay.budget_ms` | integer | 0 to 5000 ms | `300` | Time to process pending closes at the start of a session |
 | `journal.replay.max` | integer | 0 to 50 | `3` | Pending closes processed at the start of a session |
 
 - An integer outside its range is moved to the nearest limit. Something that is not an integer is ignored.
-- Each key of `journal` is taken separately from the project or from your user file. `journal.replay` is taken as a whole: if the project has it, yours is not read.
+- Each key of `journal` is taken separately from the project or from your user file, except `ai_summary`. `journal.replay` is taken as a whole: if the project has it, yours is not read.
 - With `0` in `budget_ms` or in `max`, the start of a session processes nothing. You have to run `kairos-mem memory journal replay`.
 
 ## The language
@@ -140,7 +141,7 @@ In Codex, remove it with `codex plugin remove kairos-mem@kairos-mem`.
 | `KAIROS_MEM_NO_AUTOSYNC` | With the value `1`, the hooks do not start the sync |
 | `KAIROS_MEM_LANG` | [The language](#the-language) of the messages: `en` or `es` |
 | `KAIROS_MEM_BIN` | Path of the CLI that other plugins must use, before the `PATH` and `install.json` |
-| `ANTHROPIC_API_KEY` | Only for the AI summary |
+| `ANTHROPIC_API_KEY` | Not of kairos-mem: if it is set, `claude` uses it for the [AI summary](#ai-summary) and it is billed to that key |
 
 ### To move folders
 
@@ -176,12 +177,34 @@ You do not need to touch these.
 
 ## AI summary
 
-It is off by default. With `"journal": { "ai_summary": true }`, kairos-mem runs `claude -p --bare` and sends it only the decisions and pending items already extracted, never the prompts.
+It is off by default, and only works for sessions of **Claude Code**. To turn it on in all your projects, write this in `~/.kairos/config.json`:
 
-It needs `claude` in the `PATH` (on Windows, `claude.exe`) and `ANTHROPIC_API_KEY`. It waits 25 seconds at most. If something fails, the entry keeps its normal summary, with a warning.
+```json
+{ "journal": { "ai_summary": "haiku" } }
+```
 
-**It never runs at the start of a session.** It only applies to the closes still in the queue when you run this by hand:
+`"sonnet"` uses the current Sonnet model, which costs more. To leave one project out, write `"ai_summary": false` in the `journal` of its `.kairos/project.json`. A project cannot turn it on: a repository that you clone must not spend your quota.
+
+**What it does.** When a session has closed, the process that the hooks start in the background asks `claude` what was done, what was decided and what is left. The answer replaces the summary, the decisions and the pending items of its entry. If the session goes on later, the next summary starts from the previous one.
+
+**What it sends to Anthropic.** Your prompts and the final answers of the agent in that session, without the secrets that the filter knows, plus the decisions, pending items and commits of the entry. Of each text, 4,000 characters at most, and of a session, 40,000: the beginning and, mostly, the end. Until the summary is done, those texts [wait on your disk](privacy.md#the-texts-of-the-ai-summary).
+
+**What it costs.** One call for each closed session, with the login of your `claude`: it counts towards the limits of your subscription, or it is billed if you use an API key. We estimate 0.002 USD for each session with Haiku and 0.04 USD with Sonnet at API prices; it is not a measurement. `kairos-mem memory journal status` shows what Claude Code says that yours have cost.
+
+**How it is called.** `claude -p --safe-mode`, without tools, in an empty folder and without saving the session: it does not run your hooks, plugins or MCP servers, nor read your `CLAUDE.md`. It needs a Claude Code that knows `--safe-mode`; with an older one there is no summary.
+
+**If it fails**, the entry keeps its normal summary, and `kairos-mem doctor` says why. After 3 failures of a session its texts are deleted. The usual causes:
+
+| Cause | What to do |
+|---|---|
+| `claude` is not found | Install Claude Code in the `PATH`. On Windows it has to be `claude.exe` |
+| `claude` exits with an error | Update it, and run `claude` in a terminal to check that you are logged in |
+| `KAIROS_MEM_NO_AUTOSYNC=1` | The hooks do not start the background process. Do it by hand |
+
+To do now the summaries that wait, up to 3 each time:
 
 ```sh
 kairos-mem memory journal replay
 ```
+
+Before 1.9.0, `"ai_summary": true` sent only the decisions and pending items. That value no longer turns anything on, and `doctor` tells you.

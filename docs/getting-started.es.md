@@ -71,7 +71,7 @@ codex plugin marketplace add daycry/kairos-mem
 codex plugin add kairos-mem@kairos-mem
 ```
 
-Abre Codex, escribe `/hooks` y aprueba los tres hooks de kairos-mem: `SessionStart`, `UserPromptSubmit` y `SessionEnd`. Codex no ejecuta un hook que no has aprobado, así que hasta entonces no se captura nada.
+Abre Codex, escribe `/hooks` y aprueba los cuatro hooks de kairos-mem: `SessionStart`, `UserPromptSubmit`, `Stop` y `SessionEnd`. Codex no ejecuta un hook que no has aprobado, así que hasta entonces no se captura nada. Si vienes de una versión anterior a la 1.9.0, `Stop` es nuevo: apruébalo también.
 
 ### Actualizar
 
@@ -181,7 +181,7 @@ kairos-mem setup --client cursor
 kairos-mem setup --client cursor --yes
 ```
 
-Añade tres hooks a `~/.cursor/hooks.json`. Cursor vuelve a leer el fichero por sí solo; si los hooks no aparecen en la pestaña **Hooks** de **Customize**, reinícialo. Ejecuta `setup` dentro de tu proyecto: si está enlazado con Kairos, registra también [el servidor MCP de Kairos](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp).
+Añade cuatro hooks a `~/.cursor/hooks.json`. Cursor vuelve a leer el fichero por sí solo; si los hooks no aparecen en la pestaña **Hooks** de **Customize**, reinícialo. Ejecuta `setup` dentro de tu proyecto: si está enlazado con Kairos, registra también [el servidor MCP de Kairos](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp).
 
 - **Si usas también Claude Code:** Cursor ejecuta además los hooks de `~/.claude/settings.json`, salvo que desactives **Include Third-Party Plugins, Skills, and Other Configs** en sus ajustes. kairos-mem lo detecta y cuenta cada mensaje una sola vez. En Windows no te fíes solo de esos hooks: PowerShell no admite la forma en que están escritos.
 - **En Windows, comprueba los acentos:** Cursor pasa los mensajes por PowerShell. El comando que registra `setup` conservó los acentos en dos de las tres formas de pasarlos que probamos, y no hemos probado un Cursor real. Si una entrada muestra caracteres raros en lugar de un acento, [avísanos](https://github.com/daycry/kairos-mem/issues).
@@ -196,7 +196,7 @@ Actualiza la CLI. Repite `setup --client cursor --yes` si ha cambiado la carpeta
 
 ### Desinstalar
 
-Quita los tres hooks con `kairos-mem.mjs` de `~/.cursor/hooks.json`, y `kairos` de `mcpServers` en `~/.cursor/mcp.json` si lo añadiste. Después desinstala la CLI.
+Quita los cuatro hooks con `kairos-mem.mjs` de `~/.cursor/hooks.json`, y `kairos` de `mcpServers` en `~/.cursor/mcp.json` si lo añadiste. Después desinstala la CLI.
 
 ## Claude Code y Codex sin el plugin
 

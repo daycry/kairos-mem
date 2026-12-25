@@ -9,14 +9,17 @@ kairos-mem works on your computer. It has no telemetry. It only talks to the Kai
 | Kept | Not kept |
 |---|---|
 | Sentences of your prompts with a decision or a pending item: up to 8 of each for a session, of 200 characters | The rest of your prompts |
-| Number of prompts, date, client and session id | The answers of the model |
+| The start of the last answer of the agent: its first paragraph, up to 300 characters | The rest of its answers |
+| Number of prompts, date, client and session id | The reasoning of the model |
 | Paths of up to 10 files, changed or committed | The content of your files |
 | Subject and short id of up to 10 commits made in the repository while the session was open | The rest of the commit message and its changes |
 | Path of the working folder and of the transcript of the client | The content of the transcript: it is never opened |
 | What you save with `memory save` | What the tools of the agent do |
 | | The prompts that the model writes to its subagents |
 
-The sentences are **literal quotes** of what you wrote. They are in the local store, and they go to Kairos if you sync.
+The sentences and the start of that answer are **literal quotes**. They are in the local store, and they go to Kairos if you sync. To keep nothing of the answers, write `"journal": { "result": false }` in [either settings file](configuration.md#keys-for-both-files).
+
+The [AI summary](configuration.md#ai-summary), off by default, keeps more for a while: see [its texts](#the-texts-of-the-ai-summary).
 
 ## Redaction
 
@@ -43,7 +46,8 @@ If the filter cannot analyse a text, it replaces the whole of it.
 
 | Where you write it | What happens |
 |---|---|
-| In a prompt | The **whole** prompt is not captured. The rest of the session is |
+| In a prompt | The **whole** prompt is not captured, nor any answer of the agent from there on in that session, since it could repeat it. Your other prompts are |
+| In an answer of the agent | That answer is not captured |
 | In `memory save` or `memory correct` | The block is removed. Without a closing tag, everything after it is removed |
 
 ```text
@@ -59,7 +63,7 @@ State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-me
 | Place | What it has |
 |---|---|
 | `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync |
-| `journal/<project>/` | Session logs, pending closes and the queue |
+| `journal/<project>/` | Session logs, pending closes and the queue. In `private/`, an empty file for each session with a `<private>` prompt, for 45 days. In `texts/`, the [texts of the AI summary](#the-texts-of-the-ai-summary) |
 | `sessions/` | Empty files whose name is a hash of the session id |
 | `cursor/` | Empty files whose name is a hash of an event of Cursor. Each one is deleted after a day, at the next session start or prompt in Cursor |
 | `auth-me/` | Permissions of your token in Kairos. Not the token or your name |
@@ -81,7 +85,7 @@ It needs three things: a `url` and a `project_id` in `.kairos/project.json`, and
 
 | What | When |
 |---|---|
-| Session entries: decisions, pending items, subjects of commits, file paths, dates, client, session id and warnings | At the start and end of a session, or with `kairos-mem sync` |
+| Session entries: decisions, pending items, start of the last answer of the agent, subjects of commits, file paths, dates, client, session id and warnings | At the start and end of a session, or with `kairos-mem sync` |
 | Entries of `memory save`: title, body, category, tags, references and relations | The same |
 | Deletion of an entry already uploaded, without its text | The same |
 | Identifiers of entries, to ask for their state | The same |
@@ -94,7 +98,16 @@ It uses HTTPS if your `url` starts with `https://`. With `http://`, the token an
 
 The memory that you already had goes up too, once you link the project. Review it before with `kairos-mem memory search`.
 
-**The AI summary does not go to Kairos, but to Anthropic.** With `journal.ai_summary` on, `kairos-mem memory journal replay` gives `claude` the decisions and pending items of each session, also without a linked project.
+### The texts of the AI summary
+
+With [`journal.ai_summary`](configuration.md#ai-summary) on, and only then, your prompts and the final answers of the agent in Claude Code go to **Anthropic**, through your `claude`, also without a linked project. They do not go to Kairos: what goes up is the summary, as part of the entry.
+
+Until the summary is done, they are in `journal/<project>/texts/`, without the secrets that the filter knows. What has `<private>` is not there. They are deleted:
+
+- when the summary is done, or after 3 failures;
+- at the next session start, if you turned off the summary or the capture;
+- with the session, if it leaves no entry, or if you [forget its entry](#delete-one-entry) before the summary;
+- after 7 days without changes, at a session start.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
 

@@ -1,5 +1,4 @@
-// Optional AI summary, queue status and the `memory journal` verbs (L2e), adapted from
-// port-journal-spec.md sections 9.2 and 13.
+// Queue status and the `memory journal` verbs (L2e), adapted from port-journal-spec.md section 13.
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -8,7 +7,6 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aiSummary, applyAi } from '../lib/journal/ai.mjs';
 import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
@@ -21,11 +19,6 @@ const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
 const saved = { ...process.env };
 let home, env, repo;
 
-const draftLike = (extra = {}) => ({ iniciativa: 'demo', turnos: 2, decisiones: ['Decidimos A'], pendientes: ['Queda B'], resumen: 'Sesión sobre demo: 2 turno(s)',
-  resumen_por: 'determinista', avisos: [], ...extra });
-const runner = answer => () => ({ status: 0, stdout: JSON.stringify({ is_error: false, result: '```json\n' + JSON.stringify(answer) + '\n```' }) });
-const withKey = { ANTHROPIC_API_KEY: 'test-only-placeholder', PATH: '' };
-
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'kairos-mem-cli-'));
   env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
@@ -35,60 +28,6 @@ beforeEach(() => {
   spawnSync('git', ['-C', repo, 'init', '-q']);
 });
 after(() => { process.env.HOME = saved.HOME; process.env.USERPROFILE = saved.USERPROFILE; });
-
-describe('AI summary (opt-in)', () => {
-  test('uses the answer, redacted, and only the extracted items go in by stdin', () => {
-    let seen;
-    const capture = (cmd, args, options) => { seen = { args, input: options.input, guard: options.env.KAIROS_MEM_JOURNAL_IA };
-      return runner({ resumen: 'clave: Sup3rS3cr3t0!!x', decisiones: 'una', pendientes: null })(); };
-    const result = aiSummary(draftLike(), { env: withKey, runner: capture, claude: 'claude' });
-    assert.equal(result.resumen, 'clave: [REDACTED]');
-    assert.deepEqual([result.decisiones, result.pendientes], [['una'], []]);
-    assert.match(seen.input, /^<datos>\n- Decisión: Decidimos A\n- Pendiente: Queda B\n<\/datos>\n$/);
-    assert.equal(seen.args.join(' ').includes('Decidimos A'), false);  // never in argv
-    assert.equal(seen.guard, '0');
-    const applied = applyAi(draftLike(), result);
-    assert.deepEqual([applied.resumen_por, applied.pendientes], ['ia', ['Queda B']]);
-  });
-
-  for (const [label, options, expected] of [
-    ['the recursion guard', { env: { ...withKey, KAIROS_MEM_JOURNAL_IA: '0' }, claude: 'claude' }, 'guardia anti-recursión'],
-    ['nothing extracted', { env: withKey, claude: 'claude', draft: { decisiones: [], pendientes: [] } }, 'sin decisiones ni pendientes'],
-    ['no claude', { env: withKey, claude: null }, 'no está en PATH'],
-    ['no API key', { env: { PATH: '' }, claude: 'claude' }, 'sin ANTHROPIC_API_KEY'],
-    ['a timeout', { env: withKey, claude: 'claude', runner: () => ({ error: { code: 'ETIMEDOUT' } }) }, 'timeout tras 25s'],
-    ['a failure', { env: withKey, claude: 'claude', runner: () => ({ status: 2, stdout: '' }) }, 'salió con 2'],
-    ['garbage', { env: withKey, claude: 'claude', runner: () => ({ status: 0, stdout: 'nope' }) }, 'no es el JSON esperado'],
-  ]) {
-    test(`${label} degrades to the deterministic entry`, () => {
-      const result = aiSummary(draftLike(options.draft), options);
-      assert.match(result.warning, new RegExp(`${expected}.* — entrada determinista$`));
-      const applied = applyAi(draftLike(), result);
-      assert.equal(applied.resumen_por, 'determinista');
-    });
-  }
-
-  test('replay calls the AI only when the user turned it on and never with a tight budget', async () => {
-    let calls = 0;
-    const counting = () => { calls++; return runner({ resumen: 'Resumen IA' })(); };
-    capturePrompt({ session_id: 's1', prompt: 'Decidimos A. Decidimos B.' }, { root: repo, env });
-    captureEnd({ session_id: 's1', reason: 'exit' }, { root: repo, env, elapsed: () => 0 });
-    await replay(repo, { env, aiRunner: counting });
-    assert.equal(calls, 0);  // ai_summary is off by default (U-4)
-    mkdirSync(join(repo, '.kairos'));
-    writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, journal: { ai_summary: true } }));
-    capturePrompt({ session_id: 's2', prompt: 'Decidimos C.' }, { root: repo, env });
-    captureEnd({ session_id: 's2', reason: 'exit' }, { root: repo, env, elapsed: () => 0 });
-    await replay(repo, { env, aiRunner: counting, budgetMs: 300 });
-    assert.equal(calls, 0);  // SessionStart's budget is tight: never the AI
-    capturePrompt({ session_id: 's3', prompt: 'Decidimos D.' }, { root: repo, env });
-    captureEnd({ session_id: 's3', reason: 'exit' }, { root: repo, env, elapsed: () => 0 });
-    await replay(repo, { env: { ...env, ...withKey }, aiRunner: counting });
-    assert.equal(calls, 1);
-    const entry = openStore(repo, { env }).findBySource('kairos-mem', 'session/s3');
-    assert.deepEqual([entry.title, entry.data.journal.resumen_por], ['Resumen IA', 'ia']);
-  });
-});
 
 describe('queue status', () => {
   test('counts, the last dead letter and orphan sessions, with their remedies', async () => {

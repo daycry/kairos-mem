@@ -79,7 +79,7 @@ test('every skill has a SKILL.md with name and description', () => {
 
 test('the hooks of Claude Code and Codex call kairos-mem hook for the same events', () => {
   // Only events with work to do: each one starts a process, PostToolUse on every tool call.
-  const events = ['SessionStart', 'UserPromptSubmit', 'SessionEnd'];
+  const events = ['SessionStart', 'UserPromptSubmit', 'Stop', 'SessionEnd'];
   for (const [file, runtime] of [['hooks/hooks.json', 'claude'], ['hooks/codex-hooks.json', 'codex']]) {
     const { hooks } = json(file);
     assert.deepEqual(Object.keys(hooks), events, file);
@@ -87,12 +87,14 @@ test('the hooks of Claude Code and Codex call kairos-mem hook for the same event
       for (const entry of entries) for (const hook of entry.hooks) {
         assert.equal(hook.command, `node "\${CLAUDE_PLUGIN_ROOT}/bin/kairos-mem.mjs" hook --runtime ${runtime} --event ${event}`);
         assert.ok(hook.timeout > 0 && hook.timeout <= 30, `${file} ${event} timeout`);
+        // Claude Code goes on without waiting for what is only kept.
+        assert.equal(hook.async, runtime === 'claude' && ['UserPromptSubmit', 'Stop'].includes(event) ? true : undefined);
       }
     }
   }
 });
 
-test('Cursor gets the same three events under its own names, with a path every shell understands', () => {
+test('Cursor gets the same events under its own names, with a path every shell understands', () => {
   const { version, hooks } = json('hooks/cursor-hooks.json');
   assert.equal(version, 1);
   assert.deepEqual(Object.keys(hooks), Object.keys(CURSOR_EVENTS));

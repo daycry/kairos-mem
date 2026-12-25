@@ -18,7 +18,7 @@ import { journalDirs } from '../lib/journal/paths.mjs';
 import { recover, replay, validateEnvelope } from '../lib/journal/materialize.mjs';
 import { NO_GIT, localDate, sessionSource, touchedFiles } from '../lib/journal/entry.mjs';
 import { journalStatus } from '../lib/journal/status.mjs';
-import { openStore } from '../lib/store.mjs';
+import { Store, openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
@@ -59,10 +59,8 @@ const stalledClose = sid => {
 // A lock of another host, fresh: it is never reaped within a test.
 const foreignLock = path => writeFileSync(path, JSON.stringify({ pid: 1, host: 'elsewhere', at: Date.now(), token: 't' }));
 
-// The AI summary is the only injection point inside the materialization of one item: it runs after
-// the deterministic entry is written and its runner may throw. It needs an API key in the env.
-const withAi = () => ({ env: { ...env, ANTHROPIC_API_KEY: 'test-only-placeholder' }, ia: 'on' });
-const aiAnswer = () => ({ status: 0, stdout: JSON.stringify({ is_error: false, result: JSON.stringify({ resumen: 'Resumen IA' }) }) });
+// Something happens, or fails, while the entry of one item is written.
+const onPut = (t, action) => { const put = Store.prototype.put; t.mock.method(Store.prototype, 'put', function (input) { action(input); return put.call(this, input); }); };
 
 const child = (args, { onStdout } = {}) => {
   const proc = spawn(process.execPath, args, { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home } });
@@ -269,18 +267,19 @@ describe('replay: concurrency (section 6.2)', () => {
 
 describe('replay: one item (section 6.3)', () => {
   // test_replay_ob_reclamar_dentro_del_try_no_aborta_sin_json
-  test('an error claiming cuts the loop, keeps what was done and still returns the result', async () => {
+  test('an error claiming cuts the loop, keeps what was done and still returns the result', async t => {
     turn('Decidimos A.', 'first'); close('first');
     age(queuePath('outbox', envelopesIn('outbox')[0]), 60_000);
     turn('Decidimos B.', 'second'); close('second');
     // While the first item is materialized, the claim lock becomes a folder: the next claim throws.
-    const aiRunner = () => { mkdirSync(join(dirs.queue, '.claim.lock')); return aiAnswer(); };
-    const result = await run({ ...withAi(), aiRunner });
+    onPut(t, () => mkdirSync(join(dirs.queue, '.claim.lock'), { recursive: true }));
+    const result = await run();
     assert.deepEqual([result.materializados, result.restantes, result.bloqueado], [1, 1, false]);
     assert.ok(entryOf('first'));
     assert.equal(result.errores.length, 1);
     assert.equal(result.errores[0].event_id, null);
     assert.match(result.errores[0].causa, /^reclamar: ELOCKDAMAGED/);
+    t.mock.restoreAll();
     rmSync(join(dirs.queue, '.claim.lock'), { recursive: true });
     assert.equal((await run()).materializados, 1);
     assert.ok(entryOf('second'));
@@ -353,17 +352,14 @@ describe('replay: one item (section 6.3)', () => {
   });
 
   // test_replay_escribir_sesion_lanza_oserror_reencola_y_sigue_con_los_demas
-  test('a system error while writing the session requeues it with backoff and goes on with the others', async () => {
+  test('a system error while writing the session requeues it with backoff and goes on with the others', async t => {
     turn('Decidimos FALLA.', 'bad'); turn('Decidimos algo más.', 'bad');
     const failing = close('bad').event_id;
     age(queuePath('outbox', `${failing}.json`), 60_000);
     turn('Decidimos OK.', 'good'); turn('Decidimos otra.', 'good'); close('good');
     // EROFS was one of the codes that went to dead-letter before (bug B7): any system error is transient.
-    const aiRunner = (cmd, args, options) => {
-      if (options.input.includes('FALLA')) throw Object.assign(new Error('read-only file system'), { code: 'EROFS' });
-      return aiAnswer();
-    };
-    const result = await run({ ...withAi(), aiRunner });
+    onPut(t, input => { if (input.body.includes('FALLA')) throw Object.assign(new Error('read-only file system'), { code: 'EROFS' }); });
+    const result = await run();
     assert.deepEqual([result.materializados, result.reintentados, result.dead_letter, result.en_backoff], [1, 1, 0, 1]);
     assert.equal(result.errores.length, 1);
     assert.equal(result.errores[0].event_id, failing);
@@ -375,16 +371,13 @@ describe('replay: one item (section 6.3)', () => {
   });
 
   // test_replay_escribir_sesion_lanza_runtimeerror_va_a_dead_letter_y_sigue
-  test('an error that is not a system error sends the envelope straight to dead-letter and goes on', async () => {
+  test('an error that is not a system error sends the envelope straight to dead-letter and goes on', async t => {
     turn('Decidimos FALLA.', 'bad'); turn('Decidimos algo más.', 'bad');
     const failing = close('bad').event_id;
     age(queuePath('outbox', `${failing}.json`), 60_000);
     turn('Decidimos OK.', 'good'); turn('Decidimos otra.', 'good'); close('good');
-    const aiRunner = (cmd, args, options) => {
-      if (options.input.includes('FALLA')) throw new TypeError('a bug');
-      return aiAnswer();
-    };
-    const result = await run({ ...withAi(), aiRunner });
+    onPut(t, input => { if (input.body.includes('FALLA')) throw new TypeError('a bug'); });
+    const result = await run();
     assert.deepEqual([result.materializados, result.reintentados, result.dead_letter], [1, 0, 1]);
     assert.deepEqual(result.errores, [{ event_id: failing, causa: 'error materializando: TypeError: a bug' }]);
     const cause = readJSON(queuePath('dead-letter', `${failing}.json.causa.json`));
@@ -885,21 +878,22 @@ test('T33 R7 resumed materialized session expires even after its done envelope w
   assert.equal(existsSync(resumed), false);
 });
 
-test('T33 R2 replay renews before claiming and before each Git and AI call', async t => {
+test('T33 R2 replay renews before claiming and before each Git call', async t => {
   const { default: fs } = await import('node:fs');
   const { syncBuiltinESMExports } = await import('node:module');
   turn('Decidimos A.'); turn('Decidimos B.'); close();
   const lock = join(dirs.queue, '.replay.lock');
   const original = fs.writeSync;
-  let renewals = 0, atSummary = 0;
+  let renewals = 0, atWrite = 0;
   t.mock.method(fs, 'writeSync', (fd, data, ...args) => {
     if (args[0] === 0 && typeof data === 'string' && existsSync(lock) && data.includes(readJSON(lock).token)) renewals++;
     return original(fd, data, ...args);
   });
   syncBuiltinESMExports();
   try {
-    const result = await run({ ...withAi(), aiRunner: () => { atSummary = renewals; return aiAnswer(); } });
+    onPut(t, () => { atWrite = renewals; });
+    const result = await run();
     assert.equal(result.materializados, 1);
-    assert.ok(atSummary >= 4);
+    assert.ok(atWrite >= 4);
   } finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
 });

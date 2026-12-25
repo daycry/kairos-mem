@@ -2,17 +2,20 @@
 // journal directly instead of a hook process. What each version offers, and what it does here:
 //   V1 chat.message                        V2 session hook `prompt`          → the turn capture (only its decisions and pending items)
 //   V1 experimental.chat.system.transform  V2 session hook `context`         → the memory context, in every request of the session
-//   V1 event session.idle                  V2 event session.execution.succeeded → the session close (an idempotent envelope)
+//   V1 event session.idle                  V2 event session.execution.succeeded → the session close (an idempotent envelope),
+//      after its last answer, read with V1 client.session.messages and V2 session.context
 // The system prompt is rebuilt for every request: the context is computed once per session and the
 // same text goes in each time, so the model does not forget it and the prompt cache still matches.
 // Subagents have a session of their own whose prompts the model writes: they are never captured nor
 // given context (CA-79). A failure is swallowed: memory never breaks a session, nor makes it wait
-// for an answer that does not come. The text of a turn never reaches disk.
+// for an answer that does not come. Of a turn, only its decisions and pending items reach the disk, and of
+// the last answer, its first paragraph.
 import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
+import { captureResult } from '../lib/journal/result.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
 import { startBackgroundSync } from '../lib/background.mjs';
-import { userText } from './text.mjs';
+import { lastAnswer, userText } from './text.mjs';
 
 const SESSION = /^[A-Za-z0-9_.:-]{1,200}$/;
 const MAX_SESSIONS = 500;  // a V2 server lives for days and serves many
@@ -52,7 +55,9 @@ function journal(env) {
       return text;
     },
     // In-process: no hook launcher kills us, so the 350 ms budget of a cold hook does not apply.
-    async close(sessionId, directory) {
+    async close(sessionId, directory, messages) {
+      const answer = lastAnswer(await lookup(messages));
+      await safe(() => captureResult({ session_id: sessionId, last_assistant_message: answer }, { root: directory, env, runtime: 'opencode' }));
       await safe(() => captureEnd({ session_id: sessionId, reason: 'idle', cwd: directory }, { root: directory, env, runtime: 'opencode', elapsed: () => 0 }));
       await startBackgroundSync(directory, env);
     },
@@ -83,7 +88,7 @@ export const KairosMem = async (ctx = {}, { env = process.env } = {}) => {
       if (text && !output.system.includes(text)) output.system.push(text);
     }),
     event: ({ event } = {}) => safe(async () => {
-      if (event?.type === 'session.idle' && await ours(event.properties?.sessionID)) await memory.close(event.properties.sessionID, root);
+      if (event?.type === 'session.idle' && await ours(event.properties?.sessionID)) await memory.close(event.properties.sessionID, root, () => ctx.client?.session?.messages?.({ path: { id: event.properties.sessionID } }));
     }),
   };
 };
@@ -116,7 +121,7 @@ export async function setup(ctx, { env = process.env } = {}) {
     for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
       if (event?.type !== 'session.execution.succeeded') continue;
       const sessionId = event.data?.sessionID, directory = await folderOf(sessionId);
-      if (directory) await memory.close(sessionId, directory);
+      if (directory) await memory.close(sessionId, directory, () => ctx.session.context?.({ sessionID: sessionId }));
     }
   });
   // OpenCode waits for this to exit, and its event stream may not end when it is aborted.

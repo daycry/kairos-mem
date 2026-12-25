@@ -129,7 +129,7 @@ test('hooks: every event gets kairos-mem once, other hooks stay, an old path is 
     SessionEnd: [{ hooks: [{ type: 'command', command: '"node" "/old/kairos-mem.mjs" hook --runtime claude --event SessionEnd' }] }] } });
   const merged = JSON.parse(mergeHooks(existing, 'claude', { bin, node: 'node' }).text);
   assert.equal(merged.model, 'x');
-  assert.deepEqual(merged.hooks.Stop.flatMap(group => group.hooks.map(hook => hook.command)), ['other-tool stop']);
+  assert.deepEqual(merged.hooks.Stop.flatMap(group => group.hooks.map(hook => [hook.command, hook.async])), [['other-tool stop', undefined], [hookCommand('claude', 'Stop', { bin, node: 'node' }), true]]);
   assert.deepEqual(merged.hooks.SessionEnd.flatMap(group => group.hooks.map(hook => hook.command)), [hookCommand('claude', 'SessionEnd', { bin, node: 'node' })]);
   assert.equal(merged.hooks.UserPromptSubmit[0].hooks[0].async, true);
   assert.equal(merged.hooks.SessionStart[0].matcher, 'startup|resume|clear|compact');
@@ -138,7 +138,7 @@ test('hooks: every event gets kairos-mem once, other hooks stay, an old path is 
   usage(() => mergeHooks('{ // comment', 'claude', { bin }));
   // Codex warns above 3 s: repeating the setup corrects the 5 of before.
   const codex = JSON.parse(mergeHooks(null, 'codex', { bin, node: 'node' }).text);
-  assert.deepEqual(Object.values(codex.hooks).map(([group]) => group.hooks[0].timeout), [30, 15, 3]);
+  assert.deepEqual(Object.values(codex.hooks).map(([group]) => group.hooks[0].timeout), [30, 15, 15, 3]);
   codex.hooks.SessionEnd[0].hooks[0].timeout = 5;
   const corrected = mergeHooks(JSON.stringify(codex), 'codex', { bin, node: 'node' });
   assert.deepEqual([JSON.parse(corrected.text).hooks.SessionEnd.map(group => group.hooks[0].timeout), mergeHooks(corrected.text, 'codex', { bin, node: 'node' }).action], [[3], 'unchanged']);
@@ -148,16 +148,14 @@ test('hooks: the events kairos-mem no longer uses lose our old entries and keep 
   const bin = '/opt/kairos-mem/bin/kairos-mem.mjs', options = { bin, node: 'node' };
   const old = event => ({ type: 'command', command: `"node" "/old/kairos-mem.mjs" hook --runtime claude --event ${event}` });
   const current = JSON.parse(mergeHooks(null, 'claude', options).text);
-  assert.deepEqual(Object.keys(current.hooks), ['SessionStart', 'UserPromptSubmit', 'SessionEnd']);
+  assert.deepEqual(Object.keys(current.hooks), ['SessionStart', 'UserPromptSubmit', 'Stop', 'SessionEnd']);
   const other = { type: 'command', command: 'other-tool' };
   current.hooks.PostToolUse = [{ matcher: 'Edit', hooks: [other, old('PostToolUse')] }, { hooks: [old('PostToolUse')] }];
-  current.hooks.Stop = [{ hooks: [old('Stop')] }];
   current.hooks.PreCompact = [{ hooks: [other] }];
   const { text, action } = mergeHooks(JSON.stringify(current), 'claude', options);
   assert.equal(action, 'update');
   const { hooks } = JSON.parse(text);
   assert.deepEqual(hooks.PostToolUse, [{ matcher: 'Edit', hooks: [other] }]);
-  assert.equal(Object.hasOwn(hooks, 'Stop'), false);
   assert.deepEqual(hooks.PreCompact, [{ hooks: [other] }]);
   assert.equal(mergeHooks(text, 'claude', options).action, 'unchanged');
 });

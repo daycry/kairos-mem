@@ -19,7 +19,7 @@ Para cada cliente, en un perfil limpio y en un repositorio git de prueba:
 
 Todavía no se ha ejecutado en un Cursor real, y necesita una cuenta de Cursor. En un repositorio git de prueba:
 
-1. `kairos-mem setup --client cursor --yes`. La pestaña **Hooks** de **Customize** muestra los tres hooks.
+1. `kairos-mem setup --client cursor --yes`. La pestaña **Hooks** de **Customize** muestra los cuatro hooks.
 2. Escribe un mensaje con una decisión, cierra la conversación y abre otra: el agente conoce la decisión. Si no, `kairos-mem memory journal latest` dice si lo que falla es la captura o el contexto.
 3. En Windows, comprueba que una decisión con acentos se guarda bien.
 4. En macOS o Linux, con los hooks de kairos-mem también en `~/.claude/settings.json` (en Windows esos hooks no se ejecutan en Cursor, así que no probaría nada): `kairos-mem memory journal latest` cuenta cada mensaje una sola vez.

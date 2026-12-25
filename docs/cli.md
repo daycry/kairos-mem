@@ -418,12 +418,13 @@ in backoff: 0 · orphans: 0 · recovered claims: 0
 | `in backoff` | Closes waiting for their next attempt |
 | `orphans` | Sessions without a close that can be recovered now |
 | `discarded` | Sessions that left no entry, with the reason of the last 3. It only appears if there are any |
+| `AI summary` | Model, summaries done, sessions that wait and what Claude Code says they have cost. It only appears with the [AI summary](configuration.md#ai-summary) on |
 
 `--json` gives the same in JSON.
 
 ### memory journal replay
 
-Processes the pending closes now.
+Processes the pending closes now. With the [AI summary](configuration.md#ai-summary) on, it then does up to 3 of those that wait, unless you use `--no-ai` or `--budget-ms`.
 
 | Option | What it does |
 |---|---|
@@ -441,7 +442,7 @@ kairos-mem memory journal replay
 {"materializados":1,"dead_letter":0,"reintentados":0,"errores":[],"restantes":0,"restantes_processing":0,"en_backoff":0,"avisos":[],"bloqueado":false}
 ```
 
-`materializados` are the entries written, and `restantes`, the closes left.
+`materializados` are the entries written, and `restantes`, the closes left. `resumidas_ia` are the AI summaries done and `error_ia`, why one failed; they only appear if some were waiting.
 
 ### memory journal recover
 

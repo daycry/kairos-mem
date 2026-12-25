@@ -24,14 +24,15 @@ Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuar
 | `capture` | texto | `off`, `summary`, `full` | `summary` en un repositorio git o en una carpeta con `.kairos/project.json`; siempre `off` fuera de ahí | Captura las sesiones. `full` hace hoy lo mismo que `summary` |
 | `context` | texto | `off`, `auto` | `auto` | Da contexto al agente al empezar una sesión |
 | `journal.turns` | booleano | `true`, `false` | `true` | Con `false` no se leen los mensajes: una sesión guarda solo sus datos y los ficheros cambiados, y no se aplica el filtro de sesiones vacías |
-| `journal.ai_summary` | booleano | `true`, `false` | `false` | Pide un resumen a `claude`. Consulta [Resumen con IA](#resumen-con-ia) |
+| `journal.result` | booleano | `true`, `false` | `true` | Guarda el comienzo de la última respuesta del agente como [resultado de la sesión](how-it-works.es.md#el-resultado-de-una-sesión). Con `journal.turns: false` tampoco se guarda |
+| `journal.ai_summary` | texto | `false`, `"haiku"`, `"sonnet"` | `false` | Pide un resumen a ese modelo de Claude. Solo lo enciende tu fichero de usuario; un proyecto solo puede apagarlo, con `false`. Consulta [Resumen con IA](#resumen-con-ia) |
 | `journal.orphan_window_min` | entero | 1 a 525600 minutos | `1440` | Tiempo sin actividad tras el que se recupera una sesión que nunca se cerró |
 | `journal.inactivity_window_min` | entero | 1 a 525600 minutos | `30` | Lo mismo, cuando kairos-mem puede ver que la transcripción del cliente tampoco tiene actividad |
 | `journal.replay.budget_ms` | entero | 0 a 5000 ms | `300` | Tiempo para procesar cierres pendientes al empezar una sesión |
 | `journal.replay.max` | entero | 0 a 50 | `3` | Cierres pendientes que se procesan al empezar una sesión |
 
 - Un entero fuera de su rango pasa al límite más cercano. Algo que no es un entero se ignora.
-- Cada clave de `journal` se toma por separado del proyecto o de tu fichero de usuario. `journal.replay` se toma entera: si el proyecto la tiene, la tuya no se lee.
+- Cada clave de `journal` se toma por separado del proyecto o de tu fichero de usuario, salvo `ai_summary`. `journal.replay` se toma entera: si el proyecto la tiene, la tuya no se lee.
 - Con `0` en `budget_ms` o en `max`, el inicio de una sesión no procesa nada. Tienes que ejecutar `kairos-mem memory journal replay`.
 
 ## El idioma
@@ -140,7 +141,7 @@ En Codex, quítalo con `codex plugin remove kairos-mem@kairos-mem`.
 | `KAIROS_MEM_NO_AUTOSYNC` | Con el valor `1`, los hooks no lanzan la sincronización |
 | `KAIROS_MEM_LANG` | [El idioma](#el-idioma) de los mensajes: `en` o `es` |
 | `KAIROS_MEM_BIN` | Ruta de la CLI que deben usar otros plugins, antes que el `PATH` e `install.json` |
-| `ANTHROPIC_API_KEY` | Solo para el resumen con IA |
+| `ANTHROPIC_API_KEY` | No es de kairos-mem: si está puesta, `claude` la usa para el [resumen con IA](#resumen-con-ia) y el gasto va a esa clave |
 
 ### Para mover carpetas
 
@@ -176,12 +177,34 @@ No necesitas tocarlas.
 
 ## Resumen con IA
 
-Está apagado por defecto. Con `"journal": { "ai_summary": true }`, kairos-mem ejecuta `claude -p --bare` y le envía solo las decisiones y los pendientes ya extraídos, nunca los mensajes.
+Está apagado por defecto, y solo funciona con sesiones de **Claude Code**. Para encenderlo en todos tus proyectos, escribe esto en `~/.kairos/config.json`:
 
-Necesita `claude` en el `PATH` (en Windows, `claude.exe`) y `ANTHROPIC_API_KEY`. Espera 25 segundos como mucho. Si algo falla, la entrada conserva su resumen normal, con un aviso.
+```json
+{ "journal": { "ai_summary": "haiku" } }
+```
 
-**Nunca se ejecuta al empezar una sesión.** Solo se aplica a los cierres que sigan en la cola cuando ejecutas esto a mano:
+`"sonnet"` usa el modelo Sonnet vigente, que cuesta más. Para dejar fuera un proyecto, escribe `"ai_summary": false` en el `journal` de su `.kairos/project.json`. Un proyecto no puede encenderlo: un repositorio que clonas no debe gastar tu cuota.
+
+**Qué hace.** Cuando una sesión se ha cerrado, el proceso que los hooks lanzan en segundo plano pregunta a `claude` qué se hizo, qué se decidió y qué queda. La respuesta sustituye al resumen, las decisiones y los pendientes de su entrada. Si la sesión sigue después, el resumen siguiente parte del anterior.
+
+**Qué envía a Anthropic.** Tus mensajes y las respuestas finales del agente en esa sesión, sin los secretos que conoce el filtro, más las decisiones, los pendientes y los commits de la entrada. De cada texto, 4.000 caracteres como mucho, y de una sesión, 40.000: el principio y, sobre todo, el final. Hasta que se hace el resumen, esos textos [esperan en tu disco](privacy.es.md#los-textos-del-resumen-con-ia).
+
+**Qué cuesta.** Una llamada por cada sesión cerrada, con la sesión iniciada de tu `claude`: cuenta para los límites de tu suscripción, o se factura si usas una clave de API. Estimamos 0,002 USD por sesión con Haiku y 0,04 USD con Sonnet a precios de la API; no es una medida. `kairos-mem memory journal status` muestra lo que Claude Code dice que han costado los tuyos.
+
+**Cómo se llama.** `claude -p --safe-mode`, sin herramientas, en una carpeta vacía y sin guardar la sesión: no ejecuta tus hooks, plugins ni servidores MCP, ni lee tu `CLAUDE.md`. Necesita un Claude Code que conozca `--safe-mode`; con uno más antiguo no hay resumen.
+
+**Si falla**, la entrada conserva su resumen normal, y `kairos-mem doctor` dice por qué. Tras 3 fallos de una sesión se borran sus textos. Las causas habituales:
+
+| Causa | Qué hacer |
+|---|---|
+| No se encuentra `claude` | Instala Claude Code en el `PATH`. En Windows tiene que ser `claude.exe` |
+| `claude` sale con un error | Actualízalo, y ejecuta `claude` en una terminal para comprobar que tienes la sesión iniciada |
+| `KAIROS_MEM_NO_AUTOSYNC=1` | Los hooks no lanzan el proceso de fondo. Hazlo a mano |
+
+Para hacer ahora los resúmenes que esperan, hasta 3 cada vez:
 
 ```sh
 kairos-mem memory journal replay
 ```
+
+Antes de la 1.9.0, `"ai_summary": true` enviaba solo las decisiones y los pendientes. Ese valor ya no enciende nada, y `doctor` te lo dice.

@@ -407,7 +407,7 @@ describe('other commands', () => {
   });
 
   test('an event kairos-mem no longer registers is a no-op', async () => {
-    const result = await cli(['hook', '--runtime', 'codex', '--event', 'Stop'], { stdin: {} });
+    const result = await cli(['hook', '--runtime', 'codex', '--event', 'PreCompact'], { stdin: {} });
     assert.equal(result.exit, 0);
     assert.equal(existsSync(join(home, '.kairos')), false);
   });

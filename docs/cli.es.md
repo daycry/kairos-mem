@@ -418,12 +418,13 @@ en_backoff: 0 · huerfanas: 0 · recuperados_claiming: 0
 | `en_backoff` | Cierres que esperan a su próximo intento |
 | `huerfanas` | Sesiones sin cierre que ya se pueden recuperar |
 | `descartadas` | Sesiones que no dejaron entrada, con el motivo de las 3 últimas. Solo aparece si hay alguna |
+| `resumen con IA` | Modelo, resúmenes hechos, sesiones que esperan y lo que Claude Code dice que han costado. Solo aparece con el [resumen con IA](configuration.es.md#resumen-con-ia) encendido |
 
 `--json` da lo mismo en JSON.
 
 ### memory journal replay
 
-Procesa ahora los cierres pendientes.
+Procesa ahora los cierres pendientes. Con el [resumen con IA](configuration.es.md#resumen-con-ia) encendido, después hace hasta 3 de los que esperan, salvo que uses `--no-ai` o `--budget-ms`.
 
 | Opción | Qué hace |
 |---|---|
@@ -441,7 +442,7 @@ kairos-mem memory journal replay
 {"materializados":1,"dead_letter":0,"reintentados":0,"errores":[],"restantes":0,"restantes_processing":0,"en_backoff":0,"avisos":[],"bloqueado":false}
 ```
 
-`materializados` son las entradas escritas, y `restantes`, los cierres que quedan.
+`materializados` son las entradas escritas, y `restantes`, los cierres que quedan. `resumidas_ia` son los resúmenes con IA hechos y `error_ia`, por qué falló uno; solo aparecen si alguno esperaba.
 
 ### memory journal recover
 

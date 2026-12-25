@@ -19,7 +19,7 @@ For each client, in a clean profile and in a test git repository:
 
 It has not run in a real Cursor yet, and it needs an account of Cursor. In a test git repository:
 
-1. `kairos-mem setup --client cursor --yes`. The **Hooks** tab of **Customize** shows the three hooks.
+1. `kairos-mem setup --client cursor --yes`. The **Hooks** tab of **Customize** shows the four hooks.
 2. Write a prompt with a decision, close the conversation and open another one: the agent knows the decision. If it does not, `kairos-mem memory journal latest` tells whether what failed is the capture or the context.
 3. On Windows, check that a decision with accents is stored well.
 4. On macOS or Linux, with the hooks of kairos-mem in `~/.claude/settings.json` too (on Windows those hooks do not run in Cursor, so it would prove nothing): `kairos-mem memory journal latest` counts each prompt once.

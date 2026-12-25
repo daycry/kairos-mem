@@ -54,7 +54,11 @@ test('a relative folder of the PATH, which is the project, gives no program', ()
     process.chdir(repo);
     const env = { PATH: 'bin' };
     assert.deepEqual([findKairosMem({ env, home: join(repo, 'none') }), findClaude(env), nodePath(env, { bun: '1' })], [null, null, null]);
-    assert.ok(findClaude({ PATH: join(repo, 'bin') }));
+    const found = findClaude({ PATH: join(repo, 'bin') });
+    assert.ok(found);
+    // An install with npm on Windows only has a .cmd in the PATH: Claude Code says where it is. A Node or a relative path are not it.
+    assert.equal(findClaude({ PATH: '', CLAUDE_CODE_EXECPATH: found }), found);
+    for (const other of [process.execPath, 'bin/claude', join(repo, 'gone', 'claude')]) assert.equal(findClaude({ PATH: '', CLAUDE_CODE_EXECPATH: other }), null);
   } finally { process.chdir(before); }
 });
 
@@ -63,7 +67,7 @@ test('the programs that kairos-mem starts do not get the credential of CI', asyn
   assert.equal(browserCommand('https://kairos.example.test/')[2].env.KAIROS_MEM_TOKEN, undefined);
   const { aiSummary } = await import('../lib/journal/ai.mjs');
   let seen;
-  aiSummary({ iniciativa: 'n/a', turnos: 2, decisiones: ['Usar SQLite'], pendientes: [] }, { claude: 'claude', env: { ANTHROPIC_API_KEY: 'k', KAIROS_MEM_TOKEN: 'mpo_TEST_env' },
+  aiSummary('<data></data>', { model: 'haiku', claude: 'claude', env: { ANTHROPIC_API_KEY: 'k', KAIROS_MEM_TOKEN: 'mpo_TEST_env' },
     runner: (command, args, options) => { seen = options.env; return { status: 0, stdout: '{}' }; } });
   assert.deepEqual([seen.KAIROS_MEM_TOKEN, seen.ANTHROPIC_API_KEY], [undefined, 'k']);
   // Whoever starts something passes an environment: a new one without it would inherit everything.
