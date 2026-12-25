@@ -183,13 +183,13 @@ It is off by default, and only works for sessions of **Claude Code**. To turn it
 { "journal": { "ai_summary": "haiku" } }
 ```
 
-`"sonnet"` uses the current Sonnet model, which costs more. To leave one project out, write `"ai_summary": false` in the `journal` of its `.kairos/project.json`. A project cannot turn it on: a repository that you clone must not spend your quota.
+`"sonnet"` uses the Sonnet model of your version of Claude Code, which costs more. To leave one project out, write `"ai_summary": false` in the `journal` of its `.kairos/project.json`. A project cannot turn it on: a repository that you clone must not spend your quota.
 
 **What it does.** When a session has closed, the process that the hooks start in the background asks `claude` what was done, what was decided and what is left. The answer replaces the summary, the decisions and the pending items of its entry. If the session goes on later, the next summary starts from the previous one. The next session sees it marked as written by the AI and not checked.
 
-**What it sends to Anthropic.** Your prompts and the final answers of the agent in that session, without the secrets that the filter knows, plus the decisions, pending items and commits of the entry. Of each text, 4,000 characters at most, and of a session, 40,000: the beginning and, mostly, the end. Until the summary is done, those texts [wait on your disk](privacy.md#the-texts-of-the-ai-summary).
+**What it sends to Anthropic.** Your prompts and the final answers of the agent in that session, without the secrets that the filter knows, plus the decisions, pending items and commits of the entry. Of each text, 4,000 characters at most, and of a session, 40,000: the beginning and, mostly, the end. With a subscription, Claude Code adds the e-mail of your account; kairos-mem takes it, and your user name of the computer, out of the summary, unless the session itself says them. Until the summary is done, those texts [wait on your disk](privacy.md#the-texts-of-the-ai-summary).
 
-**What it costs.** One call for each closed session, with the login of your `claude`: it counts towards the limits of your subscription, or it is billed if you use an API key. We estimate 0.002 USD for each session with Haiku and 0.04 USD with Sonnet at API prices; it is not a measurement. `kairos-mem memory journal status` shows what Claude Code says that yours have cost.
+**What it costs.** One call for each closed session, with the login of your `claude`: it counts towards the limits of your subscription, or it is billed if you use an API key. We estimate 0.002 USD for each session with Haiku and 0.04 USD with Sonnet at API prices; it is not a measurement. One short session that we made up cost 0.001 USD with Haiku and 0.014 USD with Sonnet. `kairos-mem memory journal status` shows what Claude Code says that yours have cost.
 
 **How it is called.** `claude -p --safe-mode`, without tools, in an empty folder and without saving the session: it does not run your hooks, plugins or MCP servers, nor read your `CLAUDE.md`. It needs a Claude Code that knows `--safe-mode`; with an older one there is no summary.
 
@@ -197,7 +197,7 @@ It is off by default, and only works for sessions of **Claude Code**. To turn it
 
 | Cause | What to do |
 |---|---|
-| `claude` is not found | Install Claude Code in the `PATH`. On Windows it has to be `claude.exe` |
+| `claude` is not found | Install Claude Code in the `PATH`. On Windows it has to be `claude.exe`, or the one that npm installs. The texts wait for it 7 days, and this does not count as an attempt |
 | `claude` exits with an error | Update it, and run `claude` in a terminal to check that you are logged in |
 | `KAIROS_MEM_NO_AUTOSYNC=1` | The hooks do not start the background process. Do it by hand |
 

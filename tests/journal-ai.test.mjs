@@ -282,4 +282,15 @@ describe('what the review of 1.9 found', () => {
     await run();
     assert.deepEqual([texts(), entryOf().data.journal.resumen_por, state().error], [[], 'ia', null]);
   });
+
+  test('the account that Claude Code tells the model does not reach the summary, unless the session says it', () => {
+    const config = join(home, 'cfg');
+    mkdirSync(config);
+    writeFileSync(join(config, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'zz.person@example.test' } }));
+    const ask = data => aiSummary(data, { model: 'haiku', env: { CLAUDE_CONFIG_DIR: config }, claude: 'claude',
+      runner: () => reply({ resumen: 'Lo hará zz.person esta noche.', decisiones: ['Avisar a ZZ.Person@example.test'], pendientes: ['Revisar azz.personal'] }) });
+    const { resumen, decisiones, pendientes } = ask('[user] hola');
+    assert.deepEqual([resumen, decisiones, pendientes], ['Lo hará el usuario esta noche.', ['Avisar a el usuario'], ['Revisar azz.personal']]);
+    assert.match(ask('[user] el commit es de zz.person').resumen, /zz\.person/);
+  });
 });

@@ -183,13 +183,13 @@ Está apagado por defecto, y solo funciona con sesiones de **Claude Code**. Para
 { "journal": { "ai_summary": "haiku" } }
 ```
 
-`"sonnet"` usa el modelo Sonnet vigente, que cuesta más. Para dejar fuera un proyecto, escribe `"ai_summary": false` en el `journal` de su `.kairos/project.json`. Un proyecto no puede encenderlo: un repositorio que clonas no debe gastar tu cuota.
+`"sonnet"` usa el modelo Sonnet de tu versión de Claude Code, que cuesta más. Para dejar fuera un proyecto, escribe `"ai_summary": false` en el `journal` de su `.kairos/project.json`. Un proyecto no puede encenderlo: un repositorio que clonas no debe gastar tu cuota.
 
 **Qué hace.** Cuando una sesión se ha cerrado, el proceso que los hooks lanzan en segundo plano pregunta a `claude` qué se hizo, qué se decidió y qué queda. La respuesta sustituye al resumen, las decisiones y los pendientes de su entrada. Si la sesión sigue después, el resumen siguiente parte del anterior. La sesión siguiente lo ve marcado como escrito por la IA y sin comprobar.
 
-**Qué envía a Anthropic.** Tus mensajes y las respuestas finales del agente en esa sesión, sin los secretos que conoce el filtro, más las decisiones, los pendientes y los commits de la entrada. De cada texto, 4.000 caracteres como mucho, y de una sesión, 40.000: el principio y, sobre todo, el final. Hasta que se hace el resumen, esos textos [esperan en tu disco](privacy.es.md#los-textos-del-resumen-con-ia).
+**Qué envía a Anthropic.** Tus mensajes y las respuestas finales del agente en esa sesión, sin los secretos que conoce el filtro, más las decisiones, los pendientes y los commits de la entrada. De cada texto, 4.000 caracteres como mucho, y de una sesión, 40.000: el principio y, sobre todo, el final. Con una suscripción, Claude Code añade el correo de tu cuenta; kairos-mem lo quita del resumen, igual que tu nombre de usuario del equipo, salvo que los diga la propia sesión. Hasta que se hace el resumen, esos textos [esperan en tu disco](privacy.es.md#los-textos-del-resumen-con-ia).
 
-**Qué cuesta.** Una llamada por cada sesión cerrada, con la sesión iniciada de tu `claude`: cuenta para los límites de tu suscripción, o se factura si usas una clave de API. Estimamos 0,002 USD por sesión con Haiku y 0,04 USD con Sonnet a precios de la API; no es una medida. `kairos-mem memory journal status` muestra lo que Claude Code dice que han costado los tuyos.
+**Qué cuesta.** Una llamada por cada sesión cerrada, con la sesión iniciada de tu `claude`: cuenta para los límites de tu suscripción, o se factura si usas una clave de API. Estimamos 0,002 USD por sesión con Haiku y 0,04 USD con Sonnet a precios de la API; no es una medida. Una sesión corta inventada costó 0,001 USD con Haiku y 0,014 USD con Sonnet. `kairos-mem memory journal status` muestra lo que Claude Code dice que han costado los tuyos.
 
 **Cómo se llama.** `claude -p --safe-mode`, sin herramientas, en una carpeta vacía y sin guardar la sesión: no ejecuta tus hooks, plugins ni servidores MCP, ni lee tu `CLAUDE.md`. Necesita un Claude Code que conozca `--safe-mode`; con uno más antiguo no hay resumen.
 
@@ -197,7 +197,7 @@ Está apagado por defecto, y solo funciona con sesiones de **Claude Code**. Para
 
 | Causa | Qué hacer |
 |---|---|
-| No se encuentra `claude` | Instala Claude Code en el `PATH`. En Windows tiene que ser `claude.exe` |
+| No se encuentra `claude` | Instala Claude Code en el `PATH`. En Windows tiene que ser `claude.exe`, o el que instala npm. Los textos lo esperan 7 días, y esto no cuenta como intento |
 | `claude` sale con un error | Actualízalo, y ejecuta `claude` en una terminal para comprobar que tienes la sesión iniciada |
 | `KAIROS_MEM_NO_AUTOSYNC=1` | Los hooks no lanzan el proceso de fondo. Hazlo a mano |
 
