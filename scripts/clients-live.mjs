@@ -167,7 +167,7 @@ if (client === 'claude') {
   await turn('sigue');
   const done = () => state().some(path => path.endsWith('entries.jsonl') && readFileSync(path, 'utf8').includes(SUMMARY));
   for (let second = 0; second < 90 && !done(); second++) await new Promise(resolve => setTimeout(resolve, 1000));
-  check('the AI summary replaces the one of the rules', done(), state().filter(path => path.endsWith('estado.json')).map(path => readFileSync(path, 'utf8')).join('\n'));
+  check('the AI summary replaces the one of the rules', done(), state().filter(path => path.endsWith('resumen-ia.json')).map(path => readFileSync(path, 'utf8')).join('\n'));
   const request = JSON.parse(summary || '{}');
   check('its request has the session, the cheap model and no tools', /haiku/.test(request.model) && !request.tools?.length && summary.includes('Decidimos usar Redis'), summary);
   check('and nothing of what waited for it is left', !state().some(path => /[\\/]texts[\\/].*\.jsonl$/.test(path) && readFileSync(path, 'utf8').includes('Redis')));

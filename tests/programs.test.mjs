@@ -58,6 +58,11 @@ test('a relative folder of the PATH, which is the project, gives no program', ()
     assert.ok(found);
     // An install with npm on Windows only has a .cmd in the PATH: Claude Code says where it is. A Node or a relative path are not it.
     assert.equal(findClaude({ PATH: '', CLAUDE_CODE_EXECPATH: found }), found);
+    if (WINDOWS) {
+      const bin = join(repo, 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin');
+      mkdirSync(bin, { recursive: true }); writeFileSync(join(bin, 'claude.exe'), ''); writeFileSync(join(repo, 'npm', 'claude.cmd'), '');
+      assert.equal(findClaude({ PATH: join(repo, 'npm') }), join(bin, 'claude.exe'));
+    }
     for (const other of [process.execPath, 'bin/claude', join(repo, 'gone', 'claude')]) assert.equal(findClaude({ PATH: '', CLAUDE_CODE_EXECPATH: other }), null);
   } finally { process.chdir(before); }
 });

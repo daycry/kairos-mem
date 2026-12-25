@@ -273,4 +273,13 @@ describe('what the review of 1.9 found', () => {
     assert.match(items.at(-1).texto, /^79 /);
     assert.ok(statSync(join(dirs.texts, 's1.jsonl')).size <= 256 * 1024);
   });
+
+  test('without claude nothing is spent nor lost: the texts wait for it', async () => {
+    session(); close();
+    for (let i = 0; i < 4; i++) assert.match((await summarise(repo, { env: { ...env, PATH: '', CLAUDE_CODE_EXECPATH: '' }, runner: claude() })).error, /no está en PATH/);
+    assert.deepEqual([texts().length, state().intentos, asked.length], [1, {}, 0]);
+    assert.match(state().error, /no está en PATH/);
+    await run();
+    assert.deepEqual([texts(), entryOf().data.journal.resumen_por, state().error], [[], 'ia', null]);
+  });
 });
