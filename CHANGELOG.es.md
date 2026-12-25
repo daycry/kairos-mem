@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.7.0
 
 - `kairos-mem doctor` dice en qué clientes no ve el MCP de tu Kairos. El plugin captura sin él, pero el agente no tiene las herramientas de Kairos.
 - La guía para actualizar desde el 0.4.x dice cómo vaciar las capturas en `failed` antes de desconectarlo, que el MCP nuevo se registra a mano también con plugin, cómo tener el comando `kairos-mem` y dónde está la cola antigua. Con Codex, quita el 0.4 de todos tus proyectos antes de registrar el MCP nuevo: con los dos, Codex no arranca.
