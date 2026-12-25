@@ -48,6 +48,11 @@ test('names that share a block keep the indentation of their own line', () => {
   assert.equal(sanitizeText('pwd: |\n  changeme\ntoken: |\n  Hunter2\n', 2 ** 21).value, 'pwd: |\n  changeme\ntoken: |\n  [REDACTED]\n');
   assert.equal(sanitizeText('pwd: &a changeme\ntoken: &a Hunter2\npwd: - changeme\ntoken: - Hunter2', 2 ** 21).value,
     'pwd: &a changeme\ntoken: &a [REDACTED]\npwd: - changeme\ntoken: - [REDACTED]');
+  assert.equal(sanitizeText('pwd: &a ${X}\ntoken: &a Hunter2', 2 ** 21).value, 'pwd: &a ${X}\ntoken: &a [REDACTED]');
+  assert.equal(sanitizeText('pwd: |\n  changeme\ntoken: Hunter2', 2 ** 21).value, 'pwd: |\n  changeme\ntoken: [REDACTED]');
+  // Two headers on one line keep their own explicit indentation.
+  assert.equal(sanitizeText('pwd: | # token: |4 # x\n  Hunter2\n', 2 ** 21).value, 'pwd: | # token: [REDACTED] # x\n  [REDACTED]\n');
+  assert.equal(sanitizeText('pwd: |1 # token: |3 # x\n  Hunter2\n   b', 2 ** 21).value, 'pwd: |1 # token: [REDACTED] # x\n  [REDACTED]');
   // A lone carriage return after the comment of a header opens no block.
   assert.equal(sanitizeText('|2 # c\n # pwd: \n  > # x\r  pwd: ', 2 ** 21).value, '|2 # c\n # pwd: \n  [REDACTED] # x\r  pwd: ');
   assert.equal(sanitizeText('pwd: &a\n- Hunter2\nnext: b', 2 ** 21).value, 'pwd: &a\n- [REDACTED]\nnext: b');
