@@ -208,7 +208,7 @@ kairos-mem setup --client claude --yes
 kairos-mem setup --client codex --yes
 ```
 
-`--client` also takes a list, `claude,codex`, or `all`. In Codex you still have to approve the hooks with `/hooks`. This way does not install the skills.
+`--client` also takes a list in quotes, `"claude,codex"`, or `all`. In Codex you still have to approve the hooks with `/hooks`. This way does not install the skills.
 
 ### What `setup --client` writes
 

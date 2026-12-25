@@ -208,7 +208,7 @@ kairos-mem setup --client claude --yes
 kairos-mem setup --client codex --yes
 ```
 
-`--client` admite también una lista, `claude,codex`, o `all`. En Codex tienes que aprobar igualmente los hooks con `/hooks`. Esta vía no instala las skills.
+`--client` admite también una lista entre comillas, `"claude,codex"`, o `all`. En Codex tienes que aprobar igualmente los hooks con `/hooks`. Esta vía no instala las skills.
 
 ### Qué escribe `setup --client`
 

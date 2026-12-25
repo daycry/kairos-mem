@@ -28,6 +28,8 @@
    node .kairos/runtime/<version>/bin/kairos.mjs status --root .
    ```
 
+   If `sync` answers `dispatcher_start_timeout`, or `status` answers `dispatcher_not_running`, run `sync` again.
+
    Repeat `status` until `pending`, `admission_pending`, `unknown` **and `failed`**, inside `phases`, are 0, and also the `admission_pending` outside `phases`: those captures are only in the memory of a process, and they are lost if you turn off the computer. A capture that used up its five attempts stays in `failed`, and `sync` does not try it again. `attention` lists up to 20 of them with their `event_id`. For each one, send it again or drop it:
 
    ```sh
@@ -39,7 +41,7 @@
    ```
 
    `queue-retire` loses that capture if it never reached the server. It is the only way out for one with `capture_source_corrupt`. One with `capture_processing_failed` is already on the server: if it comes back to `failed`, drop it.
-2. **Disconnect 0.4 from each project.** If you use Codex, do steps 1 and 2 in **all** your projects before you go on: with the new entry of step 6 in `~/.codex/config.toml` and the old one still in a project, Codex does not start there (`url is not supported for stdio`). Keep a copy of the files that you are going to edit. Then remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`, and the Kairos hooks from `.claude/settings.json`, `.codex/hooks.json` or `.opencode/plugins/`. Do not delete the key file or `.kairos/runtime/` yet: without them and the copies you cannot go back. If you go back after step 6, also remove `[mcp_servers.kairos]` from `~/.codex/config.toml`.
+2. **Disconnect 0.4 from each project.** Do steps 1 and 2 in **all** your projects before you go on. The plugin of step 3 captures in all of them, so in one that is still on 0.4 each session would go to Kairos twice. And Codex does not start in a project that still has the old entry when the new one of step 6 is in `~/.codex/config.toml` (`url is not supported for stdio`). Keep a copy of the files that you are going to edit. Then remove the `kairos` entry of the stdio bridge from the project's `.mcp.json`, `.codex/config.toml` or `opencode.json`, and the Kairos hooks from `.claude/settings.json`, `.codex/hooks.json` or `.opencode/plugins/`. Do not delete the key file or `.kairos/runtime/` yet: without them and the copies you cannot go back. If you go back after step 6, also remove `[mcp_servers.kairos]` from `~/.codex/config.toml`.
 3. **Install `kairos-mem`.** The next steps use the `kairos-mem` command, and the plugins do not put it in the `PATH`: install the package always, also with a plugin (it is not in the npm registry yet).
 
    ```sh
@@ -49,10 +51,10 @@
    And the plugin of your client. In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`.
 4. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
 5. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick **all** the projects that you are going to move to this Kairos: there is one session per server, and a new login replaces the previous one. In the other projects repeat step 4, not this one.
-6. **Register the new MCP, also with the plugin.** In step 2 you removed the old `kairos` entry, and the plugin does not add the new one: without this step the memory works, but the agent does not have the Kairos tools. Inside the project, with your clients separated by commas (`claude`, `codex`, `opencode`, `cursor`):
+6. **Register the new MCP, also with the plugin.** In step 2 you removed the old `kairos` entry, and the plugin does not add the new one: without this step the memory works, but the agent does not have the Kairos tools. Inside the project, with your clients separated by commas and in quotes, which PowerShell needs (`claude`, `codex`, `opencode`, `cursor`):
 
    ```sh
-   kairos-mem setup --client claude,codex --yes
+   kairos-mem setup --client "claude,codex" --yes
    ```
 
    Then do what `next_steps` says: in Claude Code, run the `claude mcp add` command that it shows; in every client, log in. Where the plugin is on, `setup` does not add its hooks; without the plugin, it also registers them. In Codex, with or without the plugin, approve the `kairos-mem` hooks (`/hooks`).

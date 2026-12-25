@@ -119,6 +119,7 @@ test('as a command: setup --client all previews, then --yes writes and gives the
   assert.equal(applied.json.next_steps.length, 5);
   assert.ok(existsSync(join(env.CODEX_HOME, 'config.toml')));
   assert.equal((await cli('--client', 'codex')).code, 0);  // the binding is already in the project file
+  assert.equal((await cli('--client', 'codex opencode')).code, 0, 'how PowerShell passes codex,opencode');
   assert.equal((await cli(...binding.slice(0, 4), '--client', 'vim')).code, 64);
 });
 
