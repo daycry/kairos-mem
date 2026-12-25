@@ -208,6 +208,15 @@ Cuatro pasadas sobre lo que cambia frente a la 1.5.1: códigos de rechazo de Kai
 
 Lo que viene después solo cambia pruebas, documentos y los datos de Kairos 0.8.0.
 
+### 1.7.0 (2026-12-25)
+
+Dos pasadas sobre la guía para dejar el 0.4 y la línea de `doctor` sobre el MCP, con el cliente 0.4.2 y Codex, OpenCode y Claude Code reales.
+
+| Revisión | Defecto | Cierre |
+|---|---|---|
+| Primera | Con Codex, migrar proyecto a proyecto impedía que arrancara en los que seguían en el 0.4; la cola podía parecer vacía con capturas solo en memoria; una prueba dependía de la configuración del equipo; cuatro menores | `64d573e` |
+| Segunda | `doctor` abría las carpetas de los demás proyectos de Claude Code y podía esperar segundos por una unidad de red; la guía dejaba sincronizando solo el último proyecto; un fichero de clave compartido se borraba antes de tiempo | Commit siguiente a `64d573e`, **sin otra pasada** |
+
 ## Límites declarados
 
 - **`http://` a otro equipo:** se avisa, no se rechaza.

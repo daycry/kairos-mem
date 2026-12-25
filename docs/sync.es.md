@@ -56,7 +56,7 @@ Muestra una dirección y un código, que apruebas en cualquier dispositivo. Apru
 
 ### Volver a iniciar sesión
 
-Ejecuta otra vez `kairos-mem login` cuando la sesión caduque, o para cambiar a qué llega. La sesión nueva sustituye a la anterior, que se revoca en Kairos. Si no se pudo revocar, `login` te avisa y responde `"previous_revoked":false`: revócala en el portal de Kairos.
+Ejecuta otra vez `kairos-mem login` cuando la sesión caduque, o para cambiar a qué llega. La sesión nueva sustituye a la anterior, que se revoca en Kairos: marca otra vez todos los proyectos que uses con ese servidor, no solo el actual. Si no se pudo revocar, `login` te avisa y responde `"previous_revoked":false`: revócala en el portal de Kairos.
 
 ### Solo lectura
 

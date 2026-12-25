@@ -56,7 +56,7 @@ It shows an address and a code, which you approve on any device. Approve only a 
 
 ### Log in again
 
-Run `kairos-mem login` again when the session expires, or to change what it reaches. The new session replaces the previous one, which is revoked in Kairos. If it could not be revoked, `login` warns you and answers `"previous_revoked":false`: revoke it in the Kairos portal.
+Run `kairos-mem login` again when the session expires, or to change what it reaches. The new session replaces the previous one, which is revoked in Kairos: tick again every project that you use with that server, not only the current one. If it could not be revoked, `login` warns you and answers `"previous_revoked":false`: revoke it in the Kairos portal.
 
 ### Read only
 

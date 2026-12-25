@@ -5,7 +5,8 @@
 ## Unreleased
 
 - `kairos-mem doctor` says in which clients it does not see the MCP of your Kairos. The plugin captures without it, but the agent does not have the Kairos tools.
-- The guide to upgrade from 0.4.x says how to empty the captures in `failed` before you disconnect it, that the new MCP is registered by hand also with the plugin, how to have the `kairos-mem` command, and where the old queue is.
+- The guide to upgrade from 0.4.x says how to empty the captures in `failed` before you disconnect it, that the new MCP is registered by hand also with the plugin, how to have the `kairos-mem` command, and where the old queue is. With Codex, take 0.4 out of all your projects before you register the new MCP: with both, Codex does not start.
+- `kairos-mem login` reminds you to tick all your projects of that Kairos: the new session replaces the previous one, and a project that you do not tick stops syncing until you log in again.
 
 ## 1.6.0
 

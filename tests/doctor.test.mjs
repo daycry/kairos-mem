@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,7 +89,7 @@ test('it says in which clients that capture the MCP of this Kairos is not seen, 
   write(join(codex, 'config.toml'), `[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\n# url = "${url}"\n`);
   assert.equal(await seen(), 'claude, codex, opencode, cursor');
   // By address, with any name and with or without the final slash.
-  write(join(claude, '.claude.json'), { projects: { [repo]: { mcpServers: { memoria: { type: 'http', url } } } } });
+  write(join(claude, '.claude.json'), { projects: { [realpathSync.native(repo)]: { mcpServers: { memoria: { type: 'http', url } } } } });
   write(join(codex, 'config.toml'), `[plugins."kairos-mem@kairos-mem"]\n[mcp_servers.kairos]\nurl = "${url.slice(0, -1)}"\n`);
   assert.equal(await seen(), 'opencode, cursor');
   write(join(xdg, 'opencode', 'opencode.json'), { plugins: ['@daycry/kairos-mem'], mcp: { servers: { kairos: { type: 'remote', url } } } });

@@ -48,7 +48,7 @@
 
    And the plugin of your client. In Claude Code: `claude plugin marketplace add daycry/kairos-mem` and then `claude plugin install kairos-mem@kairos-mem`. In Codex: `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem`.
 4. **Link the project:** `kairos-mem setup --url <Kairos url> --project <id> --yes`. If you already had local memory in that repository, it moves to the partition of the project.
-5. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick the project it tells you.
+5. **Log in:** `kairos-mem login`, or `kairos-mem login --device` without a browser. In the consent page, tick **all** the projects that you are going to move to this Kairos: there is one session per server, and a new login replaces the previous one. In the other projects repeat step 4, not this one.
 6. **Register the new MCP, also with the plugin.** In step 2 you removed the old `kairos` entry, and the plugin does not add the new one: without this step the memory works, but the agent does not have the Kairos tools. Inside the project, with your clients separated by commas (`claude`, `codex`, `opencode`, `cursor`):
 
    ```sh
@@ -57,7 +57,7 @@
 
    Then do what `next_steps` says: in Claude Code, run the `claude mcp add` command that it shows; in every client, log in. Where the plugin is on, `setup` does not add its hooks; without the plugin, it also registers them. In Codex, with or without the plugin, approve the `kairos-mem` hooks (`/hooks`).
 7. **Check:** `kairos-mem doctor --online`. A line with `info:` says in which clients it does not see the MCP. It cannot know if the client logged in: check it with `/mcp` in Claude Code or `codex mcp list` in Codex.
-8. **Delete what is left of 0.4 in the project**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file. Then revoke the `mp_` key in the Kairos portal (**Proyecto → Claves**, Project → Keys; up to Kairos 0.7.0, **Configuración → Tokens y claves**), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
+8. **Delete what is left of 0.4 in the project**, once the check says that the login works: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (it hides `.kairos/project.json` from Git) and the key file, if no other project still on 0.4 uses it. Then, with the same condition, revoke the `mp_` key in the Kairos portal (**Proyecto → Claves**, Project → Keys; up to Kairos 0.7.0, **Configuración → Tokens y claves**), unless you use it in `KAIROS_MEM_TOKEN` or somewhere else. Kairos does not show a key again.
 9. **Delete the old queue**, when you have finished with **all** your projects: they share the folder. It can keep the text of captures that were never sent. It is `%LOCALAPPDATA%\Kairos\memory` on Windows and `~/.local/state/Kairos/memory` on Linux and macOS, or the one you gave to `--state-dir`. Close the agents and wait 15 minutes first: the process that sends the queue ends on its own. Do not mistake it for `kairos-mem`, in the same place, which is the new memory.
 
 ## If you use custom-agents

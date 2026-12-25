@@ -48,7 +48,7 @@
 
    Y el plugin de tu cliente. En Claude Code: `claude plugin marketplace add daycry/kairos-mem` y después `claude plugin install kairos-mem@kairos-mem`. En Codex: `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem`.
 4. **Enlaza el proyecto:** `kairos-mem setup --url <url de Kairos> --project <id> --yes`. Si ya tenías memoria local en ese repositorio, pasa a la partición del proyecto.
-5. **Inicia sesión:** `kairos-mem login`, o `kairos-mem login --device` sin navegador. En el consentimiento, marca el proyecto que te indica.
+5. **Inicia sesión:** `kairos-mem login`, o `kairos-mem login --device` sin navegador. En el consentimiento, marca **todos** los proyectos que vayas a pasar a este Kairos: hay una sesión por servidor, y un inicio de sesión nuevo sustituye al anterior. En los demás proyectos repite el paso 4, no este.
 6. **Registra el MCP nuevo, también con plugin.** En el paso 2 quitaste la entrada `kairos` antigua, y el plugin no añade la nueva: sin este paso la memoria funciona, pero el agente no tiene las herramientas de Kairos. Dentro del proyecto, con tus clientes separados por comas (`claude`, `codex`, `opencode`, `cursor`):
 
    ```sh
@@ -57,7 +57,7 @@
 
    Después haz lo que diga `next_steps`: en Claude Code, ejecuta el comando `claude mcp add` que muestra; en todos los clientes, inicia sesión. Donde el plugin está activo, `setup` no añade sus hooks; sin plugin, también los registra. En Codex, con o sin plugin, aprueba los hooks de `kairos-mem` (`/hooks`).
 7. **Comprueba:** `kairos-mem doctor --online`. Una línea con `info:` dice en qué clientes no ve el MCP. No puede saber si el cliente inició sesión: míralo con `/mcp` en Claude Code o `codex mcp list` en Codex.
-8. **Borra lo que queda del 0.4 en el proyecto**, cuando la comprobación diga que el inicio de sesión funciona: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (oculta `.kairos/project.json` a Git) y el fichero de clave. Después revoca la clave `mp_` en el portal de Kairos (**Proyecto → Claves**; hasta Kairos 0.7.0, **Configuración → Tokens y claves**), salvo que la uses en `KAIROS_MEM_TOKEN` o en otro sitio. Kairos no vuelve a mostrar una clave.
+8. **Borra lo que queda del 0.4 en el proyecto**, cuando la comprobación diga que el inicio de sesión funciona: `.kairos/runtime/`, `.kairos/installation.json`, `.kairos/backups/`, `.kairos/.gitignore` (oculta `.kairos/project.json` a Git) y el fichero de clave, si no lo usa otro proyecto que siga en el 0.4. Después, con la misma condición, revoca la clave `mp_` en el portal de Kairos (**Proyecto → Claves**; hasta Kairos 0.7.0, **Configuración → Tokens y claves**), salvo que la uses en `KAIROS_MEM_TOKEN` o en otro sitio. Kairos no vuelve a mostrar una clave.
 9. **Borra la cola antigua**, cuando hayas terminado con **todos** tus proyectos: comparten la carpeta. Puede guardar el texto de capturas que no llegaron a enviarse. Es `%LOCALAPPDATA%\Kairos\memory` en Windows y `~/.local/state/Kairos/memory` en Linux y macOS, o la que diste en `--state-dir`. Antes cierra los agentes y espera 15 minutos: el proceso que envía la cola termina solo. No la confundas con `kairos-mem`, en el mismo sitio, que es la memoria nueva.
 
 ## Si usas custom-agents
