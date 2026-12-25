@@ -1,6 +1,6 @@
 {
   "name": "kairos-mem",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
   "author": { "name": "daycry", "email": "7590335+daycry@users.noreply.github.com" },
   "homepage": "https://github.com/daycry/kairos-mem",

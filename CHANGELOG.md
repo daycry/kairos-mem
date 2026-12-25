@@ -2,9 +2,9 @@
 
 # Changelog
 
-## Unreleased
+## 1.9.1
 
-- The secret filter takes much less time with some long texts, such as YAML with everything on one line. It hides the same as in 1.9.0.
+- The secret filter takes much less time with some long texts. It hides the same as in 1.9.0.
 - Tested against the real Kairos 0.9.0.
 
 ## 1.9.0

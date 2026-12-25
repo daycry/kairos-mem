@@ -2,9 +2,9 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.9.1
 
-- El filtro de secretos tarda mucho menos con algunos textos largos, como un YAML con todo en una línea. Oculta lo mismo que en la 1.9.0.
+- El filtro de secretos tarda mucho menos con algunos textos largos. Oculta lo mismo que en la 1.9.0.
 - Probado contra el Kairos 0.9.0 real.
 
 ## 1.9.0
