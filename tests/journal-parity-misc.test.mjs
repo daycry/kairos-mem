@@ -540,7 +540,7 @@ describe('§11 selection and the startup line', () => {
     assert.deepEqual(snapshot(repo), before[0]);
     assert.deepEqual(snapshot(dirs.base), before[1]);
     assert.ok(readFileSync(entries).equals(before[2]));
-    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm).map(line => line.match(/from '(.*)'/)[1]), ['../redact.mjs', './weight.mjs', '../lang.mjs']);
+    assert.deepEqual(source('journal/select.mjs').match(/^import .*$/gm).map(line => line.match(/from '(.*)'/)[1]), ['../cut.mjs', '../redact.mjs', './weight.mjs', '../lang.mjs']);
     assert.equal(source('journal/weight.mjs').match(/\bimport\b/), null);
     assert.doesNotMatch(source('lang.mjs') + source('paths.mjs'), /child_process|writeFile|appendFile/);
   });
@@ -592,9 +592,9 @@ describe('§11 selection and the startup line', () => {
 
   // test_journal_selection.py::test_truncated_summary_does_not_invalidate_intact_identity
   test('a cut summary does not make an intact identity unresolvable', () => {
-    store().put(sessionEntry('s1', { iniciativa: 'demo', decisiones: ['a'] }, 'r'.repeat(300)));
+    store().put(sessionEntry('s1', { iniciativa: 'demo', decisiones: ['a'], resultado: 'r'.repeat(1000) }, 's'.repeat(300)));
     const [entry] = selectEntries(store(), { sessionId: 's1' }).entries;
-    assert.equal(entry.resumen.length, 240);
+    assert.deepEqual([entry.resumen.length, entry.resultado.length], [300, 900]);
     assert.deepEqual([entry.identity_resolvable, entry.output_truncated], [true, true]);
   });
 

@@ -11,7 +11,7 @@ import { eventOf } from '../lib/memory/sync.mjs';
 import { exportText, importFile } from '../lib/memory/transfer.mjs';
 import { allCandidates } from '../lib/memory/curation.mjs';
 import { runMemory } from '../lib/memory-cli.mjs';
-import { extracted } from '../lib/journal/ai.mjs';
+import { aiInput } from '../lib/journal/ai.mjs';
 import { startView } from '../lib/memory/view.mjs';
 
 const SECRET = `GOCSPX-${'F'.repeat(24)}`, MARK = 'zzplaceholderzz';
@@ -42,7 +42,7 @@ test('a secret stored by an earlier version does not leave the store', async () 
   clean('hits', searchLocal(store, validateQuery({ query: 'rotar secreto' })));
   clean('timeline', timeline(store, all[0].id));
   clean('candidates', allCandidates(store, { minSessions: 2 }));
-  clean('AI summary', extracted({ decisiones: [SECRET], pendientes: [SECRET] }));
+  clean('AI summary', aiInput({ data: { journal: { resumen_previo: SECRET, decisiones: [SECRET], pendientes: [SECRET], commits: [{ titulo: SECRET }] } } }, [{ de: 'usuario', texto: `Usa ${SECRET} desde hoy` }]));
   for (const args of [['validate'], ['promote', '--as', 'rule']]) clean(args[0], (await runMemory([args[0], cut, ...args.slice(1), '--json'], { cwd: repo, env })).stdout);
   const { text } = exportText(store);
   clean('export', text);
