@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.9.0
 
 - **Each session keeps its result.** kairos-mem keeps the first paragraph of the last answer of the agent, up to 300 characters and without the secrets that the filter knows, and gives it to the next session. Your prompts are often a "yes" or a "go on", so what was done was not in the memory. It asks no model and spends no tokens to keep it. It goes to Kairos with the entry if the project is linked. To turn it off: `"journal": { "result": false }`.
 - After a `<private>` prompt, no answer of that session is kept.

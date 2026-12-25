@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.9.0
 
 - **Cada sesión guarda su resultado.** kairos-mem guarda el primer párrafo de la última respuesta del agente, hasta 300 caracteres y sin los secretos que conoce el filtro, y se lo da a la sesión siguiente. Tus mensajes son muchas veces un «sí» o un «continúa», así que lo que se hizo no estaba en la memoria. No pregunta a ningún modelo ni gasta tokens al guardarlo. Va a Kairos con la entrada si el proyecto está enlazado. Para apagarlo: `"journal": { "result": false }`.
 - Después de un mensaje `<private>` no se guarda ninguna respuesta de esa sesión.
