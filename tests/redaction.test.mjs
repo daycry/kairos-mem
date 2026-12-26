@@ -73,8 +73,10 @@ test('«clave» in ordinary notes: key ideas, paths and names of tables stay', (
     '**Archivos clave:**\n- `lib/privacy.mjs`\n- `lib/redact.mjs`\n- docs/privacy.md', 'Puntos clave:\n- src/lib/foo.mjs: cambiado',
     'Puntos clave:\n1. **Autenticación:** usar OAuth', 'Conceptos clave:\n- **Idempotencia**: el hook', 'Palabras clave:\n- oauth2-login\n- sha256-suma',
     '**Puntos clave:** oauth2-login', 'Clave:\n1. npm-install\n2. npm-run-build', '**Clave:** lib/auth2/x9.mjs', '{"clave": "nombre_usuario"}',
-    '**Decisión clave:** migrar-a-node22', '**Punto clave:** usar-node22', '**clave:** importante', 'palabra_clave: valor-uno2', 'Clave:\n- primera\n- segunda', '| clave | valor |', '**Clave:**\n\nTexto normal que sigue',
+    '**Decisión clave:** migrar-a-node22', '**Decisio\u0301n clave:** migrar-a-node22', '**Tarea clave:** T107-CA77', '**Decisiones clave:** migrar-a-node22', '**Punto clave:** usar-node22', '**clave:** importante', 'palabra_clave: valor-uno2', 'Clave:\n- primera\n- segunda', '| clave | valor |', '**Clave:**\n\nTexto normal que sigue',
   ]) assert.equal(redact(text), text);
+  // The name of a service or of a person is not one of those words.
+  for (const text of ['- Postgres **clave:** {V}', 'usuario: carlos `clave`: {V}', 'Redis clave:\n- {V}']) assert.equal(redact(filled(text)), text.replace('{V}', REDACTED));
 });
 
 // The name before the Spanish one can take it for its value: the value under it goes too, also in a JSON text.
@@ -88,11 +90,26 @@ test('Spanish names after another name with marks', () => {
     }
   }
   for (const text of ['echo \\"clave: abc-def\\"', 'clave: contraseña:corta1', 'clave: contraseña=abc12']) assert.doesNotMatch(redact(text), /abc-def|corta1|abc12/);
+  for (const [text, expected] of [
+    ['echo \\"contraseña: supersecreta\\"', 'echo \\"contraseña: R\\"'], ['clave: contraseña:supersecreta', 'clave: R'], ['contraseña: clave=supersecreta x', 'contraseña: R x'],
+    ['contraseña:\n```Sup3rS3cr3t0\n', 'contraseña:\nR\n'], ['Clave: `corta1\\ ', 'Clave: R\\ '], ['clave: **contraseña:** {V}', 'clave: **contraseña:** R'],
+  ]) assert.equal(redact(filled(text)), expected.replace(/(?<![A-Za-z])R(?![A-Za-z])/g, REDACTED));
+});
+
+test('Spanish names: the text of a JSON document stays valid', () => {
+  for (const [value, expected] of [
+    ['clave: abcde1\\', 'clave: R\\'], ['dijo "**clave:** abcd123" y', 'dijo "**clave:** R" y'], ['**clave:** ' + 'Ab1'.repeat(200), '**clave:** R'],
+    ['Clave:\n- ' + 'Ab1'.repeat(200) + '"', 'Clave:\n- R"'], ['echo "contraseña: supersecreta"', 'echo "contraseña: R"'], ['**clave:** ' + 'Ab1'.repeat(171) + '\\"', '**clave:** R\\"'],
+  ]) {
+    const want = expected.replace(/(?<![A-Za-z])R(?![A-Za-z])/, REDACTED);
+    assert.deepEqual(JSON.parse(redact(JSON.stringify({ a: value, b: 'next' }))), { a: want, b: 'next' });
+    assert.deepEqual(JSON.parse(JSON.parse(redact(JSON.stringify({ q: JSON.stringify({ a: value, b: 'next' }) }))).q), { a: want, b: 'next' });
+  }
 });
 
 test('Spanish names: the work grows with the text', () => {
-  const cost = (unit, size) => {
-    const text = 'clave:' + unit.repeat(Math.ceil(size / unit.length));
+  const cost = (head, unit, size) => {
+    const text = head + unit.repeat(Math.ceil(size / unit.length)) + 'z x';
     let best = Infinity;
     for (let attempt = 0; attempt < 3; attempt++) {
       const start = process.cpuUsage();
@@ -102,11 +119,13 @@ test('Spanish names: the work grows with the text', () => {
     }
     return best;
   };
+  const linear = (head, unit) => {
+    const small = cost(head, unit, 25000), large = cost(head, unit, 200000);  // 8 times more text: a quadratic read costs 64 times more
+    assert.ok(large < 24 * small + 250, `${JSON.stringify([head, unit.slice(0, 12)])} ${small} ms, ${large} ms`);
+  };
   for (const unit of ['clave: ', 'clave:* ', '**clave**=-', '**clave**:x9', 'clave' + ' '.repeat(50), 'clave:\n- ', 'clave:\n\n', 'clave:\n```\n', '> ', 'clave:' + '`'.repeat(40), '_', '*',
-    'clave:\n- Abcdefg12\n', 'clave: "' + '\\a'.repeat(150)]) {
-    const small = cost(unit, 25000), large = cost(unit, 200000);  // 8 times more text: a quadratic read costs 64 times more
-    assert.ok(large < 24 * small + 250, `${JSON.stringify(unit.slice(0, 12))} ${small} ms, ${large} ms`);
-  }
+    'clave:\n- Abcdefg12\n', 'clave: "' + '\\a'.repeat(150)]) linear('clave:', unit);
+  for (const head of ['clave \\n ', 'clave: a1', '**clave:** a1', 'clave:\n- a1']) for (const unit of ['\\', '`', '\\`', '*', '*clave:*a1b2c3d4']) linear(head, unit);
 });
 
 test('fail-closed: text the engine refuses is replaced whole', () => {
