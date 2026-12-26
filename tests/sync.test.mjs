@@ -76,7 +76,7 @@ describe('remember refusals', () => {
     store.patch(refused.id, { sync: { state: 'rejected', server_code: 'evidence_required', reason: 'Validation requires evidence', http_status: null } });
     const report = await pass();
     assert.deepEqual([report.sent, report.rejected, report.pending], [3, 0, 0]);
-    for (const { payload } of remembered()) assert.deepEqual([payload.validation_status, payload.evidence], ['validated', ['Validated in kairos-mem']]);
+    for (const { payload } of remembered()) assert.deepEqual([payload.validation_status, payload.evidence], ['validated', ['Marked as validated in kairos-mem']]);
     assert.deepEqual(remembered().map(event => event.version).sort(), [1, 1, 2]);
     assert.equal(store.get(refused.id).sync.reason, undefined);
     assert.equal((await pass()).sent, 0);

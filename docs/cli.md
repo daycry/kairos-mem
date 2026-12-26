@@ -267,7 +267,7 @@ They change one entry. They answer its id and its state.
 
 | Command | What it does |
 |---|---|
-| `memory validate ID` | Marks it as validated: it can appear in the context at the start. Except a session, it also goes up to Kairos as validated, if your session or key has the `validate` permission there |
+| `memory validate ID` | Marks it as validated: it can appear in the context at the start. It also goes up to Kairos as validated, if your session or key has the `validate` permission there. It is not for the summary of a session, which loses the mark in the next syncs |
 | `memory validate ID --status unverified` | Changes the state: `validated`, `unverified` or `observed` |
 | `memory correct ID --title TEXT --body TEXT` | Corrects the title, the body or both |
 | `memory promote ID --as rule` | Marks it as a rule (`rule`) or a workflow (`workflow`): it goes first in the context |

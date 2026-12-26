@@ -4,7 +4,7 @@
 
 ## 1.10.1
 
-- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate`, porque subían sin la prueba que pide Kairos. Ahora suben con ella. Las rechazadas por esto suben solas en la siguiente sincronización, también si su subida se cortó. Tu sesión o tu clave necesita el permiso `validate` en el proyecto; si falta, `kairos-mem doctor` lo dice.
+- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate` (las sesiones no), porque subían sin la prueba que pide Kairos. Ahora suben con ella. Las rechazadas por esto suben solas en la siguiente sincronización, también si su subida se cortó. Tu sesión o tu clave necesita el permiso `validate` en el proyecto; si falta, `kairos-mem doctor` lo dice.
 
 ## 1.10.0
 
