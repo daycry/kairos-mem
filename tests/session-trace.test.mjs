@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recordTrace, sessionCaptured, traceName, tracesDir } from '../lib/journal/trace.mjs';
+import { contextJustGiven, markContextGiven, recordTrace, sessionCaptured, traceName, tracesDir } from '../lib/journal/trace.mjs';
 import { sessionSource } from '../lib/journal/paths.mjs';
 import { CONTEXT_MAX_CHARS, sessionStartContext } from '../lib/journal/context.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
@@ -161,4 +161,14 @@ test('a broken project.json captures nothing, says so and never claims the sessi
   assert.equal(close('r1'), null);
   rmSync(join(repo, '.kairos', 'project.json'));  // once fixed, the lost session is still not ours
   assert.notEqual(ask('r1'), true);
+});
+
+test('two starts of a session in a row give the context once, and a later one gives it again', () => {
+  const at = Date.now();
+  assert.equal(contextJustGiven('twice', { env, started: at }), false);
+  recordTrace('twice', { env });
+  markContextGiven('twice', { env, now: at });
+  assert.equal(contextJustGiven('twice', { env, started: at + 500 }), true);
+  assert.equal(contextJustGiven('other', { env, started: at + 500 }), false);
+  assert.equal(contextJustGiven('twice', { env, started: at + 5000 }), false);
 });

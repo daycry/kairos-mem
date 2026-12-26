@@ -75,7 +75,9 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     await hook('SessionEnd', { session_id: 's1', reason: 'exit' });
     prepareNextStart();
     const histories = out => contextOf(out).split('Journal de sesión').length - 1;  // a warning about an adopted close may come before
-    for (const source of ['clear', 'compact']) assert.equal(histories((await hook('SessionStart', { session_id: 's2', source })).out), 1, source);
+    for (const source of ['clear', 'compact']) assert.equal(histories((await hook('SessionStart', { session_id: `s-${source}`, source })).out), 1, source);
+    // Codex starts twice in a row when it resumes a session and compacts it at once.
+    assert.equal(histories((await hook('SessionStart', { session_id: 's-compact', source: 'compact' })).out), 0);
     assert.equal(selectEntries(openStore(repo, { env }), { sessionId: 's1' }).status, 'ok');
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, context: 'off' }));

@@ -95,7 +95,7 @@ describe('what it does with the entry', () => {
     assert.deepEqual([journal.resumen_por, journal.decisiones, journal.pendientes, journal.turnos, journal.resultado], ['ia', GOOD.decisiones, GOOD.pendientes, 2, 'La cache usa ahora SQLite.']);
     assert.match(entry.body, /- Medir el tamaño del índice/);
     assert.deepEqual([texts(), summariesWaiting(repo, { env })], [[], false]);
-    const text = selectedText({ status: 'ok', entries: latestEntries(openStore(repo, { env }), 1).map(publicEntry) }, { compact: true });
+    const text = selectedText({ status: 'ok', entries: latestEntries(openStore(repo, { env }), 1).map(publicEntry) }, { compact: (_, line) => `- ${line}` });
     assert.match(text, /La cache pasó a SQLite/);
     assert.match(text, /resumen de la IA, sin comprobar: La cache pasó/);
     assert.doesNotMatch(text, /decisiones \(citas\)/);
@@ -110,7 +110,7 @@ describe('what it does with the entry', () => {
     turn('Queda por revisar la CI.'); answer('La CI está en verde en los tres sistemas.'); close();
     await replay(repo, { env });
     assert.deepEqual([entryOf().data.journal.resumen_por, entryOf().data.journal.resumen_previo], ['determinista', GOOD.resumen]);
-    const shown = selectedText({ status: 'ok', entries: latestEntries(openStore(repo, { env }), 1, { useful: true }).map(publicEntry) }, { compact: true });
+    const shown = selectedText({ status: 'ok', entries: latestEntries(openStore(repo, { env }), 1, { useful: true }).map(publicEntry) }, { compact: (_, line) => `- ${line}` });
     assert.match(shown, /su parte anterior \(resumen de la IA, sin comprobar\): La cache pasó a SQLite/);
     await run(claude({ resumen: 'La cache usa SQLite y la CI está en verde.', decisiones: GOOD.decisiones, pendientes: [] }));
     assert.match(asked[1].input, new RegExp(`Previous summary of this session: ${GOOD.resumen}`));
