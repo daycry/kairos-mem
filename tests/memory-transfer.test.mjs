@@ -166,7 +166,8 @@ test('--join is seen also when the address is written in another way, and links 
 
 test('an import never brings back what was deleted in Kairos, nor sends what the file says', () => {
   link();
-  const gone = note('gone'), cut = note('cut'), before = session('s1', 'Decidimos A.');
+  const gone = note('gone'), cut = note('cut'), archived = note('archived'), before = session('s1', 'Decidimos A.');
+  store().patch(archived.id, { sync: { state: 'synced', key: 'k3', item_id: 'i3', version: 1, remote_archived: true } });
   store().patch(gone.id, { sync: { state: 'synced', key: 'k', item_id: 'i', version: 1, remote_deleted: true } });
   store().patch(cut.id, { sync: { state: 'uncertain', key: 'k2', item_id: 'i2', event: { payload: { content: 'password=Sup3rSecret99' } } } });
   const file = join(home, 'copy.jsonl');
@@ -179,9 +180,10 @@ test('an import never brings back what was deleted in Kairos, nor sends what the
   env = { LOCALAPPDATA: join(home, 'local2'), XDG_STATE_HOME: join(home, 'state2') };
   importFile(store(), file);
   assert.equal(store().get(gone.id).sync.remote_deleted, true);  // the same project: still marked
+  assert.equal(store().get(archived.id).sync.remote_archived, true);
   assert.deepEqual(store().get(cut.id).sync, { state: 'pending', unsure: true, key: 'k2' });
   repo = join(home, 'unlinked'); mkdirSync(join(repo, '.git'), { recursive: true });
-  assert.deepEqual(importFile(store(), file), { added: 3, already: 0, deleted_in_kairos: 1 });
+  assert.deepEqual(importFile(store(), file), { added: 4, already: 0, deleted_in_kairos: 1 });
   const item = id => eventOf(store().get(id), { projectId: 'q', version: 1 }).event.item_id;
   assert.notEqual(item(before.id), item(part.id));
 });

@@ -43,7 +43,7 @@ It can also have `http_status`, `server_code` and, in `transient`, `retry_after`
 | [`doctor`](#doctor) | Diagnose |
 | [`login`](#login), [`logout`](#logout) | Session with Kairos |
 | [`sync`](#sync) | Sync now |
-| [`memory …`](#memory) | Search, see, save, curate and forget |
+| [`memory …`](#memory) | Search, see, save, curate, review and forget |
 | [`memory journal …`](#memory-journal) | Captured sessions and their queue |
 | [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contract](../contracts/cli/v1/README.md) for other plugins |
 
@@ -191,7 +191,7 @@ It needs a text in quotes, `--area` or `--file`.
 | `--since` | `YYYY-MM-DD` | Created on that date or later |
 | `--limit` | 1 to 50 | Results. By default, 10 |
 | `--scope` | `local`, `all`, `server` | This computer (default), also Kairos, or only Kairos |
-| `--include-superseded` | — | Also the replaced ones and those deleted in Kairos |
+| `--include-superseded` | — | Also the replaced ones and those deleted or archived in Kairos |
 
 It finds words with the same root, without accents or capitals, in any alphabet. In Chinese, Japanese, Korean, Thai and other scripts that join their words, it searches by pairs of letters. The title counts more than the area, tags and files, and these more than the body. A word that few entries have counts more than a common one. In Kairos it only uses the text and `--limit`: the other filters do not apply there. With `--scope all` and without a session, it gives the local results and says so. With `--scope server` and without a session, it ends with exit code 2.
 
@@ -374,6 +374,41 @@ no candidates
 ```
 
 With `--json` it follows the [contract](../contracts/memory/v1/README.md): it reads `{"min_sessions":2,"cursor":null,"limit":20}`, all optional, with `limit` from 1 to 100. `memory candidates ack --json` records what was decided about one: `{"fingerprint":"c_…","decision":"accepted","canon_id":"LES-031"}`, with `accepted`, `rejected` or `deferred`.
+
+### memory review
+
+Lists what Kairos proposes to review, and records what you decide. It needs Kairos 0.12.0 or later, and a session with the `validate` permission in the project, which the normal `login` asks for.
+
+```sh
+kairos-mem memory review
+```
+
+```text
+- 2026-12-20 · archive it · The cache expires after 24 hours
+  proposal 5b0c1f0e-3a55-4c1b-9d0e-1f2a3b4c5d6e · memory km_01MAFT86PM5WNCJ8AKFPWVBFY6
+Kairos only proposes: nothing changes until you decide with `kairos-mem memory review accept|snooze|reject PROPOSAL`.
+```
+
+There are two kinds of proposal, both about memories that nobody has used for a long time: `archive it`, and `is it still valid?` for the validated ones. If the memory is in this computer, you get its `km_…` id and `memory show` opens it.
+
+| Command | What it does |
+|---|---|
+| `memory review accept PROPOSAL` | Archives the memory, or says that it is still valid |
+| `memory review snooze PROPOSAL --days N` | Asks again later: from 1 to 365 days, 30 by default |
+| `memory review reject PROPOSAL` | Leaves the memory as it is |
+
+| Option of the list | Value |
+|---|---|
+| `--status` | `open` (default), `snoozed`, `accepted`, `rejected` |
+| `--limit` | 1 to 100. By default, 50 |
+| `--cursor` | The one that the previous page gave |
+
+- An archived memory is not deleted: it is hidden for everybody, and the Kairos portal can bring it back. Here it is hidden from the [next sync](sync.md#what-comes-back-from-the-portal).
+- The decision is saved in Kairos at once. If the connection is cut, it ends with exit code 8: run the same command again, repeating it changes nothing.
+- If the memory was used or validated after the proposal, or someone already decided something else, nothing changes and it ends with exit code 7.
+- Without a session it ends with exit code 2 or 3; without the permission, with 6; with an older Kairos, with 7.
+
+With `--json`, the list is `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20"}`. `measured_since` is `null` if Kairos has not measured the use yet. A decision is `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 

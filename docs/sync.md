@@ -133,6 +133,10 @@ After the entries, the sync sends how many times each memory was given to the ag
 
 If the server supports it, the sync brings the validation, replacement and deletion of the entries you uploaded. An entry deleted in the portal stops appearing in the context and in the searches. The content edited in the portal only replaces yours when you resolve a conflict with `take-remote`. Entries of other computers are not downloaded: search for them with `--scope all`.
 
+- **Archived** in Kairos (0.12.0 or later): it is hidden in the same way, and comes back when it is unarchived. `memory search --include-superseded` still finds it. Archiving is never a conflict. [`memory review`](cli.md#memory-review) lists what Kairos proposes to archive.
+- **Recovered** in Kairos after it was deleted there: it comes back here, only when Kairos says that it is live again. A cut or an answer without that changes nothing. If you changed it here in the meantime, it is a [conflict](#conflicts).
+- What you deleted here with `memory forget` does not come back, even if someone recovers it in Kairos.
+
 The exception are the validated ones. Each sync brings a copy of the newest that are not here, up to 30, and the context at the start shows some of them with the word `team`. It needs Kairos 0.7.0 or later.
 
 - It looks at the 100 newest validated memories of the project. It leaves out the sessions.

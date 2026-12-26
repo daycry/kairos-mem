@@ -41,6 +41,7 @@ export async function startFakeKairos() {
       : { result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } },
     initialize: () => null,
     usage: null,
+    review: null,  // {items, measured_since, answer: (record) → {status, headers, body} | 'destroy' | null}; null is a server without that route
     notes: null,  // (query, record) → the memories that this Kairos has, or {status, headers, body} | 'destroy'; null is a server without that route
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
@@ -157,6 +158,31 @@ export async function startFakeKairos() {
       if (answer) return send(answer.status, answer.body, answer.headers);
       const reply = takeUsage(body);
       return send(reply.status, reply.body);
+    }
+    // The proposals of review, as Kairos's design 4.4 and 4.7 say.
+    const queue = /^\/v1\/projects\/([^/]+)\/review(?:\/([^/]+))?$/.exec(url.pathname);
+    if (queue && state.review) {
+      const answer = state.review.answer?.(record), refuse = (status, code) => send(status, { error: { code, message: 'x', status }, request_id: 'r' });
+      if (answer === 'destroy') return request.socket.destroy();
+      if (answer) return send(answer.status, answer.body, answer.headers);
+      const shape = ({ stale, ...item }) => item;
+      if (request.method === 'GET' && !queue[2]) {
+        const limit = Number(url.searchParams.get('limit') ?? 50), from = Number(url.searchParams.get('cursor') ?? 0);
+        if (limit < 1 || limit > 100) return refuse(422, 'invalid_request');
+        const all = state.review.items.filter(item => item.status === (url.searchParams.get('status') ?? 'open')), more = all.length > from + limit;
+        return send(200, { items: all.slice(from, from + limit).map(shape), next_cursor: more ? String(from + limit) : null, has_more: more, measured_since: state.review.measured_since ?? null });
+      }
+      if (request.method === 'POST' && queue[2]) {
+        const { action, snooze_days: days, ...others } = body ?? {}, becomes = { accept: 'accepted', snooze: 'snoozed', reject: 'rejected' }[action];
+        if (!becomes || Object.keys(others).length || (days !== undefined && (action !== 'snooze' || !Number.isInteger(days) || days < 1 || days > 365))) return refuse(422, 'invalid_request');
+        const item = state.review.items.find(one => one.id === queue[2]);
+        if (!item) return refuse(404, 'not_found');
+        if (!['open', 'snoozed'].includes(item.status) && item.status !== becomes) return refuse(409, 'review_conflict');
+        if (item.status !== becomes && action === 'accept' && item.stale) return refuse(409, 'review_stale');
+        item.status = becomes;
+        item.snoozed_until = action === 'snooze' ? new Date(Date.now() + (days ?? 30) * 86400000).toISOString() : null;
+        return send(200, { id: item.id, kind: item.kind, status: item.status, item_id: item.item_id, snoozed_until: item.snoozed_until });
+      }
     }
     if (request.method !== 'POST' || request.url !== '/mcp/') return send(404, { error: { code: 'not_found', message: 'Not found' } });
     if (body?.method === 'initialize') {

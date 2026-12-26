@@ -120,6 +120,19 @@ test('what is here is not repeated, nor what was forgotten here', async () => {
   assert.match(text, /equipo · 2026-12-20\] Ajena/);
 });
 
+test('one that was uploaded from here and forgotten does not come back as one of the team, once it is recovered in Kairos', async () => {
+  const forgotten = mine('a');
+  await sync();
+  const { item_id: id } = store.get(forgotten.id).sync;
+  await command(['memory', 'forget', forgotten.id, '--confirm']);
+  await sync();
+  await sync();  // the deletion arrived: nothing of it waits here
+  notes = [theirs('Recuperada', { item_id: id }), theirs('Ajena')];
+  await sync();
+  assert.deepEqual(titles(), ['Ajena']);
+  assert.ok(!(await start()).includes('Recuperada'));
+});
+
 test('the ones of the team never take the place of one of here', async () => {
   for (let at = 0; at < 9; at++) mine(`m${at}`);
   notes = Array.from({ length: 9 }, (_, at) => theirs(`Equipo ${at}`));

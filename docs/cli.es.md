@@ -43,7 +43,7 @@ También puede llevar `http_status`, `server_code` y, en `transient`, `retry_aft
 | [`doctor`](#doctor) | Diagnosticar |
 | [`login`](#login), [`logout`](#logout) | Sesión con Kairos |
 | [`sync`](#sync) | Sincronizar ahora |
-| [`memory …`](#memory) | Buscar, ver, guardar, curar y olvidar |
+| [`memory …`](#memory) | Buscar, ver, guardar, curar, revisar y olvidar |
 | [`memory journal …`](#memory-journal) | Sesiones capturadas y su cola |
 | [`version`](#version), [`status`](#status), [`call`](#call), [`token`](#token) | [Contrato](../contracts/cli/v1/README.es.md) para otros plugins |
 
@@ -191,7 +191,7 @@ Necesita un texto entre comillas, `--area` o `--file`.
 | `--since` | `AAAA-MM-DD` | Creadas en esa fecha o después |
 | `--limit` | 1 a 50 | Resultados. Por defecto, 10 |
 | `--scope` | `local`, `all`, `server` | Este equipo (por defecto), también Kairos, o solo Kairos |
-| `--include-superseded` | — | También las sustituidas y las borradas en Kairos |
+| `--include-superseded` | — | También las sustituidas y las borradas o archivadas en Kairos |
 
 Encuentra palabras con la misma raíz, sin tener en cuenta acentos ni mayúsculas, en cualquier alfabeto. En chino, japonés, coreano, tailandés y otras escrituras que juntan las palabras, busca por pares de letras. El título pesa más que el área, las etiquetas y los ficheros, y estos más que el cuerpo. Una palabra que tienen pocas entradas pesa más que una común. En Kairos solo usa el texto y `--limit`: los demás filtros no se aplican allí. Con `--scope all` y sin sesión, da los resultados locales y lo dice. Con `--scope server` y sin sesión, termina con el código de salida 2.
 
@@ -374,6 +374,41 @@ sin candidatas
 ```
 
 Con `--json` sigue el [contrato](../contracts/memory/v1/README.es.md): lee `{"min_sessions":2,"cursor":null,"limit":20}`, todo opcional, con `limit` de 1 a 100. `memory candidates ack --json` anota lo que se decidió sobre una: `{"fingerprint":"c_…","decision":"accepted","canon_id":"LES-031"}`, con `accepted`, `rejected` o `deferred`.
+
+### memory review
+
+Lista lo que Kairos propone revisar y anota lo que decides. Necesita Kairos 0.12.0 o posterior y una sesión con el permiso `validate` en el proyecto, que el `login` normal ya pide.
+
+```sh
+kairos-mem memory review
+```
+
+```text
+- 2026-12-20 · archivarla · La caché caduca a las 24 horas
+  propuesta 5b0c1f0e-3a55-4c1b-9d0e-1f2a3b4c5d6e · memoria km_01MAFT86PM5WNCJ8AKFPWVBFY6
+Kairos solo propone: nada cambia hasta que decidas con `kairos-mem memory review accept|snooze|reject PROPUESTA`.
+```
+
+Hay dos tipos de propuesta, los dos sobre memorias que nadie ha usado en mucho tiempo: `archivarla`, y `¿sigue valiendo?` para las validadas. Si la memoria está en este equipo, sale su id `km_…` y `memory show` la abre.
+
+| Comando | Qué hace |
+|---|---|
+| `memory review accept PROPUESTA` | Archiva la memoria, o dice que sigue valiendo |
+| `memory review snooze PROPUESTA --days N` | Vuelve a preguntar más adelante: de 1 a 365 días, 30 por defecto |
+| `memory review reject PROPUESTA` | Deja la memoria como está |
+
+| Opción de la lista | Valor |
+|---|---|
+| `--status` | `open` (por defecto), `snoozed`, `accepted`, `rejected` |
+| `--limit` | 1 a 100. Por defecto, 50 |
+| `--cursor` | El que dio la página anterior |
+
+- Una memoria archivada no se borra: se oculta para todos, y el portal de Kairos la puede recuperar. Aquí se oculta desde la [siguiente sincronización](sync.es.md#qué-vuelve-del-portal).
+- La decisión se guarda en Kairos al momento. Si se corta la conexión, termina con el código de salida 8: ejecuta otra vez el mismo comando, repetirlo no cambia nada.
+- Si la memoria se usó o se validó después de la propuesta, o alguien ya decidió otra cosa, no cambia nada y termina con el código 7.
+- Sin sesión termina con el código 2 o 3; sin el permiso, con el 6; con un Kairos anterior, con el 7.
+
+Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20"}`. `measured_since` es `null` si Kairos aún no ha medido el uso. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 

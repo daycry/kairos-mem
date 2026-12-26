@@ -2,6 +2,12 @@
 
 # Changelog
 
+## Unreleased
+
+- **Review what is no longer used**: `kairos-mem memory review` lists the memories that Kairos proposes to archive or to look at again, and `accept`, `snooze` and `reject` record what you decide. The agent can list and explain them; you decide. It needs Kairos 0.12.0 or later. See [memory review](docs/cli.md#memory-review).
+- **What is archived in Kairos is hidden here too**, in the context and in the search, and comes back when it is unarchived.
+- **What is recovered in Kairos comes back here** at the next sync. Until now, a deletion there was final in this computer. What you deleted here with `memory forget` does not come back.
+
 ## 1.11.0
 
 - **The context at the start is an index**: the line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it with `kairos-mem memory show <id>`. The limit is still 4,000 characters.

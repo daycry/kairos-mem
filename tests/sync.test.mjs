@@ -570,6 +570,112 @@ describe('portal curation', () => {
     assert.deepEqual(pendingEntries(store), []);
   });
 
+  // The trash of Kairos 0.12.0: withdrawn is the version N+1, and recovered the N+2.
+  const gone = { ...live, state: 'deleted', version: 2, deleted: true, validation_status: null };
+  const shown = async () => (await search(store, { query: 'Hito' })).items.map(hit => hit.id);
+
+  test('what is recovered in Kairos comes back here as it was, and nothing goes up', async () => {
+    const a = save('a');
+    session('history');
+    validate(store, a.id, 'validated');
+    await pass();
+    await enable(() => gone);
+    await pass();
+    assert.deepEqual([await shown(), memoryContext(store).items], [[], []]);
+    kairos.reset();
+    await enable(() => ({ ...live, version: 3, validation_status: 'validated' }));
+    assert.equal((await pass()).state.updated, 2);
+    const { sync, ...entry } = store.get(a.id);
+    assert.deepEqual([sync.state, sync.version, 'remote_deleted' in sync], ['synced', 3, false]);
+    assert.deepEqual([entry.title, entry.body, entry.validation_status], [a.title, a.body, 'validated']);
+    assert.deepEqual(await shown(), [a.id]);
+    assert.equal(memoryContext(store).items.length, 2);
+    assert.equal((await pass()).state.updated, 0);
+    assert.deepEqual([pendingEntries(store), remembered()], [[], []]);
+  });
+
+  test('only live brings it back: unknown, another state, an error or a cut change nothing', async () => {
+    const a = save('a');
+    await pass();
+    await enable(() => gone);
+    await pass();
+    const before = store.get(a.id);
+    await enable(() => null);
+    await pass();
+    assert.deepEqual(store.get(a.id), before);
+    await enable(() => ({ ...live, version: 1 }));  // an answer from before the deletion
+    await pass();
+    assert.deepEqual(store.get(a.id), before);
+    for (const answer of [toolError('no'), { status: 503, body: {} }, { status: 403, body: {} }, 'destroy']) {
+      kairos.state.tool = () => answer;
+      await pass();
+      assert.deepEqual(store.get(a.id), before);
+    }
+    await enable(() => ({ ...live, state: 'superseded', version: 3, superseded_by: uuid('external') }));
+    await pass();
+    assert.deepEqual(await shown(), []);
+  });
+
+  test('what was forgotten here does not come back, although it is recovered in Kairos', async () => {
+    const a = save('a');
+    await pass();
+    const id = item(a);
+    forget(store, a.id);
+    await enable(() => ({ ...live, version: 3 }));
+    await pass();
+    await pass();
+    assert.equal(remembered().filter(event => event.event_type === 'delete').length, 1);
+    assert.deepEqual([store.stats().entries, await shown()], [0, []]);
+    assert.ok(!calls().some(call => call.ids.includes(id)));
+  });
+
+  test('changed here and recovered there: a conflict, to decide as any other', async () => {
+    const a = save('a'), b = save('b');
+    await pass();
+    await enable(() => gone);
+    await pass();
+    for (const entry of [a, b]) correct(store, entry.id, { body: `corregido ${entry.id}` });
+    await enable(id => id === item(a) ? { ...live, version: 3 } : gone);
+    assert.equal((await pass()).state.conflicts, 2);
+    assert.deepEqual([a, b].map(entry => store.get(entry.id).sync.conflict.kind), ['live', 'deleted']);
+    assert.deepEqual(await shown(), [a.id]);  // the one that is there again can be seen while the user decides
+    await enable(() => ({ ...live, version: 3 }));
+    await pass();
+    assert.equal(store.get(b.id).sync.conflict.kind, 'live');
+    assert.equal(remembered().length, 0);
+    await pass({ resolution: { id: a.id, choice: 'keep-local' } });
+    const [event] = remembered();
+    assert.deepEqual([event.version, event.payload.content], [4, `corregido ${a.id}`]);
+    assert.equal(store.get(a.id).sync.state, 'synced');
+  });
+
+  test('archived in Kairos: hidden here, found with the option, and back when it is unarchived', async () => {
+    const a = save('a'), history = session('history');
+    validate(store, a.id, 'validated');
+    await pass();
+    const before = store.get(a.id), state = { ...live, validation_status: 'validated' };
+    await enable(() => ({ ...state, archived: true }));
+    await pass();
+    assert.deepEqual([await shown(), memoryContext(store).items], [[], []]);
+    const [hit] = (await command('memory', 'search', 'Hito', '--include-superseded')).stdout.items;
+    assert.deepEqual([hit.id, hit.archived, 'remote_deleted' in hit], [a.id, true, false]);
+    assert.equal(selectEntries(store).entries[0]?.entry, history.id);
+    assert.equal((await pass()).state.updated, 0);
+    // It is not an edit: a change of here goes up, and Kairos keeps the new version archived.
+    correct(store, a.id, { body: 'corregido' });
+    validate(store, a.id, 'validated');
+    kairos.reset();
+    const report = await pass();
+    assert.deepEqual([report.sent, report.state.conflicts], [1, 0]);
+    assert.deepEqual([store.get(a.id).sync.remote_archived, await shown()], [true, []]);
+    await enable(() => ({ ...state, version: 2 }));
+    await pass();
+    const { sync, ...entry } = store.get(a.id);
+    assert.deepEqual([entry.body, entry.validation_status, sync.remote_archived], ['corregido', before.validation_status, undefined]);
+    assert.deepEqual(await shown(), [a.id]);
+    assert.deepEqual(pendingEntries(store), []);
+  });
+
   test('write-only project disables checks and parks edits', async () => {
     const a = save('a');
     await pass();
@@ -1480,6 +1586,37 @@ describe('one pass', () => {
         const { sync: state } = store.get(entry.id);
         assert.deepEqual([name, state.conflict, state.state, state.remote_secret, remembered().length - before], [name, undefined, 'synced', stays, uploads]);
         if (uploads) assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]');
+        assert.equal(pendingEntries(store).length, 0, name);
+        forget(store, entry.id);
+        kairos.state.tool = accepted;
+        await pass();
+      }
+    });
+
+    test('recovered in Kairos after it was cleaned here: the text with the secret is replaced, and any other stays', async () => {
+      const row = { state: 'deleted', version: 2, deleted: true }, clean = 'password=[REDACTED]';
+      for (const [name, first, item, uploads, stays] of [
+        ['cleaned after the deletion was known', 'deletion', { title: 'Hito', content: SECRET }, 1],
+        ['cleaned before', 'cleaning', { title: 'Hito', content: SECRET }, 1],
+        ['clean there too', 'cleaning', { title: 'Hito', content: clean }, 0],
+        ['another text with it', 'deletion', { title: 'Hito', content: `better words, ${SECRET}` }, 0, 'changed'],
+        ['too large to come', 'deletion', null, 0, 'changed'],
+      ]) {
+        kairos.state.tool = accepted;
+        const entry = save(name, { body: 'HERE', relations: [] });
+        await pass();
+        if (first === 'cleaning') plant();
+        await reads(row);
+        await sync();
+        if (first === 'deletion') { fs.rmSync(join(store.dir, 'scrub.json')); plant(); await sync(); }  // as with a new filter
+        const line = disk().length, before = remembered().length;
+        await sync();
+        assert.deepEqual([name, store.get(entry.id).body, store.get(entry.id).sync.remote_deleted, disk().length], [name, clean, true, line]);
+        await reads({ version: 3 }, item);
+        await sync(); await sync(); await sync();
+        const { sync: state } = store.get(entry.id);
+        assert.deepEqual([name, state.conflict, state.state, state.remote_secret, state.remote_deleted, remembered().length - before], [name, undefined, 'synced', stays, undefined, uploads]);
+        if (uploads) assert.deepEqual([remembered().at(-1).version, remembered().at(-1).payload.content], [4, clean]);
         assert.equal(pendingEntries(store).length, 0, name);
         forget(store, entry.id);
         kairos.state.tool = accepted;

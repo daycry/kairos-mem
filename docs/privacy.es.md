@@ -136,7 +136,7 @@ Si el proyecto está enlazado con Kairos y tiene el contexto activado, cada sinc
 
 - `team.json`, en la carpeta del almacén, tiene como mucho 30: el id en Kairos, el tipo, el título, la fecha y los primeros 300 caracteres, ya pasados por el filtro de secretos. No está cifrado, como el resto.
 - No son entradas tuyas: no se suben, no se exportan y `memory search` no las encuentra.
-- Cada sincronización completa sustituye la lista. Lo que en Kairos deja de estar validado, se sustituye o se borra sigue aquí **hasta la siguiente sincronización**.
+- Cada sincronización completa sustituye la lista. Lo que en Kairos deja de estar validado, se sustituye, se archiva o se borra sigue aquí **hasta la siguiente sincronización**.
 - La copia se borra al cerrar la sesión, al enlazar el proyecto con otro, cuando la sesión caduca, al desactivar el contexto y cuando Kairos dice que ya no tienes acceso. El cierre de sesión y `setup` la borran en el momento. Un enlace cambiado de otra forma se ve en la siguiente sincronización, o en la siguiente sesión si las carpetas están en la misma unidad. Lo demás se ve en la siguiente sesión o sincronización **de ese proyecto**: sin conexión para ver que perdiste el acceso, o si kairos-mem no se vuelve a usar en el proyecto, la copia se queda. Entonces, borra `team.json` a mano.
 - `memory forget <id> --confirm` quita una de este equipo para siempre. Conserva su id para que no vuelva. En Kairos sigue.
 

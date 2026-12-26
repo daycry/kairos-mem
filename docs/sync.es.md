@@ -133,6 +133,10 @@ Después de las entradas, la sincronización envía cuántas veces se entregó c
 
 Si el servidor lo admite, la sincronización trae la validación, la sustitución y el borrado de las entradas que subiste. Una entrada borrada en el portal deja de aparecer en el contexto y en las búsquedas. El contenido editado en el portal solo sustituye al tuyo cuando resuelves un conflicto con `take-remote`. Las entradas de otros equipos no se descargan: búscalas con `--scope all`.
 
+- **Archivada** en Kairos (0.12.0 o posterior): se oculta igual, y vuelve cuando se desarchiva. `memory search --include-superseded` la sigue encontrando. Archivar nunca es un conflicto. [`memory review`](cli.es.md#memory-review) lista lo que Kairos propone archivar.
+- **Recuperada** en Kairos después de borrarla allí: vuelve aquí, solo cuando Kairos dice que está viva otra vez. Un corte o una respuesta sin ese dato no cambia nada. Si mientras tanto la cambiaste aquí, es un [conflicto](#conflictos).
+- Lo que borraste aquí con `memory forget` no vuelve, aunque alguien lo recupere en Kairos.
+
 La excepción son las validadas. Cada sincronización trae una copia de las más nuevas que no están aquí, hasta 30, y el contexto al empezar muestra algunas con la palabra `equipo`. Necesita Kairos 0.7.0 o posterior.
 
 - Mira las 100 memorias validadas más nuevas del proyecto. No trae las sesiones.
