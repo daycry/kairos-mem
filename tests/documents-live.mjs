@@ -69,6 +69,15 @@ try {
   check(Date.parse(items.find(item => item.id === item_id).occurred_at) === Date.parse(occurred_at), 'date');
   ok();
 
+  // Kairos takes nothing as validated without evidence of it.
+  step = 'a validated entry goes up';
+  execFileSync('git', ['init', '--quiet'], { cwd, stdio: 'pipe' });
+  const { id } = cli(['memory', 'save'], { kind: 'decision', title: 'A synthetic decision', body: 'Synthetic text', source: { plugin: 'kairos-mem', id: randomUUID() } });
+  cli(['memory', 'validate', id]);
+  const upload = cli(['sync']);
+  check(upload.sent === 1 && !upload.rejected && !upload.stopped, 'upload');
+  ok();
+
   // A program decides with the code of Kairos, so `call` hands it over as it came.
   step = 'call keeps the code of a refusal';
   const code = result => result.isError === true && result._meta?.['kairos/code'];
