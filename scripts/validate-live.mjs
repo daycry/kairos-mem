@@ -68,9 +68,10 @@ try {
   for (let i = 0; i < 4; i++) {
     const report = await cli('old', 'full', ['sync']); say(JSON.stringify({ ...brief(report), stopped: report.stopped }));
     if (report.rejected) break;
-    await sleep(3000);
+    await sleep(30000);
   }
-  await save('old', 'h second one cut'); await cli('old', 'full', ['sync']); await cli('old', 'full', ['memory', 'validate', ids['h second one cut']]);
+  check('cut, and then refused by 1.10.0', (await cli('old', 'full', ['memory', 'status'])).sync.rejected === 4);
+  await sleep(30000); await save('old', 'h second one cut'); await cli('old', 'full', ['sync']); await cli('old', 'full', ['memory', 'validate', ids['h second one cut']]);
   await validated('f first one cut'); await cutSync();
   say('doctor of 1.10.0: ' + JSON.stringify((await cli('old', 'full', ['doctor'])).warnings.filter(text => /rejected/.test(text))));
   say('in Kairos (title|version|state|evidence|versions kept):\n' + await versions());
