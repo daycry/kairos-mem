@@ -1,0 +1,255 @@
+{
+  "repo": "daycry/kairos",
+  "note": "Each file records the commit it was vendored from.",
+  "files": {
+    "mcp-write-tools.json": {
+      "source": "docs/contracts/mcp-write-tools.json",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "da74c8e8c2ead99eaa000c7439b6deed380d12f8b0777d4a01fc7c6f2045d2a3",
+      "note": "Kairos release v0.10.0"
+    },
+    "mcp-tool-permissions.json": {
+      "source": "docs/contracts/mcp-tool-permissions.json",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "0806c835eb32a18ba4dd14b91d55984dc03347bcd6483b1cf4d3a70c29fd31bc",
+      "note": "Kairos release v0.10.0"
+    },
+    "redaction-cases.json": {
+      "source": "docs/contracts/redaction-cases.json",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "5b1436391289990a209a82d809631c8f3bb29217366e6cdc9adef17179289db9",
+      "note": "Kairos release v0.10.0"
+    },
+    "privacy-budget-cases.json": {
+      "source": "docs/contracts/privacy-budget-cases.json",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "be994f5aae0e8bb2c761b45d30c0792596d1980e2747bee38f2d158471f059e3",
+      "note": "Kairos release v0.10.0"
+    },
+    "kairos-mcp.json": {
+      "source": "docs/contracts/kairos-mcp.json",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "328a7e0d84432034d4411d6fb262838e8d42e6a56a7cf3c1408b115e0279a600",
+      "note": "Kairos release v0.10.0, kairos-it-stack artifact (same commit for the four files)"
+    },
+    "session-summary.v1.schema.json": {
+      "source": "docs/contracts/session-summary.v1.schema.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "efadf0865e890bd8fef20798e96c05b8a11b108dafa2c1c95b6b503335f7292a"
+    },
+    "observation.v1.schema.json": {
+      "source": "docs/contracts/observation.v1.schema.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "aafd30099e4b0d53d08a04ccda3c0b7c6355b475edb335255b507839be60e8a1"
+    },
+    "examples/observation.v1/invalid/invalid-duplicate-concepts.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-duplicate-concepts.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "776008120ea571f900a01ac3c25bccddc1a2ddbca70b396eb9ed9ffeb0d49c90"
+    },
+    "examples/observation.v1/invalid/invalid-empty-title.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-empty-title.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "83bf75cad50770d853c5611d6ea8164d2cd3a6c76bd5a727fe9ed1d525157899"
+    },
+    "examples/observation.v1/invalid/invalid-extra-field-in-fact.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-extra-field-in-fact.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "3121334610ab5ab57c86db069fa12b299739afd1b63684cd5da9f4beebbf8d33"
+    },
+    "examples/observation.v1/invalid/invalid-extra-field.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-extra-field.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "b100531990c6c2013efaab532870d4646ec3451207d392941f5ae0b7dfc18f86"
+    },
+    "examples/observation.v1/invalid/invalid-missing-narrative.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-missing-narrative.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "c2195902510af5958fdb1af584e28482a923e668308ccdceba91f5569c44df02"
+    },
+    "examples/observation.v1/invalid/invalid-missing-schema-version.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-missing-schema-version.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "a33a636927a9c37d651a26272332422be6bbbb0b4500e209efd0968447290240"
+    },
+    "examples/observation.v1/invalid/invalid-narrative-too-long.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-narrative-too-long.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "d3e6e54ad312dd82abf1af6911afb7d0b1d6ef432533c9cf780bc3269ce2e917"
+    },
+    "examples/observation.v1/invalid/invalid-quote-too-long.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-quote-too-long.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "c97813db589b4b6af9f59849e5a74e31fe0b75ef97e6ee068a392af00b771cef"
+    },
+    "examples/observation.v1/invalid/invalid-title-too-long.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-title-too-long.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "490b7794308a01b5b56e0d71a2b642a97b3c7ebb7da95de5050fb10487057840"
+    },
+    "examples/observation.v1/invalid/invalid-too-many-facts.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-too-many-facts.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "386cab3aac3dfc3e4a6af7299ad353b6285aacb0f5554d47873ceb865d8d3c10"
+    },
+    "examples/observation.v1/invalid/invalid-too-many-files.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-too-many-files.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "2e1f5e16f006a83f52f4e7a668b333d64d282dffbbf53fa02c86122ae0b8c5cc"
+    },
+    "examples/observation.v1/invalid/invalid-unknown-type.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-unknown-type.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "b79219b86fb041d255dec75c8e9c4947c3fcc09e4f45602e93afbc7369bd15d7"
+    },
+    "examples/observation.v1/invalid/invalid-unknown-version.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-unknown-version.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "4dbb35bde8b6ecebae81730112106681c553759352ee3470c9809ec1102fb2cb"
+    },
+    "examples/observation.v1/invalid/invalid-wrong-type-concepts.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-wrong-type-concepts.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "9f386c73e857b2f8a5066f4150cb6fc80502b6131fe151781dccd30d6fafcf9d"
+    },
+    "examples/observation.v1/invalid/invalid-wrong-type-fact.json": {
+      "source": "docs/contracts/examples/observation.v1/invalid/invalid-wrong-type-fact.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "c3cbeb170092a6f4bbe9bfe90e4b1ee175b4c138c952e4e35338efc75084b81f"
+    },
+    "examples/observation.v1/valid/valid-at-every-limit.json": {
+      "source": "docs/contracts/examples/observation.v1/valid/valid-at-every-limit.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "a32e2d2817c96a3fee4e630cb6cbb336246a26fec4d1dc54187a73fce6513e01"
+    },
+    "examples/observation.v1/valid/valid-bugfix.json": {
+      "source": "docs/contracts/examples/observation.v1/valid/valid-bugfix.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "5807d4a5ed288c30cedb7c7726d4c0012e13eb751f20947d68b1e69a6c625a15"
+    },
+    "examples/observation.v1/valid/valid-minimal.json": {
+      "source": "docs/contracts/examples/observation.v1/valid/valid-minimal.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "34630d39ee6176b3789efb05b58cf01eadd6917751fe7c964826035d91737aba"
+    },
+    "examples/observation.v1/valid/valid-unicode.json": {
+      "source": "docs/contracts/examples/observation.v1/valid/valid-unicode.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "e0ec39ae8cbc10cb5c690c51cee9604682c3c86de8ae66f7bba2bad27f73d33b"
+    },
+    "examples/session-summary.v1/invalid/invalid-empty-request.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-empty-request.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "584c8c09694c689cca537582a9079c3f0d5a3599d685238b1f0eea4868e1cad0"
+    },
+    "examples/session-summary.v1/invalid/invalid-extra-field.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-extra-field.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "fef990f02bdcb200b49bfaeaf414a80633422cd322a5a26bce71c2b6e58dd856"
+    },
+    "examples/session-summary.v1/invalid/invalid-missing-learned.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-missing-learned.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "2b90caaba66e248db35793daeb2b8d8456a6087068b313fc450f9f31eb51f61b"
+    },
+    "examples/session-summary.v1/invalid/invalid-missing-schema-version.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-missing-schema-version.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "4f6b56ca42875f07d1bf15f576cd927d3112bcdeac725f65dfd50823d27ac408"
+    },
+    "examples/session-summary.v1/invalid/invalid-observation-version.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-observation-version.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "d2d9c12a36fb711325a323deec1bd949dc7b80f0ef4c123eaa60aabfa8bcb7c1"
+    },
+    "examples/session-summary.v1/invalid/invalid-request-too-long.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-request-too-long.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "759da50fc53f47e1db29fef983c26cd01284c4010550ee30e3a5e636ef5cfb33"
+    },
+    "examples/session-summary.v1/invalid/invalid-unknown-version.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-unknown-version.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "9acc915e146f9c78c4e91430fa25ea4bb1b4d94cb205c2b7a1c1f5c572f2e225"
+    },
+    "examples/session-summary.v1/invalid/invalid-wrong-type-next-steps.json": {
+      "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-wrong-type-next-steps.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "1ff0ce39cf197317cefc638c0d98fb31ccd965b1359fe6f38dcf1a57049984df"
+    },
+    "examples/session-summary.v1/valid/valid-at-every-limit.json": {
+      "source": "docs/contracts/examples/session-summary.v1/valid/valid-at-every-limit.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "bf1b40f4848235edd450f4acf882065e6bf1b2ee19918f7625b26004d98ea35f"
+    },
+    "examples/session-summary.v1/valid/valid-complete.json": {
+      "source": "docs/contracts/examples/session-summary.v1/valid/valid-complete.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "4863db95a2296e147a5aacc9f885cfac3344460aa093ff46e1eb422cf183df82"
+    },
+    "examples/session-summary.v1/valid/valid-unicode.json": {
+      "source": "docs/contracts/examples/session-summary.v1/valid/valid-unicode.json",
+      "branch": "feat/oauth-identity",
+      "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
+      "sha256": "a249838e2136b0476bc20c76105ff83099a2195cde1db739ab80432977dddcac"
+    },
+    "kairos-it.py": {
+      "source": "scripts/kairos-it.py",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "a67f4b1afdb8a8249867eee67f92f0977cb193dec6a837ec30fa294bfc70acca",
+      "note": "Kairos release v0.10.0, kairos-it-stack artifact (same commit for the four files)"
+    },
+    "kairos-it.json": {
+      "source": "kairos-it-stack artifact of run 51913658682 (kairos-it.json)",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "cbf5a9a759f781972c70ef372e43e3dc6ee9393540a35535ebc25ded99c2add4",
+      "note": "Kairos release v0.10.0, kairos-it-stack artifact (same commit for the four files)"
+    },
+    "digests.txt": {
+      "source": "kairos-it-stack artifact of run 51913658682 (digests.txt)",
+      "branch": "main",
+      "commit": "768852c99e91bd4c0f6e1a21122b9b7e8482ff61",
+      "sha256": "83899d86a7adc234eb9a59ce168013d62bef5600e3203fc396fd71cf5322dcc0",
+      "note": "Kairos release v0.10.0, kairos-it-stack artifact (same commit for the four files)"
+    }
+  },
+  "images": {}
+}

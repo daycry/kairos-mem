@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/call-result.schema.json",
+  "title": "kairos-mem call <tool> --json [--root DIR] [--project ID] [--timeout-ms N]",
+  "description": "Successful stdout of `kairos-mem call` (exit 0): the MCP tools/call result, unchanged. The tool arguments are read as one JSON object from stdin. A result with isError true is still exit 0: it is a tool result, not a transport failure.",
+  "type": "object",
+  "required": ["content", "isError"],
+  "properties": {
+    "content": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": { "type": { "type": "string" } },
+        "additionalProperties": true
+      }
+    },
+    "structuredContent": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "isError": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true
+}

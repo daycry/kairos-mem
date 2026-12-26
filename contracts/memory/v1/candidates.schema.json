@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/candidates.schema.json",
+  "title": "kairos-mem memory candidates --json",
+  "description": "Successful stdout (exit 0): lesson candidates not decided yet. Only knowledge-curator decides; the provider never writes the canon.",
+  "type": "object",
+  "required": [
+    "items",
+    "cursor"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fingerprint",
+          "category",
+          "title",
+          "body",
+          "area",
+          "occurrences",
+          "evidence"
+        ],
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^c_[0-9a-f]{12}$"
+          },
+          "category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "date",
+                "session_id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

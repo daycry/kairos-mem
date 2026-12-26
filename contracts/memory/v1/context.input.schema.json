@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/context.input.schema.json",
+  "title": "stdin of kairos-mem memory context --json",
+  "description": "purpose session_start, resume or task; max_chars 200 to 20000 (default 6000); initiative optional.",
+  "type": "object",
+  "properties": {
+    "purpose": {
+      "enum": [
+        "session_start",
+        "resume",
+        "task"
+      ]
+    },
+    "max_chars": {
+      "type": "integer",
+      "minimum": 200,
+      "maximum": 20000
+    },
+    "initiative": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

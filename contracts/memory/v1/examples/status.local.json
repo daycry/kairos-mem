@@ -1,0 +1,29 @@
+{
+  "command": [
+    "memory",
+    "status",
+    "--json",
+    "--root",
+    "/work/my-project"
+  ],
+  "schema": "status",
+  "exit": 0,
+  "stdout": {
+    "provider": "kairos-mem",
+    "provider_version": "1.0.0",
+    "contract": "1",
+    "capabilities": [
+      "save",
+      "search",
+      "context",
+      "candidates"
+    ],
+    "capture": true,
+    "store": {
+      "entries": 128,
+      "last_entry_at": "2026-12-17T10:00:00Z"
+    },
+    "sync": null,
+    "warnings": []
+  }
+}

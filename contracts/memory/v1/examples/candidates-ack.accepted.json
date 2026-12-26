@@ -1,0 +1,21 @@
+{
+  "command": [
+    "memory",
+    "candidates",
+    "ack",
+    "--json"
+  ],
+  "stdin": {
+    "fingerprint": "c_0123456789ab",
+    "decision": "accepted",
+    "canon_id": "LES-031"
+  },
+  "schema": "candidates-ack",
+  "exit": 0,
+  "stdout": {
+    "fingerprint": "c_0123456789ab",
+    "decision": "accepted",
+    "canon_id": "LES-031",
+    "linked": 2
+  }
+}

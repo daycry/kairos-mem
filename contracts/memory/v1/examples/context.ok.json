@@ -1,0 +1,20 @@
+{
+  "command": [
+    "memory",
+    "context",
+    "--json"
+  ],
+  "stdin": {
+    "purpose": "resume",
+    "max_chars": 2000
+  },
+  "schema": "context",
+  "exit": 0,
+  "stdout": {
+    "text": "Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- 2026-12-17 · Sesión sin iniciativa: 2 turno(s) · sesión: s1",
+    "items": [
+      "km_01KP0000000000000000000002"
+    ],
+    "truncated": false
+  }
+}

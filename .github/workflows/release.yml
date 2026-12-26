@@ -1,0 +1,85 @@
+# Release of kairos-mem (plan-extraccion.md §6.1, T-79). Manual. It checks that every manifest
+# carries the version, runs the tests, creates the tag kairos-mem--v<version> (the format
+# `claude plugin tag` uses) and a GitHub release with the package (.tgz) and its sha256. Claude Code
+# and Codex install from the repository; OpenCode and the CLI from that .tgz. npm is a separate,
+# later step that uploads the very same file: .github/workflows/npm-publish.yml.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (the one in package.json and the plugin manifests)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: write     # the tag and the GitHub release
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Release only what is in main (the marketplaces install from there)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::run this workflow from main, not from $GITHUB_REF"
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Check the version everywhere
+        run: |
+          node -e '
+            const v = process.env.VERSION, read = f => JSON.parse(require("fs").readFileSync(f, "utf8"));
+            const found = { package: read("package.json").version, claude: read(".claude-plugin/plugin.json").version,
+              codex: read(".codex-plugin/plugin.json").version, cursor: read(".cursor-plugin/plugin.json").version, marketplace: read(".claude-plugin/marketplace.json").plugins[0].version,
+              codexMarketplace: read(".agents/plugins/marketplace.json").plugins[0].version };
+            const wrong = Object.entries(found).filter(([, value]) => value !== v);
+            if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) || wrong.length) { console.error("version mismatch", v, found); process.exit(1); }'
+      - run: npm test
+      - run: npm run release:check
+      - name: Pack, hash and extract the release notes
+        run: |
+          mkdir out
+          npm pack --loglevel=error --pack-destination out
+          (cd out && sha256sum -- *.tgz > SHA256SUMS && cat SHA256SUMS)
+          node scripts/release-notes.mjs "$VERSION" > notes.md
+      - name: Check local and remote tags
+        run: |
+          # A rerun may continue after a tag it already made on this same commit; never move or reuse another.
+          set -o pipefail
+          ref="refs/tags/kairos-mem--v${VERSION}"
+          remote=$(git ls-remote origin "$ref" | cut -f1)
+          if [ -n "$remote" ] && [ "$remote" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::$ref already exists on another commit ($remote)"
+            exit 1
+          fi
+          echo "TAG_EXISTS=${remote:+yes}" >> "$GITHUB_ENV"
+      - name: Tag the release
+        if: env.TAG_EXISTS != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "kairos-mem--v${VERSION}"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push origin "refs/tags/kairos-mem--v${VERSION}"
+      - name: Create the GitHub release with the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fails if the release exists: its files are what npm-publish uploads later, so they never change.
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "kairos-mem--v${VERSION}" out/*.tgz out/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "kairos-mem ${VERSION}" --notes-file notes.md $prerelease

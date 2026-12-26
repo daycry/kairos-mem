@@ -1,0 +1,7 @@
+{
+  "command": ["call", "search", "--json"],
+  "stdin": "not json",
+  "schema": "error",
+  "exit": 64,
+  "stdout": { "error": { "code": "usage", "message": "stdin must be one JSON object" } }
+}

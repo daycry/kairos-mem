@@ -1,0 +1,11 @@
+{
+  "command": ["call", "search", "--json", "--root", "/work/my-project", "--timeout-ms", "5000"],
+  "stdin": { "project_ids": ["my-project"], "q": "release checklist", "limit": 5 },
+  "schema": "call-result",
+  "exit": 0,
+  "stdout": {
+    "content": [{ "type": "text", "text": "{\"items\": []}" }],
+    "structuredContent": { "items": [] },
+    "isError": false
+  }
+}

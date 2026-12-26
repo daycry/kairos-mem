@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event SessionStart",
+        "timeout": 30
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event UserPromptSubmit",
+        "timeout": 15
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event Stop",
+        "timeout": 15
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node ./bin/kairos-mem.mjs hook --runtime cursor --event SessionEnd",
+        "timeout": 30
+      }
+    ]
+  }
+}

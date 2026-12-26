@@ -1,0 +1,39 @@
+{
+  "command": [
+    "memory",
+    "candidates",
+    "--json"
+  ],
+  "stdin": {
+    "min_sessions": 2,
+    "limit": 20
+  },
+  "schema": "candidates",
+  "exit": 0,
+  "stdout": {
+    "items": [
+      {
+        "fingerprint": "c_0123456789ab",
+        "category": "convencion",
+        "title": "Firmar los commits con noreply siempre.",
+        "body": "Firmar los commits con noreply siempre.\n\nAparece como decisión en 2 sesiones distintas (2026-12-10, 2026-12-12). Es una cita de los turnos del usuario: knowledge-curator decide si es lección.",
+        "area": null,
+        "occurrences": 2,
+        "evidence": [
+          {
+            "id": "km_01KP0000000000000000000003",
+            "date": "2026-12-10",
+            "session_id": "s1"
+          },
+          {
+            "id": "km_01KP0000000000000000000004",
+            "date": "2026-12-12",
+            "session_id": "s2",
+            "file": "README.md"
+          }
+        ]
+      }
+    ],
+    "cursor": null
+  }
+}

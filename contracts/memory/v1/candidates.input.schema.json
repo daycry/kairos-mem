@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/candidates.input.schema.json",
+  "title": "stdin of kairos-mem memory candidates --json",
+  "description": "min_sessions ≥ 1 (default 2); cursor from a previous answer or null; limit 1 to 100 (default 20).",
+  "type": "object",
+  "properties": {
+    "min_sessions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  },
+  "additionalProperties": true
+}

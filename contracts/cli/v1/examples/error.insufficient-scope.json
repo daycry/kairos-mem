@@ -1,0 +1,7 @@
+{
+  "command": ["call", "remember", "--json"],
+  "stdin": { "event": {} },
+  "schema": "error",
+  "exit": 6,
+  "stdout": { "error": { "code": "insufficient_scope", "message": "The token only has read: run kairos-mem login --scope write" } }
+}

@@ -1,0 +1,20 @@
+{
+  "tool": "remember",
+  "arguments": {
+    "event": {
+      "event_id": "7e60738f-2a88-520f-a627-ce97ef2d88d4",
+      "item_id": "aaea5e3f-cf74-5334-ae2f-801354247fe9",
+      "version": 3,
+      "project_id": "demo-project",
+      "session_id": "ses-golden-1",
+      "agent_id": "claude",
+      "event_type": "delete",
+      "occurred_at": "2026-12-17T10:00:00Z",
+      "generate": false,
+      "payload": {
+        "title": "Olvidado en kairos-mem",
+        "content": ""
+      }
+    }
+  }
+}

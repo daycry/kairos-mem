@@ -1,0 +1,40 @@
+# Times of the hooks and the CLI against another version, on the same machine (scripts/bench.mjs).
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Version to compare with (tag, branch or commit)'
+        default: kairos-mem--v1.0.0
+  push:
+    branches: ['ci/**']
+    paths: ['scripts/bench.mjs', '.github/workflows/bench.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: head
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: base
+          ref: ${{ inputs.base || 'kairos-mem--v1.0.0' }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Compare (1 = base, 2 = this version)
+        shell: bash
+        run: node head/scripts/bench.mjs base head | tee -a "$GITHUB_STEP_SUMMARY"

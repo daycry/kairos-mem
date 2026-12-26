@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/token.schema.json",
+  "title": "kairos-mem token --resource <url>",
+  "description": "Successful stdout of `kairos-mem token` (exit 0). Advanced command: the token format is private to kairos-mem and Kairos; consumers must not parse it, log it or store it.",
+  "type": "object",
+  "required": ["token", "expires_at"],
+  "properties": {
+    "token": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque bearer token for exactly the requested resource."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Expiry (RFC 3339, UTC). There is no refresh: after it, `kairos-mem login`."
+    }
+  },
+  "additionalProperties": true
+}

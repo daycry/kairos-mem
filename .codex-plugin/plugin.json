@@ -1,0 +1,19 @@
+{
+  "name": "kairos-mem",
+  "version": "1.10.1",
+  "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
+  "author": { "name": "daycry", "email": "7590335+daycry@users.noreply.github.com" },
+  "homepage": "https://github.com/daycry/kairos-mem",
+  "repository": "https://github.com/daycry/kairos-mem.git",
+  "license": "MIT",
+  "keywords": ["memory", "kairos", "mcp", "hooks", "context"],
+  "skills": ["./skills/"],
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Kairos Mem",
+    "shortDescription": "Memoria persistente de Kairos: captura de sesiones, contexto y búsqueda.",
+    "developerName": "daycry",
+    "category": "Productivity",
+    "websiteURL": "https://github.com/daycry/kairos-mem"
+  }
+}

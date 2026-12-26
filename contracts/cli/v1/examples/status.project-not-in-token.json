@@ -1,0 +1,17 @@
+{
+  "command": ["status", "--json", "--root", "/work/other-project", "--online"],
+  "schema": "status",
+  "exit": 0,
+  "stdout": {
+    "logged_in": true,
+    "resource": "https://kairos.example.com",
+    "project_id": "other-project",
+    "scopes": ["read"],
+    "expires_at": "2027-03-16T10:00:00Z",
+    "capture": false,
+    "kind": "oauth",
+    "permissions": [],
+    "features": { "server_extraction": false, "fact_predicates": 1, "temporal_projection": null },
+    "checked_at": "2026-12-16T10:05:00Z"
+  }
+}

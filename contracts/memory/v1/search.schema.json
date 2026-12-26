@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/search.schema.json",
+  "title": "kairos-mem memory search --json",
+  "description": "Successful stdout (exit 0): compact hits, the first layer of the three-layer search. `partial` is true when scope all could not reach the server; `server` then says why.",
+  "type": "object",
+  "required": [
+    "items",
+    "partial"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "excerpt",
+          "created_at",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "remote_deleted": {
+            "type": "boolean"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "origin": {
+            "enum": [
+              "local",
+              "server"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "plugin",
+              "id"
+            ],
+            "properties": {
+              "plugin": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": true
+          },
+          "body": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "server": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

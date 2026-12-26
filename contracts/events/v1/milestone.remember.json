@@ -1,0 +1,37 @@
+{
+  "tool": "remember",
+  "arguments": {
+    "event": {
+      "event_id": "3901f31f-852b-5f97-9955-2a6e377c5fd3",
+      "item_id": "2ed48b51-e8d2-5128-9837-f2514ff0cfac",
+      "version": 1,
+      "project_id": "demo-project",
+      "session_id": "memory:custom-agents",
+      "agent_id": "custom-agents",
+      "event_type": "note",
+      "occurred_at": "2026-12-17T10:00:00Z",
+      "generate": false,
+      "payload": {
+        "title": "Cierre de la fase 9",
+        "content": "T-30 toca lib/cli.mjs",
+        "category": "hito",
+        "tags": [
+          "iniciativa:2026-12-16-identity-oauth"
+        ],
+        "source": {
+          "uri": "memory://custom-agents/ledger%2Fidentity-oauth%2FT-30",
+          "sha256": "e2e8b1ca17891a6549b422caee1bc5006b46fcdf90652a219ddeb20cfe7bce0b"
+        },
+        "validation_status": "observed",
+        "facts": [
+          {
+            "subject": "T-30",
+            "predicate": "toca",
+            "object": "lib/cli.mjs",
+            "evidence_quote": "T-30 toca lib/cli.mjs"
+          }
+        ]
+      }
+    }
+  }
+}

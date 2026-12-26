@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/candidates-ack.schema.json",
+  "title": "kairos-mem memory candidates ack --json",
+  "description": "Successful stdout (exit 0). `linked` counts the entries that now carry canon_id.",
+  "type": "object",
+  "required": [
+    "fingerprint",
+    "decision",
+    "linked"
+  ],
+  "properties": {
+    "fingerprint": {
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "accepted",
+        "rejected",
+        "deferred"
+      ]
+    },
+    "canon_id": {
+      "type": "string"
+    },
+    "linked": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": true
+}

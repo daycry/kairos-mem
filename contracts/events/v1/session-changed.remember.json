@@ -1,0 +1,43 @@
+{
+  "tool": "remember",
+  "arguments": {
+    "event": {
+      "event_id": "51280e30-4624-55f5-9fe6-1fd3dbabd2aa",
+      "item_id": "aaea5e3f-cf74-5334-ae2f-801354247fe9",
+      "version": 2,
+      "project_id": "demo-project",
+      "session_id": "ses-golden-1",
+      "agent_id": "claude",
+      "event_type": "summary",
+      "occurred_at": "2026-12-17T10:00:00Z",
+      "generate": false,
+      "capture": {
+        "mode": "summary",
+        "hook_event": "SessionEnd",
+        "fingerprint": "773db8d2ffaecc9ca7fb4cb81d12ec7bea7afeb7d4502902762633e7b51f41ae"
+      },
+      "payload": {
+        "title": "Sesión 2026-12-17 · claude",
+        "content": "{\"avisos\":[],\"cierre\":\"materializado\",\"decisiones\":[\"Decidimos usar JSONL con índice.\"],\"fecha\":\"2026-12-17\",\"ficheros_tocados\":[{\"change\":\"M\",\"path\":\"lib/store.mjs\"}],\"filtro\":\"ca79-v1\",\"fuente\":\"hook\",\"iniciativa\":\"demo\",\"marcadores_cerrados\":[],\"pendientes\":[\"Queda por revisar la CI.\"],\"reason\":\"exit\",\"resumen_por\":\"determinista\",\"runtime\":\"claude\",\"tareas_cambiadas\":[],\"turnos\":3}",
+        "category": "agent-session",
+        "tags": [
+          "runtime:claude",
+          "capture:summary"
+        ],
+        "source": {
+          "uri": "agent://claude/ses-golden-1/f19714a3916961e15dc26927f3c282c2570b36ec807209ad3781224e2fc29a26",
+          "sha256": "defa76f6e21c2b9a5afaa4ca4e4ee801a2e905126051e5522ced458f24baa292"
+        },
+        "validation_status": "observed",
+        "structured": {
+          "schema_version": "session-summary.v1",
+          "request": "Sesión sobre demo: 3 turno(s), 1 decisión(es), 1 pendiente(s)",
+          "investigated": "Ficheros tocados: lib/store.mjs",
+          "learned": "Decidimos usar JSONL con índice.",
+          "completed": "Sesión sobre demo: 3 turno(s), 1 decisión(es), 1 pendiente(s)",
+          "next_steps": "Queda por revisar la CI."
+        }
+      }
+    }
+  }
+}

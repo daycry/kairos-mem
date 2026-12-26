@@ -1,0 +1,6 @@
+{
+  "command": ["token", "--resource", "https://kairos.example.com/mcp"],
+  "schema": "token",
+  "exit": 0,
+  "stdout": { "token": "example-opaque-token-not-a-real-credential", "expires_at": "2027-03-16T10:00:00Z" }
+}

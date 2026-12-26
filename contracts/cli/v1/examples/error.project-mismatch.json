@@ -1,0 +1,7 @@
+{
+  "command": ["call", "remember", "--json", "--project", "other-project"],
+  "stdin": { "event": {} },
+  "schema": "error",
+  "exit": 4,
+  "stdout": { "error": { "code": "resource_mismatch", "message": "--project other-project does not match the binding my-project; nothing was sent" } }
+}

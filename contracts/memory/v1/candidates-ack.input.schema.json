@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/memory/v1/candidates-ack.input.schema.json",
+  "title": "stdin of kairos-mem memory candidates ack --json",
+  "description": "The decision of knowledge-curator. canon_id only with accepted.",
+  "type": "object",
+  "required": [
+    "fingerprint",
+    "decision"
+  ],
+  "properties": {
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^c_[0-9a-f]{12}$"
+    },
+    "decision": {
+      "enum": [
+        "accepted",
+        "rejected",
+        "deferred"
+      ]
+    },
+    "canon_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,48 @@
+{
+  "name": "@daycry/kairos-mem",
+  "version": "1.10.1",
+  "description": "Memoria persistente de Kairos para agentes de código: captura de sesiones por hooks, contexto al inicio, búsqueda en la memoria y CLI de contrato para otros plugins.",
+  "type": "module",
+  "license": "MIT",
+  "author": "daycry",
+  "homepage": "https://github.com/daycry/kairos-mem",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daycry/kairos-mem.git"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "bin": {
+    "kairos-mem": "bin/kairos-mem.mjs"
+  },
+  "exports": {
+    ".": "./opencode/kairos-mem.mjs",
+    "./cli": "./lib/cli.mjs",
+    "./discover": "./lib/discover.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "contracts/",
+    "vendor/",
+    "!vendor/kairos/kairos-it.*",
+    "opencode/",
+    "index.mjs",
+    "hooks/",
+    "skills/",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".cursor-plugin/",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CHANGELOG.es.md",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "vendor:check": "node scripts/vendor-kairos.mjs --check"
+  }
+}

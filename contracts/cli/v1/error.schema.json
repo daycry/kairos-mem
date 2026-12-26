@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daycry/kairos-mem/contracts/cli/v1/error.schema.json",
+  "title": "kairos-mem typed error",
+  "description": "Stdout of any contract command that fails (exit code != 0). The exit code for each `code` is fixed in exit-codes.json. No field ever contains a token.",
+  "type": "object",
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": ["not_logged_in", "expired", "resource_mismatch", "transient", "insufficient_scope", "rejected", "uncertain", "usage"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable, sanitized text. Not stable: consumers decide on `code` and the exit code."
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP status from the server, when there was one."
+        },
+        "server_code": {
+          "type": "string",
+          "description": "Error code returned by the Kairos server (for example forbidden, not_found or conflict), passed through unchanged."
+        },
+        "retry_after": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds to wait before retrying, from the server's Retry-After or retry_after (only with `transient`)."
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

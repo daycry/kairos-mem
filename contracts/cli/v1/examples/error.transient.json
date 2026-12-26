@@ -1,0 +1,7 @@
+{
+  "command": ["call", "search", "--json"],
+  "stdin": { "q": "x" },
+  "schema": "error",
+  "exit": 5,
+  "stdout": { "error": { "code": "transient", "message": "Rate limited by the server", "http_status": 429, "retry_after": 30 } }
+}

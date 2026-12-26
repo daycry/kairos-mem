@@ -1,0 +1,3 @@
+# Preserve validated source bytes and recorded hashes on Windows and Linux,
+# as in daycry/kairos: contracts are vendored by sha256 on both sides.
+* -text
