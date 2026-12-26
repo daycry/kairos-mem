@@ -85,6 +85,17 @@ describe('remember refusals', () => {
     assert.deepEqual([remembered().at(-1).payload.validation_status, remembered().at(-1).payload.evidence], ['observed', undefined]);
   });
 
+  test('without the permission to validate it is refused once, and doctor names the permission', async () => {
+    validate(store, save('no').id);
+    kairos.state.tool = () => toolError('Operation is not permitted', { error: { code: 'forbidden' } });
+    assert.equal((await pass()).rejected, 1);
+    const calls = remembered().length;
+    for (let i = 0; i < 2; i++) assert.deepEqual([(await pass()).rejected, remembered().length], [0, calls]);
+    assert.match((await command('doctor')).warnings.join(' '), /Operation is not permitted.*permiso validate.*--retry-rejected/);
+    kairos.state.tool = accepted;
+    assert.equal((await command('sync', '--retry-rejected')).sent, 1);
+  });
+
   test('redacts before clipping, explains permanent refusals and clears them on retry', async () => {
     const entry = save('bad');
     kairos.state.tool = () => toolError('invalid clave=Secret1234 ' + 'extra '.repeat(50), { error: { code: 'invalid_event' } });
