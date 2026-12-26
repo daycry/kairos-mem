@@ -1509,6 +1509,21 @@
             "title": "Max Chars",
             "type": "integer"
           },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "description": "Optional: tokens the whole answer may take. The answer is then an index of recent, validated and relevant memories, one line each, with `items` empty and the real sharing out in `budget`",
+                "maximum": 8000,
+                "minimum": 800,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Tokens"
+          },
           "project_ids": {
             "items": {
               "type": "string"
@@ -1567,6 +1582,10 @@
           "max_chars": {
             "in": "body",
             "name": "max_chars"
+          },
+          "max_tokens": {
+            "in": "body",
+            "name": "max_tokens"
           },
           "project_ids": {
             "in": "body",
