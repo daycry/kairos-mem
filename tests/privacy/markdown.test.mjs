@@ -77,6 +77,12 @@ test('marks that do not open on the line are not marks, and the rest stays as it
   }
 });
 
+test('a sign before the value is not the value, whatever its length in UTF-16', () => {
+  for (const sign of ['-', '->', '\u{1F510}', '\u{1F510}\u{1F511}', '\u{1F1EA}\u{1F1F8}', '\u{1F469}\u200d\u{1F4BB}']) {
+    for (const head of ['**Password:**', '- **Password**:', '`token`:']) hides(`${head} ${sign} ${FIRST}`, FIRST);
+  }
+});
+
 test('the steps under the title of a procedure stay, and only a procedure makes a title', () => {
   const steps = ['Open the settings page', 'Select a name for it', 'Copy the new value now'];
   for (const title of ['**Create a token:**', 'How to rotate the `token`:', '### **Change the password:**', '**Cambiar el token:**', 'C\u00f3mo crear el `token`:']) {

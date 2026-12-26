@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- **The secret filter reads names with Markdown format**, such as `**password:** …`, with their value on the same line, in a list or in a block of code. It also reads a value below the anchors and tags of YAML. These are the rules of Kairos 0.10.0, and they also apply to «clave» and «contraseña». After you update, what is already kept goes through the new filter. The rules and their limits are in [Privacy](docs/privacy.md#redaction).
+- **The secret filter reads names with Markdown format**, such as `**password:** …`, with their value on the same line, in a list or in a block of code. It also reads a value below the anchors and tags of YAML. These are the rules of Kairos 0.10.0. «clave» and «contraseña» can also have Markdown format, with their value on the same line, in a list or in a block of code. After you update, what is already kept goes through the new filter. The rules and their limits are in [Privacy](docs/privacy.md#redaction).
 - `kairos-mem call --expect-resource URL`, for other plugins: the call is only sent if the project is linked to that Kairos.
 
 ## 1.9.1

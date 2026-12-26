@@ -73,8 +73,21 @@ test('«clave» in ordinary notes: key ideas, paths and names of tables stay', (
     '**Archivos clave:**\n- `lib/privacy.mjs`\n- `lib/redact.mjs`\n- docs/privacy.md', 'Puntos clave:\n- src/lib/foo.mjs: cambiado',
     'Puntos clave:\n1. **Autenticación:** usar OAuth', 'Conceptos clave:\n- **Idempotencia**: el hook', 'Palabras clave:\n- oauth2-login\n- sha256-suma',
     '**Puntos clave:** oauth2-login', 'Clave:\n1. npm-install\n2. npm-run-build', '**Clave:** lib/auth2/x9.mjs', '{"clave": "nombre_usuario"}',
-    '**clave:** importante', 'palabra_clave: valor-uno2', 'Clave:\n- primera\n- segunda', '| clave | valor |', '**Clave:**\n\nTexto normal que sigue',
+    '**Decisión clave:** migrar-a-node22', '**Punto clave:** usar-node22', '**clave:** importante', 'palabra_clave: valor-uno2', 'Clave:\n- primera\n- segunda', '| clave | valor |', '**Clave:**\n\nTexto normal que sigue',
   ]) assert.equal(redact(text), text);
+});
+
+// The name before the Spanish one can take it for its value: the value under it goes too, also in a JSON text.
+test('Spanish names after another name with marks', () => {
+  for (const head of ['**Credentials**: ', '`pwd`: ', '**Token**: - ', '`token` = ', '**Token:**\n- ']) {
+    for (const name of ['contraseña:', 'clave: ', 'Contraseña:\n', '**Clave**:\n', 'contraseña:\t', 'clave:\r\n']) {
+      for (const tail of ['', '`', '.', '\n- otro']) for (const wrap of [text => text, text => JSON.stringify({ note: text })]) {
+        const out = redact(wrap(head + name + V + tail));
+        assert.ok(!out.includes(V), out);
+      }
+    }
+  }
+  for (const text of ['echo \\"clave: abc-def\\"', 'clave: contraseña:corta1', 'clave: contraseña=abc12']) assert.doesNotMatch(redact(text), /abc-def|corta1|abc12/);
 });
 
 test('Spanish names: the work grows with the text', () => {
