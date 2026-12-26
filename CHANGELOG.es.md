@@ -4,7 +4,7 @@
 
 ## 1.10.1
 
-- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate` (las sesiones no), porque subían sin la prueba que pide Kairos. Ahora suben con ella. Las rechazadas por esto suben solas en la siguiente sincronización, también si su subida se cortó. Tu sesión o tu clave necesita el permiso `validate` en el proyecto; si falta, `kairos-mem doctor` lo dice.
+- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate` (las sesiones no), porque subían sin la prueba que pide Kairos. Ahora suben con ella. Las rechazadas por esto suben solas en la siguiente sincronización, también si su subida se cortó; si no se puede saber qué tiene Kairos, queda un conflicto para que decidas. Tu sesión o tu clave necesita el permiso `validate` en el proyecto; si falta, `kairos-mem doctor` lo dice.
 - Corregido: `kairos-mem sync --retry-rejected` podía enviar una memoria sobre un texto que alguien había cambiado mientras tanto en Kairos. Ahora el texto de allí se queda, o es un conflicto que decides tú.
 
 ## 1.10.0
