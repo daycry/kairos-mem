@@ -51,7 +51,7 @@ const proxy = createServer((incoming, outgoing) => {
     const entry = { method: incoming.method, url: incoming.url, body: usage ? JSON.parse(body) : null, status: null, answer: null };
     log.push(entry);
     if (usage && mode === 'lose') { entry.status = 'lost before Kairos'; return incoming.socket.destroy(); }
-    const forward = httpRequest({ ...server, method: incoming.method, path: incoming.url, headers: { ...incoming.headers, host: '127.0.0.1:15173' } }, reply => {
+    const forward = httpRequest({ ...server, method: incoming.method, path: incoming.url, headers: { ...incoming.headers, host: '127.0.0.1:15173', 'accept-encoding': 'identity' } }, reply => {
       const parts = [];
       reply.on('data', part => parts.push(part)).on('end', () => {
         const text = Buffer.concat(parts);
