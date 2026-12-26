@@ -129,9 +129,11 @@ It is an index. The line of each session and of each validated memory says its s
 | Client | After `/clear` or a new conversation | After a compaction |
 |---|---|---|
 | Claude Code | Yes | Yes |
-| Codex | Yes | Yes |
+| Codex | Yes | Yes, except a compaction in the 3 seconds after it was given |
 | OpenCode | Yes | It never loses it: the context goes in each request |
 | Cursor | Yes, as in any new conversation | No: Cursor gives no moment to add it |
+
+The row of Cursor comes from its documentation: it is not tested in a real Cursor.
 
 | Order | Block | What it has | Limit |
 |---:|---|---|---|

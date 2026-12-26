@@ -129,9 +129,11 @@ Es un índice. La línea de cada sesión y de cada memoria validada dice su esta
 | Cliente | Después de `/clear` o en una conversación nueva | Después de compactar |
 |---|---|---|
 | Claude Code | Sí | Sí |
-| Codex | Sí | Sí |
+| Codex | Sí | Sí, salvo si compacta en los 3 segundos siguientes a recibirlo |
 | OpenCode | Sí | No lo pierde nunca: el contexto va en cada petición |
 | Cursor | Sí, como en cualquier conversación nueva | No: Cursor no da un momento para añadirlo |
+
+La fila de Cursor sale de su documentación: no está probada en un Cursor real.
 
 | Orden | Bloque | Qué lleva | Límite |
 |---:|---|---|---|
