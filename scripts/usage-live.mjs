@@ -235,7 +235,7 @@ try {
   check('and reading one memory by its id does count, so the measure works', control === 1, control);
 
   title('7. The rate at the end');
-  const last = (await api(`/v1/projects/${project}/usage?days=30`)).body, shown = (await cli(['doctor'])).usage, only = sums(ids.e);
+  const last = (await api(`/v1/projects/${project}/usage?days=30`)).body, shown = (await cli(['doctor'])).usage, only = sums(ids.e, day(-29));
   check('the difference is the memory erased in Kairos, whose counts are still here', last.injected + only.injected === shown.injected && last.cited + only.cited === shown.cited, { kairos: last, doctor: shown, erased: only });
   say(`calls to /usage: ${usageCalls().length}; statuses: ${usageCalls().map(entry => entry.status).join(', ')}`);
 } catch (error) {
