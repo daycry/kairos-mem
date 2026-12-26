@@ -7,9 +7,14 @@ permissions:
   contents: read
   packages: read
 env:
-  KAIROS_REF: ce3d92cb537ea5aae16d05955233c15ca226eea6
+  KAIROS_REF: 782be37ed2f582d6167246378cfb8418b7cec24b
 jobs:
-  usage-live:
+  live:
+    name: ${{ matrix.script }}
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [usage-live, team-live]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -35,6 +40,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - run: node scripts/usage-live.mjs
+      - run: node scripts/${{ matrix.script }}.mjs
       - if: always()
         run: docker logout ghcr.io
