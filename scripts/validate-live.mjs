@@ -65,7 +65,11 @@ try {
   const validated = async name => { await save('old', name); await cli('old', 'full', ['memory', 'validate', ids[name]]); };
   const cutSync = async () => { const before = lost; const report = await cutting(() => cli('old', 'full', ['sync'])); say(JSON.stringify({ uploads_lost: lost - before, uncertain: report.uncertain, ...brief(report) })); };
   await validated('g cut and refused'); await cutSync();
-  say(JSON.stringify(brief(await cli('old', 'full', ['sync']))));
+  for (let i = 0; i < 4; i++) {
+    const report = await cli('old', 'full', ['sync']); say(JSON.stringify({ ...brief(report), stopped: report.stopped }));
+    if (report.rejected) break;
+    await sleep(3000);
+  }
   await save('old', 'h second one cut'); await cli('old', 'full', ['sync']); await cli('old', 'full', ['memory', 'validate', ids['h second one cut']]);
   await validated('f first one cut'); await cutSync();
   say('doctor of 1.10.0: ' + JSON.stringify((await cli('old', 'full', ['doctor'])).warnings.filter(text => /rejected/.test(text))));
@@ -75,7 +79,7 @@ try {
   const first = await cli('new', 'full', ['sync']);
   check('what was refused for the evidence goes up by itself', first.sent === 5 && !first.duplicates && !first.rejected && !first.stopped, brief(first));
   for (let i = 0; i < 2; i++) { const again = await cli('new', 'full', ['sync']); check('and only once', !again.sent && !again.duplicates && !again.rejected && !again.pending, brief(again)); }
-  check('what was refused for the permission waits for the user, and doctor names it', (await cli('new', 'full', ['memory', 'status'])).sync.rejected === 1 && /validate permission/.test(await warnings('full')), await warnings('full'));
+  check('what was refused for the permission waits for the user, and doctor names it', (await cli('new', 'full', ['memory', 'status'])).sync.rejected === 1 && /"validate" permission/.test(await warnings('full')), await warnings('full'));
   say('in Kairos:\n' + await versions());
   const lines = (await versions()).split('\n');
   check('no copies: one entry each, with one version more only for the two that were already there', lines.length === 6 && /^f first one cut\|1\|validated\|\[.*\]\|1$/.test(lines[3]) && /^g cut and refused\|1\|validated\|\[.*\]\|1$/.test(lines[4]) && /^h second one cut\|2\|validated\|\[.*\]\|2$/.test(lines[5]) && /^a new\|1\|validated\|\[.*\]\|1$/.test(lines[0]) && /^b sent before\|2\|validated\|\[.*\]\|2$/.test(lines[1]) && /^c never validated\|1\|observed\|.*\|1$/.test(lines[2]));
