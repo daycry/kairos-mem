@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.9.1 · 1 aviso(s)
+kairos-mem 1.10.0 · 1 aviso(s)
 proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
 sesión: activa hasta 2027-03-22T21:27:11Z
 memoria: 3 entrada(s), la última del 2026-12-22

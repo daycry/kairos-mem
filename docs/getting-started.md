@@ -102,7 +102,7 @@ The package is not in the npm registry yet. Install the `.tgz` of a [GitHub rele
 ### Install
 
 ```sh
-npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.9.1/daycry-kairos-mem-1.9.1.tgz
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.10.0/daycry-kairos-mem-1.10.0.tgz
 ```
 
 ```sh
@@ -110,7 +110,7 @@ kairos-mem --version
 ```
 
 ```text
-1.9.1
+1.10.0
 ```
 
 The file `SHA256SUMS` of the release carries the sha256 of the package.

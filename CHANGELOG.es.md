@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.10.0
 
 - **El filtro de secretos lee los nombres con formato de Markdown**, como `**password:** …`, con su valor en la misma línea, en una lista o en un bloque de código. También lee un valor debajo de las anclas y las etiquetas de YAML. Son las reglas de Kairos 0.10.0. «clave» y «contraseña» también pueden llevar formato de Markdown, con su valor en la misma línea, en una lista o en un bloque de código. Después de actualizar, lo que ya está guardado pasa por el filtro nuevo. Las reglas y sus límites están en [Privacidad](docs/privacy.es.md#redacción-de-secretos).
 - `kairos-mem call --expect-resource URL`, para otros plugins: la llamada solo se envía si el proyecto está enlazado con ese Kairos.
