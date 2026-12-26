@@ -69,6 +69,22 @@ describe('remember refusals', () => {
     assert.ok(!readFileSync(join(store.dir, 'sync-state.json'), 'utf8').includes(token));
   });
 
+  test('a validated entry goes up with its evidence, also one that an earlier version could not send', async () => {
+    const [fresh, sent, refused] = ['fresh', 'sent', 'refused'].map(id => save(id));
+    store.patch(sent.id, { sync: { state: 'synced', key: keyOf(sent, 'my-project'), item_id: uuid('x'), version: 1, hash: sent.hash, validation: 'observed' } });
+    for (const { id } of [fresh, sent, refused]) validate(store, id);
+    store.patch(refused.id, { sync: { state: 'rejected', server_code: 'evidence_required', reason: 'Validation requires evidence', http_status: null } });
+    const report = await pass();
+    assert.deepEqual([report.sent, report.rejected, report.pending], [3, 0, 0]);
+    for (const { payload } of remembered()) assert.deepEqual([payload.validation_status, payload.evidence], ['validated', [`Validated in kairos-mem (${store.get(fresh.id).updated_at.slice(0, 10)})`]]);
+    assert.deepEqual(remembered().map(event => event.version).sort(), [1, 1, 2]);
+    assert.equal(store.get(refused.id).sync.reason, undefined);
+    assert.equal((await pass()).sent, 0);
+    validate(store, fresh.id, 'observed');
+    await pass();
+    assert.deepEqual([remembered().at(-1).payload.validation_status, remembered().at(-1).payload.evidence], ['observed', undefined]);
+  });
+
   test('redacts before clipping, explains permanent refusals and clears them on retry', async () => {
     const entry = save('bad');
     kairos.state.tool = () => toolError('invalid clave=Secret1234 ' + 'extra '.repeat(50), { error: { code: 'invalid_event' } });
