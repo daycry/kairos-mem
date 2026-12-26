@@ -35,7 +35,7 @@ const proxy = createServer(async (req, res) => {
   const parts = []; for await (const part of req) parts.push(part);
   const body = Buffer.concat(parts);
   if (lose && /"name"\s*:\s*"remember"/.test(body.toString())) { lost++; req.socket.destroy(); return; }
-  const next = request(resource + req.url, { method: req.method, headers: req.headers }, reply => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res); });
+  const next = request(resource + req.url, { method: req.method, headers: { ...req.headers, host: '127.0.0.1:15173' } }, reply => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res); });
   next.on('error', () => res.destroy()); next.end(body);
 }).listen(15174, '127.0.0.1');
 const cutting = async run => { lose = true; try { return await run(); } finally { lose = false; } };
