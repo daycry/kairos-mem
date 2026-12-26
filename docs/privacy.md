@@ -25,7 +25,7 @@ The [AI summary](configuration.md#ai-summary), off by default, keeps more for a 
 
 Before writing to disk, the text goes through a filter that replaces secrets with `[REDACTED]`. It looks for known formats, for example:
 
-- values with a secret name: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
+- values with a secret name: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`, also with Markdown format (`**password:** …`) or in a list under the name;
 - access tokens, also those of `kairos-mem login`, the token of a Kairos invitation link, Google OAuth client secrets and random-looking strings;
 - private keys, credentials in addresses and in commands such as `curl`, `mysql` or `docker login`.
 
@@ -40,7 +40,7 @@ When a new version of kairos-mem brings another filter, what is already kept goe
 
 If the filter cannot analyse a text, it replaces the whole of it.
 
-**No filter detects everything.** A password in an ordinary sentence can pass. Do not write secrets in a prompt. If one is kept, [forget the entry](#delete-one-entry) and change the secret.
+**No filter detects everything.** A password in an ordinary sentence, in a table or under a heading can pass. Do not write secrets in a prompt. If one is kept, [forget the entry](#delete-one-entry) and change the secret.
 
 ## The `<private>` tag
 

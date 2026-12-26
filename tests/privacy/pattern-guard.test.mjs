@@ -49,7 +49,7 @@ function collectionWords() {
 }
 
 const SEPARATORS = [' ', '=', '"', ':', '\\', '\n', '\t', '<'];
-const UNIT_CHARACTERS = [' ', '\t', 'a', '"', "'", '\\', '`', '<', '>', ':', '=', '-', '\n', '\r\n', '\u00a0', '$(', '/', '.', '0', ';'];
+const UNIT_CHARACTERS = [' ', '\t', 'a', '"', "'", '\\', '`', '<', '>', ':', '=', '-', '\n', '\r\n', '\u00a0', '$(', '/', '.', '0', ';', '*', '_', '&'];
 function units() {
   const found = [];
   for (const character of UNIT_CHARACTERS) {

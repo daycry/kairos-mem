@@ -532,6 +532,11 @@ test('shared redaction cases', async t => {
       assert.equal(sample.expect, sample.input);
       unchanged++;
     }
+    // The client refuses the whole of a text with half of a surrogate pair, also inside a JSON string: stricter than the server.
+    if (sample.id === 'markdown-half-of-a-surrogate-pair') {
+      await t.test(sample.id, () => assert.throws(() => sanitizeText(sample.input), { code: 'invalid_capture_text' }));
+      continue;
+    }
     await t.test(sample.id, () => {
       const { value, redacted } = sanitizeText(sample.input);
       assert.equal(redacted, sample.must_remove.length > 0);

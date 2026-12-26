@@ -25,7 +25,7 @@ El [resumen con IA](configuration.es.md#resumen-con-ia), apagado por defecto, gu
 
 Antes de escribir en el disco, el texto pasa por un filtro que sustituye los secretos por `[REDACTED]`. Busca formatos conocidos, por ejemplo:
 
-- valores con nombre de secreto: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`;
+- valores con nombre de secreto: `password=…`, `api_key: …`, `clave: …`, `contraseña: …`, también con formato de Markdown (`**password:** …`) o en una lista bajo el nombre;
 - tokens de acceso, también los de `kairos-mem login`, el token de un enlace de invitación de Kairos, secretos de cliente OAuth de Google y cadenas que parecen aleatorias;
 - claves privadas, credenciales en direcciones y en comandos como `curl`, `mysql` o `docker login`.
 
@@ -40,7 +40,7 @@ Cuando una versión nueva de kairos-mem trae otro filtro, lo que ya está guarda
 
 Si el filtro no puede analizar un texto, lo sustituye entero.
 
-**Ningún filtro lo detecta todo.** Una contraseña en una frase corriente puede pasar. No escribas secretos en un mensaje. Si alguno se guarda, [olvida la entrada](#borrar-una-entrada) y cambia el secreto.
+**Ningún filtro lo detecta todo.** Una contraseña en una frase corriente, en una tabla o bajo un encabezado puede pasar. No escribas secretos en un mensaje. Si alguno se guarda, [olvida la entrada](#borrar-una-entrada) y cambia el secreto.
 
 ## La etiqueta `<private>`
 
