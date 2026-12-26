@@ -301,3 +301,25 @@ test('no request of a pass can last more than what is left of the pass', async (
   assert.equal(await pullTeam(store, server, { ownIds: () => new Set(), now: () => clock }), 'kept');
   assert.deepEqual(waits, [5000, 3000, 1000]);
 });
+
+test('who can only read sends the counts, also with entries of their own that cannot go up', async () => {
+  kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities, features: { ...AUTH_ME.capabilities.features, usage: true } } } });
+  kairos.state.usage = () => null;
+  kairos.state.tool = name => name === 'remember' ? { status: 403, body: {}, headers: { 'WWW-Authenticate': 'Bearer error="insufficient_scope"' } } : { result: { content: [], structuredContent: {}, isError: false } };
+  store.put({ kind: 'note', title: 'Propia', body: 'No puede subir', source: { plugin: 'p', id: 'own' } });
+  notes = [theirs('Contada')];
+  assert.equal((await sync()).stopped.code, 'insufficient_scope');
+  await start('s1');
+  const { fetchAuthMe } = await import('../lib/authme.mjs');
+  await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+  assert.equal((await sync()).pending, 1);
+  assert.deepEqual([...kairos.usage.counts.values()].map(value => value.injected), [1]);
+});
+
+test('turning the context off deletes the copy at the next session, also just after a sync', async () => {
+  notes = [theirs('Texto ajeno')];
+  await sync();
+  link('my-project', { context: 'off' });
+  await startBackgroundSync(repo, { ...env, KAIROS_MEM_NODE: 'none', KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url, PATH: '' });
+  assert.ok(!disk().includes('Texto ajeno'));
+});
