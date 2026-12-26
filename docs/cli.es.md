@@ -267,7 +267,7 @@ Cambian una entrada. Responden con su id y su estado.
 
 | Comando | Qué hace |
 |---|---|
-| `memory validate ID` | La marca como validada: puede aparecer en el contexto al empezar |
+| `memory validate ID` | La marca como validada: puede aparecer en el contexto al empezar. También sube a Kairos como validada, si tu sesión o tu clave tiene allí el permiso `validate` |
 | `memory validate ID --status unverified` | Cambia el estado: `validated`, `unverified` u `observed` |
 | `memory correct ID --title TEXTO --body TEXTO` | Corrige el título, el cuerpo o los dos |
 | `memory promote ID --as rule` | La marca como regla (`rule`) o flujo de trabajo (`workflow`): va primero en el contexto |

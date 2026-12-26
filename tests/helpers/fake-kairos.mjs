@@ -130,7 +130,9 @@ export async function startFakeKairos() {
     }
     if (body?.method === 'notifications/initialized') { response.writeHead(202); return response.end(); }
     if (body?.method === 'tools/call') {
-      const answer = await state.tool(body.params.name, body.params.arguments, record);
+      const sent = body.params.name === 'remember' ? body.params.arguments?.event?.payload : null;
+      const answer = sent?.validation_status === 'validated' && !sent.evidence?.length ? toolError('Validation requires evidence', { error: { code: 'evidence_required' } })
+        : await state.tool(body.params.name, body.params.arguments, record);
       if (answer === 'hang') return;  // never answers: the client's deadline decides
       if (answer === 'destroy') return request.socket.destroy();
       if (answer.rpcError) return send(200, { jsonrpc: '2.0', id: body.id, error: answer.rpcError });

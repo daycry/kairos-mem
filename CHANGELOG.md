@@ -2,6 +2,10 @@
 
 # Changelog
 
+## 1.10.1
+
+- Fixed: Kairos refused every memory that you marked with `memory validate`, because it went up without the evidence that Kairos asks for. It now goes up with where and when it was validated. The ones that were refused for this go up on the next sync. Your session or key needs the `validate` permission.
+
 ## 1.10.0
 
 - **The secret filter reads names with Markdown format**, such as `**password:** …`, with their value on the same line, in a list or in a block of code. It also reads a value below the anchors and tags of YAML. These are the rules of Kairos 0.10.0. «clave» and «contraseña» can also have Markdown format, with their value on the same line, in a list or in a block of code. After you update, what is already kept goes through the new filter. The rules and their limits are in [Privacy](docs/privacy.md#redaction).
