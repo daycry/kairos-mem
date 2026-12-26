@@ -228,6 +228,19 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
     assert.equal(from.kairos.items.get(from.item).payload.content, 'newer');
   });
 
+  test('one refused or waiting that looks equal to Kairos is not taken for it: the text there decides', async () => {
+    for (const state of ['pending', 'rejected']) for (const session of [false, true]) {
+      const label = `${state} ${session}`, { store, kairos, id, item, passes, get } = await start({ session, left: 'refused' }), { reason, server_code, rejected_at, http_status, ...sync } = get().sync;
+      const equal = { ...sync, state, version: 2, hash: get().hash, validation: get().validation_status, ...(state === 'rejected' ? { server_code: 'invalid_event', reason: 'no' } : {}) };
+      kairos.portal(item, { content: 'of another person' });
+      store.patch(id, { sync: equal });
+      retryRejected(store);
+      await passes();
+      assert.ok(get().sync.conflict, label);
+      assert.equal(kairos.items.get(item).payload.content, 'of another person', label);
+    }
+  });
+
   test('a cleaned session keeps the validation that it has in Kairos', async () => {
     for (const left of ['cut', 'cut and refused']) {
       const { store, kairos, id, item, passes, get } = await start({ session: true, left });
