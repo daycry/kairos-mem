@@ -83,6 +83,12 @@ with store.transaction() as c:
     for name, scopes in (('documents-live', ['publish', 'read', 'validate', 'write']), ('documents-live-reader', ['read'])):
         print(store.issue_token(c, {'id': admin['id'], 'credential_type': 'bootstrap'}, 'ci', name, [sys.argv[1]], scopes, 90)['token'])`;
 
+// The administrator that answers for an erasure.
+const administrator = `from memory_platform.config import Settings
+from memory_platform.store import Store
+with Store(Settings.from_env().dsn).transaction() as c:
+    print(c.execute('SELECT username FROM memory.actors WHERE is_admin AND NOT disabled LIMIT 1').fetchone()['username'])`;
+
 const exec = promisify(execFile);
 export async function executeCommand(cmd, args, { stdoutFd, ...options }) {
   if (stdoutFd === undefined) return exec(cmd, args, options);
@@ -177,6 +183,15 @@ export async function runStack({ dryRun = false, stack = file, execute = execute
       '--project', project], { report: true });
     const own = { ...env, KAIROS_MEM_RESOURCE: resource, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home };
     await run('node', ['tests/lifecycle-live.mjs'], { report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: dryRun ? '***' : token } });
+    // An administrator erases for good the text of an event that kairos-mem sent, between the two halves of the test.
+    const erased = childEnv => ({ report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: dryRun ? '***' : token, ...childEnv } });
+    const folder = join(home, 'erased');
+    const event = (await run('node', ['tests/erased-live.mjs', 'send', folder], erased()))?.match(/^event ([\w:.-]+)$/m)?.[1] ?? '<event>';
+    const admin = (await compose('exec', '-T', 'memory-api', 'python', '-c', administrator))?.trim() ?? '<admin>';
+    const answer = await compose('exec', '-T', 'memory-api', 'python', '-m', 'memory_platform.admin', 'erase-text', '--event', event,
+      '--confirm', '--as', admin, '--reason', 'kairos-mem integration test');
+    if (!dryRun && !/"status": "erased"/.test(answer ?? '')) throw Error('erase-text erased nothing');
+    await run('node', ['tests/erased-live.mjs', 'check', folder], erased());
     [ci, reader] = (await compose('exec', '-T', 'memory-api', 'python', '-c', ciTokens, project))?.trim().split(/\s+/) ?? [];
     if (!dryRun && ![ci, reader].every(value => /^mpo_[\w-]{20,}$/.test(value ?? ''))) throw Error('Invalid CI token');
     await run('node', ['tests/documents-live.mjs'], { report: true, childEnv: { ...own, KAIROS_MEM_TOKEN: ci ?? '***', KAIROS_IT_READER: reader ?? '***' } });
