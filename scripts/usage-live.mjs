@@ -195,7 +195,10 @@ try {
   await session('s6'); release = await hold(); from = usageCalls().length;
   const long = await cli(['sync']); tries = usageCalls().slice(from);
   check('held all the time: three attempts, and the batch waits', tries.length === 3 && tries.every(entry => entry.status === 503) && local().batch !== null && !long.stopped, tries.map(entry => entry.status));
-  await release(); await cli(['sync']);
+  await release();
+  const soon = usageCalls().length; await cli(['sync']);
+  check('a sync at once respects the Retry-After of 1 s', usageCalls().length === soon, { retry_after: tries.at(-1).retry });
+  await sleep(1500); await cli(['sync']);
   check('the next sync saves it with the same event_id', usageCalls().at(-1).body.event_id === tries[0].body.event_id && same(await both(ids.b)), await both(ids.b));
 
   title('4a. Forgotten in kairos-mem with its counts in the waiting batch');
@@ -232,7 +235,8 @@ try {
   check('and reading one memory by its id does count, so the measure works', control === 1, control);
 
   title('7. The rate at the end');
-  say(JSON.stringify({ kairos: (await api(`/v1/projects/${project}/usage?days=30`)).body, doctor: (await cli(['doctor'])).usage }));
+  const last = (await api(`/v1/projects/${project}/usage?days=30`)).body, shown = (await cli(['doctor'])).usage, only = sums(ids.e);
+  check('the difference is the memory erased in Kairos, whose counts are still here', last.injected + only.injected === shown.injected && last.cited + only.cited === shown.cited, { kairos: last, doctor: shown, erased: only });
   say(`calls to /usage: ${usageCalls().length}; statuses: ${usageCalls().map(entry => entry.status).join(', ')}`);
 } catch (error) {
   failures++; say('STOPPED: ' + (error.stack ?? error));
