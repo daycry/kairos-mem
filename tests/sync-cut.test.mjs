@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { observationReply } from './helpers/fake-kairos.mjs';
 import { eventIds, openStore } from '../lib/store.mjs';
-import { validate } from '../lib/memory/curation.mjs';
+import { forget, validate } from '../lib/memory/curation.mjs';
 import { exportText, importFile } from '../lib/memory/transfer.mjs';
 import { eventOf, pendingEntries, retryRejected, syncPass, syncStatus } from '../lib/memory/sync.mjs';
 
@@ -238,6 +238,26 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
       await passes();
       assert.ok(get().sync.conflict, label);
       assert.equal(kairos.items.get(item).payload.content, 'of another person', label);
+    }
+  });
+
+  test('one forgotten before Kairos answers what it has is deleted there, but not the text of another person', async () => {
+    for (const changed of [false, true]) {
+      const { store, kairos, id, item, passes, get } = await start({ left: 'refused' });
+      kairos.refuses = 'forbidden';
+      await passes(1);
+      validate(store, id, 'observed');
+      const callTool = kairos.callTool;
+      kairos.callTool = async () => { throw Object.assign(new Error('no network'), { code: 'transient' }); };
+      await passes(1);
+      kairos.callTool = callTool;
+      assert.equal(get().sync.version, 0);
+      kairos.refuses = null;
+      if (changed) { kairos.portal(item, { content: 'of another person' }); await passes(1); assert.ok(get().sync.conflict); }
+      const uploads = kairos.calls.length;
+      forget(store, id);
+      await passes();
+      assert.deepEqual(kairos.calls.slice(uploads).map(event => [event.event_type, event.version]), changed ? [] : [['delete', 2]]);
     }
   });
 
