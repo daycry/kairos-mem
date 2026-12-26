@@ -1,0 +1,40 @@
+name: usage-live
+# One-off: the counts of use against a real Kairos built from a branch.
+on:
+  push:
+    branches: [try/usage-live]
+permissions:
+  contents: read
+  packages: read
+env:
+  KAIROS_REF: ce3d92cb537ea5aae16d05955233c15ca226eea6
+jobs:
+  usage-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: daycry/kairos
+          ref: ${{ env.KAIROS_REF }}
+          path: kairos
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Build api and mcp from the branch, as its bundle does
+        working-directory: kairos
+        run: |
+          { cat server/memory_platform/Dockerfile; printf '\nFROM api AS standalone\nCOPY --chmod=0644 packaging/standalone/first_run.py /app/first_run.py\n'; } > "$RUNNER_TEMP/api.Dockerfile"
+          docker build -q --target standalone -f "$RUNNER_TEMP/api.Dockerfile" -t kairos-branch/api .
+          docker build -q -t kairos-branch/mcp mcp
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: node scripts/usage-live.mjs
+      - if: always()
+        run: docker logout ghcr.io
