@@ -1,7 +1,7 @@
 // The validated memories of the project that are only in Kairos: a small copy that each sync replaces.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -10,7 +10,7 @@ import { run } from '../lib/cli.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
 import { startBackgroundSync } from '../lib/background.mjs';
 import { noteCited, usageSummary } from '../lib/memory/usage.mjs';
-import { clearTeamOf, pullTeam, teamList } from '../lib/memory/team.mjs';
+import { clearOldLinks, clearTeamOf, hideTeam, pullTeam, teamList } from '../lib/memory/team.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
 import { openStore } from '../lib/store.mjs';
 import { acquire } from '../lib/lockfile.mjs';
@@ -271,4 +271,33 @@ test('a copy goes away when the folder that wrote it is gone, or its link is not
   writeFileSync(join(main, '.kairos', 'project.json'), '{"schema": 1, "url"');
   await startBackgroundSync(main, none);
   assert.ok(!disk().includes('Texto ajeno'));
+});
+
+test('a hook leaves the folders of other drives for the sync, and writes nothing when there is nothing to delete', async () => {
+  notes = [theirs('Texto ajeno')];
+  await sync();
+  const file = join(store.dir, 'team.json'), copy = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(copy.root, repo);  // as it is written: on Windows a folder can tell the case apart
+  writeFileSync(file, JSON.stringify({ ...copy, root: 'Q:\\gone' }));
+  clearOldLinks(env, repo);
+  assert.deepEqual(titles(), ['Texto ajeno']);
+  clearOldLinks(env);
+  assert.deepEqual(titles(), []);
+  await sync();
+  assert.equal(hideTeam(store, notes[0].item_id), true);
+  link('other');
+  clearOldLinks(env, repo);
+  const { mtimeMs } = statSync(file);
+  clearOldLinks(env, repo);
+  assert.equal(statSync(file).mtimeMs, mtimeMs);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).hidden, [notes[0].item_id]);
+});
+
+test('no request of a pass can last more than what is left of the pass', async () => {
+  let clock = 0;
+  const waits = [], page = { items: [], has_more: true, next_cursor: 'c', filters: { validation_status: 'validated' } };
+  const server = { scrub: text => text, validated: async ({ timeoutMs }) => { waits.push(timeoutMs); clock += 2000; return page; } };
+  store.ensure();
+  assert.equal(await pullTeam(store, server, { ownIds: () => new Set(), now: () => clock }), 'kept');
+  assert.deepEqual(waits, [5000, 3000, 1000]);
 });
