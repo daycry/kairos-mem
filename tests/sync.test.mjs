@@ -76,7 +76,7 @@ describe('remember refusals', () => {
     store.patch(refused.id, { sync: { state: 'rejected', server_code: 'evidence_required', reason: 'Validation requires evidence', http_status: null } });
     const report = await pass();
     assert.deepEqual([report.sent, report.rejected, report.pending], [3, 0, 0]);
-    for (const { payload } of remembered()) assert.deepEqual([payload.validation_status, payload.evidence], ['validated', [`Validated in kairos-mem (${store.get(fresh.id).updated_at.slice(0, 10)})`]]);
+    for (const { payload } of remembered()) assert.deepEqual([payload.validation_status, payload.evidence], ['validated', ['Validated in kairos-mem']]);
     assert.deepEqual(remembered().map(event => event.version).sort(), [1, 1, 2]);
     assert.equal(store.get(refused.id).sync.reason, undefined);
     assert.equal((await pass()).sent, 0);
@@ -85,13 +85,13 @@ describe('remember refusals', () => {
     assert.deepEqual([remembered().at(-1).payload.validation_status, remembered().at(-1).payload.evidence], ['observed', undefined]);
   });
 
-  test('without the permission to validate it is refused once, and doctor names the permission', async () => {
+  test('without the permission to validate it is refused once, and doctor says why', async () => {
     validate(store, save('no').id);
-    kairos.state.tool = () => toolError('Operation is not permitted', { error: { code: 'forbidden' } });
+    kairos.state.tool = () => toolError('Operation not permitted: this key does not have the "validate" permission', { error: { code: 'forbidden' } });
     assert.equal((await pass()).rejected, 1);
     const calls = remembered().length;
     for (let i = 0; i < 2; i++) assert.deepEqual([(await pass()).rejected, remembered().length], [0, calls]);
-    assert.match((await command('doctor')).warnings.join(' '), /Operation is not permitted.*permiso validate.*--retry-rejected/);
+    assert.match((await command('doctor')).warnings.join(' '), /does not have the "validate" permission.*--retry-rejected/);
     kairos.state.tool = accepted;
     assert.equal((await command('sync', '--retry-rejected')).sent, 1);
   });
@@ -1548,8 +1548,8 @@ describe('one pass', () => {
       store = openStore(repo, { env });
       store.scrub({ filter: 'two' });
       assert.equal(store.get(entry.id).sync.scrubbed, store.get(entry.id).hash);
-      await sync();
-      assert.equal(remembered().at(-1).payload.validation_status, 'validated');
+      const { sent } = await sync(), { payload } = remembered().at(-1);
+      assert.deepEqual([sent, payload.validation_status, payload.evidence], [1, 'validated', ['Already validated in version 1 of this entry']]);
     });
 
     test('without a project in Kairos, sync cleans too before it says that there is nothing to sync with', async () => {
