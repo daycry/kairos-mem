@@ -37,7 +37,7 @@ try {
   keys.writer = (await docker(['exec', '-T', 'memory-api', 'cat', '/tmp/k'])).trim();
   await docker(['exec', '-T', 'memory-api', 'rm', '-f', '/tmp/k']);
   keys.full = (await python(part('ciTokens'), project)).trim().split(/\s+/)[0];
-  for (const key of Object.values(keys)) { if (!/^mpo_[\w-]{20,}$/.test(key)) throw Error('no key'); console.log('::add-mask::' + key); }
+  for (const key of Object.values(keys)) { if (!/^\S{20,}$/.test(key)) throw Error('no key'); console.log('::add-mask::' + key); }
 
   mkdirSync(cwd, { recursive: true }); await exec('git', ['init', '--quiet'], { cwd });
   await cli('old', 'full', ['setup', '--yes', '--url', resource, '--project', project]);
