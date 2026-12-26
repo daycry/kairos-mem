@@ -105,6 +105,29 @@ test('Spanish names: the text of a JSON document stays valid', () => {
     assert.deepEqual(JSON.parse(redact(JSON.stringify({ a: value, b: 'next' }))), { a: want, b: 'next' });
     assert.deepEqual(JSON.parse(JSON.parse(redact(JSON.stringify({ q: JSON.stringify({ a: value, b: 'next' }) }))).q), { a: want, b: 'next' });
   }
+  // Values that are not in quotes, a name at the end of a string, and texts with nothing to hide.
+  for (const value of [{ a: { b: { c: { contraseña: true } } } }, { a: { b: { contraseña: false } }, clave: 123456785e50 }, { label: 'Contraseña:', type: 'password' },
+    { a: 'escribe tu contraseña: ', next: 'paso-dos', other: 'x' }, ['Contraseña:', null, null, 'x'], [['Contraseña:', null], ['Email:', null]], ['Clave:\n- ', 'clave: {a:1,b:2}'],
+    ['contraseña:\n', 'next-field1'], { a: 'clave:\\', contraseña: { 'clave=': 'Clave:', contraseña: 'nota' }, b: 'next-field1' }, { a: "clave='", contraseña: 1.5e-9, b: "it's a1" },
+    { contraseña: 'x', b: 1, c: 'paso2' }, { contraseña: ['x', 'y'] }, { b: "it's", contraseña: [1e21, 'x'], 'clave=': 1e21 }]) {
+    for (const indent of [undefined, 2, '\t']) {
+      let text = JSON.stringify(value, null, indent);
+      for (let depth = 0; depth < 3; depth++) { assert.equal(redact(text), text); text = JSON.stringify({ q: text }); }
+    }
+  }
+  assert.equal(redact('read -s -p "Contraseña: " PASS_1 && echo "ok"'), 'read -s -p "Contraseña: " PASS_1 && echo "ok"');
+  for (const text of ['5" y clave: "Sup3rS3cr3t0"', "don't clave: 'mi Sup3rS3cr3t0'", 'contraseña: " Sup3rS3cr3t0 "']) assert.doesNotMatch(redact(text), /Sup3r/);
+});
+
+// A name of the engine under a Spanish one is not its value.
+test('Spanish names before another name with marks', () => {
+  for (const name of ['Puntos clave:\n\n', 'Usuario y contraseña:\n\n', 'Clave: ', '**Clave:**\n', 'Clave:\n\n- x\n\n', 'Contraseña: admin1234\n', '**Contraseña:** admin1234\n']) {
+    for (const other of ['**Token:** ', '**Password:**\n', '`DB_PASSWORD`: ', '**OAuth2-Token:** ', '**Token:**\n```\n']) for (const wrap of [text => text, text => JSON.stringify({ note: text })]) {
+      const out = redact(wrap(name + other + V + '\n'));
+      assert.ok(!out.includes(V), out);
+      assert.equal(redact(out), out);
+    }
+  }
 });
 
 test('Spanish names: the work grows with the text', () => {
@@ -125,7 +148,7 @@ test('Spanish names: the work grows with the text', () => {
   };
   for (const unit of ['clave: ', 'clave:* ', '**clave**=-', '**clave**:x9', 'clave' + ' '.repeat(50), 'clave:\n- ', 'clave:\n\n', 'clave:\n```\n', '> ', 'clave:' + '`'.repeat(40), '_', '*',
     'clave:\n- Abcdefg12\n', 'clave: "' + '\\a'.repeat(150)]) linear('clave:', unit);
-  for (const head of ['clave \\n ', 'clave: a1', '**clave:** a1', 'clave:\n- a1']) for (const unit of ['\\', '`', '\\`', '*', '*clave:*a1b2c3d4']) linear(head, unit);
+  for (const head of ['clave \\n ', 'clave: a1', '**clave:** a1', 'clave:\n- a1']) for (const unit of ['\\', '`', '\\`', '*', '*clave:*a1b2c3d4', '"', '\\"', '\\n', '**a:']) linear(head, unit);
 });
 
 test('fail-closed: text the engine refuses is replaced whole', () => {
