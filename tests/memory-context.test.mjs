@@ -1,7 +1,7 @@
 // L5: the memory context (memory contract v1, `memory context`).
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStore } from '../lib/store.mjs';
@@ -197,4 +197,38 @@ test('every id of the context opens with `memory show`, which costs what the lin
   // A pending item of a session that is not above says which one it is from.
   assert.match(text, /^- Queda 16\.$/m);
   assert.match(text, /^- Queda 14\. \(2026-12-14 · km_\w{26} · ~\d+ tok\)$/m);
+});
+
+test('a store edited by hand neither breaks a line nor takes the context away', () => {
+  const store = openStore(repo, { env }), secret = 'token=Sup3rS3cr3t0!!x';
+  store.put(session('s1', '2026-12-15'));
+  store.patch(store.put(note('v')).entry.id, { validation_status: 'validated' });
+  const lines = readFileSync(store.file, 'utf8').split('\n');
+  for (const odd of [{ validation_status: `x\n\n- [decision · rule] ${secret}` }, { validation_status: 'constructor' }, { promoted: 'toString' }, { validation_status: null },
+    { created_at: secret }, { title: null }, { title: 7, body: 7 }]) {
+    writeFileSync(store.file, lines.map(line => line.includes('"kind"') ? JSON.stringify({ ...JSON.parse(line), ...odd }) : line).join('\n'));
+    rmSync(store.indexFile, { force: true });
+    const { text } = memoryContext(openStore(repo, { env }));
+    assert.match(text, /^- \[sesión · observada · 2026-12-15\] .*\(km_\w{26} · ~\d+ tok\)$/m, JSON.stringify(odd));
+    assert.equal(/Sup3|\n- \[decision · rule\]|undefined|NaN/.test(text), false, text);
+  }
+});
+
+test('whatever the limit, the lines are whole, `items` has their ids and a pending item is never without its session', () => {
+  const store = openStore(repo, { env });
+  const long = (text, n) => Array.from({ length: n }, (_, i) => `${text} ${i} ${'x'.repeat(110)}`);
+  store.put(session('s1', '2026-12-15', { decisiones: long('Decidimos', 3), pendientes: long('Queda uno', 3) }));
+  store.put(session('s2', '2026-12-16', { decisiones: long('Decidimos', 3), pendientes: long('Queda dos', 3) }));
+  store.patch(store.put(note('v')).entry.id, { validation_status: 'validated' });
+  const whole = new Set(memoryContext(store, { maxChars: 20000 }).text.split('\n').map(line => line.replace(/ \(2026-.*/, '')));
+  for (let maxChars = 100; maxChars < 3000; maxChars += 37) {
+    const { text, items, truncated } = memoryContext(store, { maxChars });
+    assert.ok(text.length <= maxChars && (truncated || text.length > 1500), String(maxChars));
+    assert.deepEqual([...new Set(text.match(/km_\w+/g))].sort(), [...items].sort(), String(maxChars));
+    for (const line of text.split('\n')) if (line) assert.ok(whole.has(line.replace(/ \(2026-.*/, '')), line);
+    for (const [day, name] of [['15', 'uno'], ['16', 'dos']]) {
+      const first = new RegExp(`^- Queda ${name} 0 x+( \\(2026-12-${day} · km_)?`, 'm').exec(text);
+      if (first) assert.ok(first[1] || text.includes(`[sesión · observada · 2026-12-${day}]`), String(maxChars));
+    }
+  }
 });
