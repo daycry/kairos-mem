@@ -277,6 +277,14 @@ test('the same session counts again the next day', () => {
   assert.deepEqual(counts(), [2, 0, 0]);
 });
 
+test('doctor counts 30 days with today, as Kairos does', () => {
+  const a = rule('a');
+  noteInjected(store, 's1', [a.id], { now: Date.now() - 30 * DAY });
+  noteInjected(store, 's1', [a.id], { now: Date.now() - 29 * DAY });
+  assert.deepEqual(counts(), [1, 0, 0]);
+  assert.ok(onDisk().days[today(-30)]);  // it can still go up
+});
+
 test('nothing goes up with the capture off, or when the sync stopped', async () => {
   rule('a'); await start('s1'); await syncOnly();  // its counts could go up
   rule('b');
