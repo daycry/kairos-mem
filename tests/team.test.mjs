@@ -1,7 +1,7 @@
 // The validated memories of the project that are only in Kairos: a small copy that each sync replaces.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -10,6 +10,7 @@ import { run } from '../lib/cli.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
 import { startBackgroundSync } from '../lib/background.mjs';
 import { noteCited, usageSummary } from '../lib/memory/usage.mjs';
+import { keyOf, uuid } from '../lib/memory/sync.mjs';
 import { clearOldLinks, clearTeamOf, hideTeam, pullTeam, teamList } from '../lib/memory/team.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
 import { openStore } from '../lib/store.mjs';
@@ -131,6 +132,33 @@ test('one that was uploaded from here and forgotten does not come back as one of
   await sync();
   assert.deepEqual(titles(), ['Ajena']);
   assert.ok(!(await start()).includes('Recuperada'));
+});
+
+test('nor does one that never went up, one that the copy already had, or one forgotten with an earlier version', async () => {
+  const same = id => uuid(`kairos:item:${keyOf({ kind: 'decision', source: { plugin: 'p', id } }, 'my-project')}`);
+  // A colleague saved the same source first, and this session never uploaded it.
+  const local = mine('x');
+  notes = [theirs('De otra persona', { item_id: same('x') })];
+  await command(['memory', 'forget', local.id, '--confirm']);
+  await sync();
+  assert.deepEqual(titles(), []);
+  // The copy had it before it was saved here, and Kairos does not answer now.
+  notes = [theirs('Estaba en la copia', { item_id: same('y') })];
+  await sync();
+  assert.deepEqual(titles(), ['Estaba en la copia']);
+  const again = mine('y');
+  await command(['memory', 'forget', again.id, '--confirm']);
+  assert.deepEqual(titles(), []);
+  // 1.11.0 only wrote the deletion that had to go up.
+  const old = mine('z');
+  notes = [];
+  await sync();
+  await command(['memory', 'forget', old.id, '--confirm']);
+  rmSync(join(store.dir, 'team.json'));
+  notes = [theirs('Recuperada', { item_id: same('z') })];
+  assert.equal((await sync()).deleted, 1);
+  await sync();
+  assert.deepEqual(titles(), []);
 });
 
 test('the ones of the team never take the place of one of here', async () => {

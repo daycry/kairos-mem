@@ -15,7 +15,7 @@ import { run } from '../lib/cli.mjs';
 import { memoryContext } from '../lib/memory/context.mjs';
 import { search } from '../lib/memory/search.mjs';
 import { openStore } from '../lib/store.mjs';
-import { eventOf, keyOf, pendingEntries, syncPass, uuid } from '../lib/memory/sync.mjs';
+import { eventOf, keyOf, pendingEntries, syncPass, syncStatus, uuid } from '../lib/memory/sync.mjs';
 import { correct, forget, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 import { selectEntries } from '../lib/journal/select.mjs';
@@ -674,6 +674,30 @@ describe('portal curation', () => {
     assert.deepEqual([entry.body, entry.validation_status, sync.remote_archived], ['corregido', before.validation_status, undefined]);
     assert.deepEqual(await shown(), [a.id]);
     assert.deepEqual(pendingEntries(store), []);
+  });
+
+  test('an archived one stays hidden while its upload is cut, and follows Kairos after another one replaced it there', async () => {
+    const a = save('a');
+    await pass();
+    await enable(() => ({ ...live, archived: true }));
+    await pass();
+    correct(store, a.id, { body: 'corregido' });
+    const tool = kairos.state.tool;
+    kairos.state.tool = (name, args) => name === 'remember' ? 'destroy' : tool(name, args);
+    for (let at = 0; at < 2; at++) {
+      await pass();
+      assert.deepEqual([store.get(a.id).sync.state, await shown()], ['uncertain', []]);
+    }
+    kairos.state.tool = tool;
+    await pass();
+    assert.deepEqual([store.get(a.id).sync.state, await shown()], ['synced', []]);
+    const replaced = { state: 'superseded', version: 2, superseded_by: '632240c9-7726-4476-821f-b8196f4ad4b7' };
+    await enable(() => ({ ...live, ...replaced, archived: true }));
+    await pass();
+    assert.deepEqual(await shown(), []);
+    await enable(() => ({ ...live, ...replaced }));
+    await pass();
+    assert.deepEqual(await shown(), [a.id]);
   });
 
   test('write-only project disables checks and parks edits', async () => {
@@ -1618,6 +1642,52 @@ describe('one pass', () => {
         assert.deepEqual([name, state.conflict, state.state, state.remote_secret, state.remote_deleted, remembered().length - before], [name, undefined, 'synced', stays, undefined, uploads]);
         if (uploads) assert.deepEqual([remembered().at(-1).version, remembered().at(-1).payload.content], [4, clean]);
         assert.equal(pendingEntries(store).length, 0, name);
+        forget(store, entry.id);
+        kairos.state.tool = accepted;
+        await pass();
+      }
+    });
+
+    test('recovered in Kairos: a text that the filter cannot analyse is never replaced, and what doctor said is not lost', async () => {
+      const entry = save('u', { title: 'Hito HERE', body: 'una decisión STRAY con detalles', relations: [] });
+      await pass();
+      await reads({ state: 'deleted', version: 2, deleted: true });
+      await sync();
+      fs.rmSync(join(store.dir, 'scrub.json'));
+      writeFileSync(store.file, readFileSync(store.file, 'utf8').replaceAll('STRAY', '</private>'));
+      plant();
+      await sync();
+      assert.deepEqual(syncStatus(store).remote_secrets, []);
+      const before = remembered().length;
+      for (const [version, content] of [[3, 'una decisión </private> con detalles'], [5, 'el texto </private> de otra persona']]) {
+        await reads({ version }, { title: `Hito ${SECRET}`, content });
+        await sync(); await sync();
+        assert.deepEqual([remembered().length - before, store.get(entry.id).sync.conflict, syncStatus(store).remote_secrets], [0, undefined, [entry.id]]);
+        await reads({ state: 'deleted', version: version + 1, deleted: true });
+        await sync();
+        assert.deepEqual(syncStatus(store).remote_secrets, []);
+      }
+    });
+
+    test('recovered in Kairos: one cleaned here without a note of it is replaced too, and one refused before is tried again', async () => {
+      for (const note of [{ scrubbed: undefined }, { scrubbed: undefined, remote_secret: 'refused', server_code: 'forbidden' }]) {
+        kairos.state.tool = accepted;
+        const entry = save(JSON.stringify(note), { body: 'HERE', relations: [] });
+        await pass();
+        await reads({ state: 'deleted', version: 2, deleted: true });
+        await sync();
+        fs.rmSync(join(store.dir, 'scrub.json'));
+        plant();
+        await sync();
+        const { sync: state } = store.get(entry.id);
+        store.patch(entry.id, { sync: { ...state, ...note } });  // as 1.11.0 left it
+        const before = remembered().length;
+        await sync('--retry-rejected');
+        assert.equal(remembered().length, before);
+        await reads({ version: 3 }, { title: 'Hito', content: SECRET });
+        await sync(); await sync(); await sync();
+        assert.deepEqual(remembered().slice(before).map(event => [event.version, event.payload.content]), [[4, 'password=[REDACTED]']]);
+        assert.deepEqual([store.get(entry.id).sync.remote_secret, pendingEntries(store).length], [undefined, 0]);
         forget(store, entry.id);
         kairos.state.tool = accepted;
         await pass();

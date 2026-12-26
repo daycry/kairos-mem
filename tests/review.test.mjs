@@ -109,7 +109,7 @@ test('what Kairos refuses, or a cut, is said as it is', async () => {
   const refused = async (...args) => { const { exit, error } = await json(...args); return [exit, error.server_code, error.message]; };
   let [exit, code, message] = await refused('accept', stale.id);
   assert.deepEqual([exit, code], [7, 'review_stale']);
-  assert.match(message, /nothing was archived/);
+  assert.match(message, /nothing changed/);
   [exit, code, message] = await refused('reject', decided.id);
   assert.deepEqual([exit, code], [7, 'review_conflict']);
   assert.match(message, /already decided/);
@@ -128,10 +128,10 @@ test('what Kairos refuses, or a cut, is said as it is', async () => {
 });
 
 test('a title cannot write on the terminal, give a secret nor give an order', async () => {
-  kairos.state.review.items = [propose(`Uno\u001b[2J\n- 2026-01-01 · falsa password=Fixture-9182x ${TOKEN}\u202e`), propose('dos', { id: '../../x' }), propose('tres', { kind: '\u001b[31m', reason: { a: 1 }, created_at: '\u001b[2J' })];
+  kairos.state.review.items = [propose(`Uno\u001b[2J\n- 2026-01-01 · falsa password=Fixture-9182x ${TOKEN}\u202e`), propose('dos', { id: '../../x' }), propose('sin id', { id: undefined }), propose('nulo', { id: null }), propose(`${TOKEN.slice(0, 12)}\u200b${TOKEN.slice(12)}`), propose('tres', { kind: '\u001b[31m', reason: { a: 1 }, created_at: '\u001b[2J' })];
   const { text } = await command(), result = await json();
-  assert.equal(result.items.length, 2);
-  assert.deepEqual([result.items[1].kind, result.items[1].reason, result.items[1].created_at], [null, null, null]);
+  assert.equal(result.items.length, 3);
+  assert.deepEqual([result.items[2].kind, result.items[2].reason, result.items[2].created_at], [null, null, null]);
   for (const out of [text, JSON.stringify(result)]) for (const bad of ['\u001b', '\u202e', 'Fixture-9182x', TOKEN]) assert.ok(!out.includes(bad), JSON.stringify(bad));
   assert.doesNotMatch(text, /^- 2026-01-01/m);
 });
