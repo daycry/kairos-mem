@@ -76,7 +76,7 @@ async function cli(args, input) {
   try { return JSON.parse((await running).stdout); } catch (error) { try { return JSON.parse(error.stdout); } catch { throw Error('kairos-mem ' + args.join(' ')); } }
 }
 const api = async (path, options = {}) => { const response = await fetch('http://127.0.0.1:15173' + path, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }); return { status: response.status, body: await response.json().catch(() => null) }; };
-const brief = report => ({ sent: report.sent, duplicates: report.duplicates, deleted: report.deleted, rejected: report.rejected, pending: report.pending, stopped: report.stopped });
+const brief = report => ({ sent: report.sent, duplicates: report.duplicates, deleted: report.deleted, rejected: report.rejected, pending: report.pending, stopped: report.stopped, codes: report.rejections?.map(item => item.server_code) });
 
 let store, usage, context;
 const local = () => JSON.parse(readFileSync(join(store.dir, 'usage.json'), 'utf8'));
@@ -97,7 +97,10 @@ try {
   await docker(['exec', '-T', 'memory-api', 'python', '-c', setup], false);
   await ready(); await mcpReady();
   await docker(['exec', '-T', 'memory-api', 'python', '-m', 'memory_platform.admin', 'kairos-it-provision', '--project', project, '--credential-file', '/tmp/k'], false);
-  token = (await docker(['exec', '-T', 'memory-api', 'cat', '/tmp/k'])).trim();
+  // That key only reads and writes, and a validated memory needs `validate`: use one of CI, with every permission.
+  const ciTokens = /const ciTokens = `([\s\S]*?)`;/.exec(readFileSync(join(root, 'scripts/kairos-it-stack.mjs'), 'utf8'))[1];
+  token = (await docker(['exec', '-T', 'memory-api', 'python', '-c', ciTokens, project])).trim().split(/\s+/)[0];
+  if (!/^mpo_[\w-]{20,}$/.test(token)) throw Error('no key');
   await docker(['exec', '-T', 'memory-api', 'rm', '-f', '/tmp/k']);
   console.log('::add-mask::' + token);
   say('schema ' + await sql('SELECT max(version) FROM memory.schema_versions'));
@@ -125,6 +128,7 @@ try {
   title('6a. Against 0.10.0: no call to the route');
   const first = await cli(['sync']); await cli(['sync']); await cli(['sync']);
   check('the entries are in Kairos', first.sent === 5 && !first.stopped, brief(first));
+  if (first.sent !== 5) throw Error('nothing to count');
   check('no call to /usage in three syncs', usageCalls().length === 0, { usage: usageCalls().length, auth_me: log.filter(entry => entry.url === '/v1/auth/me').length });
   const before = await cli(['doctor']);
   say('doctor: ' + JSON.stringify(before.usage));
