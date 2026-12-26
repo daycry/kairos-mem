@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.10.1 · 1 warning(s)
+kairos-mem 1.11.0 · 1 warning(s)
 project: /home/ana/shop · capture summary · context auto · my-project at https://kairos.example.com
 login: active until 2027-03-22T21:27:11Z
 memory: 3 entries, the last one of 2026-12-22
@@ -122,7 +122,7 @@ kairos-mem sync
 
 ### The counts of use
 
-After the entries, the sync sends how many times each memory was given to the agent and named in an answer ([what is counted](privacy.md#the-counts-of-use)). Only a Kairos that says it takes them gets them; no released version does yet. With any other, the counts stay on your computer.
+After the entries, the sync sends how many times each memory was given to the agent and named in an answer ([what is counted](privacy.md#the-counts-of-use)). Kairos takes them from version 0.11.0. With an earlier one, the counts stay on your computer.
 
 - They have no field in the output of `sync`, and a failure there does not stop the sync. The counts wait for the next pass, and a repeat is not counted twice.
 - They spend one write of your daily quota in Kairos for every 200 memories.

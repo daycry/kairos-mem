@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.10.1 · 1 aviso(s)
+kairos-mem 1.11.0 · 1 aviso(s)
 proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
 sesión: activa hasta 2027-03-22T21:27:11Z
 memoria: 3 entrada(s), la última del 2026-12-22
@@ -122,7 +122,7 @@ kairos-mem sync
 
 ### Las cuentas de uso
 
-Después de las entradas, la sincronización envía cuántas veces se entregó cada memoria al agente y cuántas se nombró en una respuesta ([qué se cuenta](privacy.es.md#las-cuentas-de-uso)). Solo las recibe un Kairos que dice que las admite; todavía no lo hace ninguna versión publicada. Con cualquier otro, las cuentas se quedan en tu equipo.
+Después de las entradas, la sincronización envía cuántas veces se entregó cada memoria al agente y cuántas se nombró en una respuesta ([qué se cuenta](privacy.es.md#las-cuentas-de-uso)). Kairos las admite desde la versión 0.11.0. Con una anterior, las cuentas se quedan en tu equipo.
 
 - No tienen un campo en la salida de `sync`, y un fallo ahí no detiene la sincronización. Las cuentas esperan a la pasada siguiente, y una repetición no se cuenta dos veces.
 - Gastan una escritura de tu cuota diaria en Kairos por cada 200 memorias.

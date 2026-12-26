@@ -2,7 +2,7 @@
 
 # kairos-mem documentation
 
-Last updated: 2026-12-26. These pages describe version 1.10.1. The [changelog](../CHANGELOG.md) lists what 1.10.0 lacks.
+Last updated: 2026-12-26. These pages describe version 1.11.0. The [changelog](../CHANGELOG.md) lists what 1.10.1 lacks.
 
 ## Use it
 
