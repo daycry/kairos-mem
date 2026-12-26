@@ -5,6 +5,7 @@
 ## 1.10.1
 
 - Fixed: Kairos refused every memory that you marked with `memory validate` (not the sessions), because it went up without the evidence that Kairos asks for. It now goes up with it. The ones that were refused for this go up on the next sync, on their own, also if their upload was cut. Your session or key needs the `validate` permission in the project; if it is missing, `kairos-mem doctor` says so.
+- Fixed: `kairos-mem sync --retry-rejected` could send a memory over a text that someone had changed in Kairos in the meantime. Now the text there stays, or it is a conflict that you decide.
 
 ## 1.10.0
 
