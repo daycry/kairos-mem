@@ -7,7 +7,11 @@
 - **El contexto al empezar es un índice**: la línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla con `kairos-mem memory show <id>`. El límite sigue en 4.000 caracteres.
 - **El contexto vuelve después de `/clear` y de compactar** en Claude Code y en Codex. En OpenCode no se perdía. Cursor no da un momento para añadirlo después de compactar. Ver [Contexto al empezar](docs/how-it-works.es.md#contexto-al-empezar).
 - **Cuenta cuánto se usa cada memoria**: entregada en el contexto, nombrada en una respuesta y abierta. `kairos-mem doctor` lo muestra. Solo guarda ids, días y números, y ahora el contexto pide al agente que nombre el id de la memoria que usa. Las dos primeras cuentas suben a un Kairos que las admita; todavía no lo hace ninguna versión publicada. Ver [Las cuentas de uso](docs/privacy.es.md#las-cuentas-de-uso).
-- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate`, porque subían sin la prueba que pide Kairos. Ahora suben con dónde y cuándo se validaron. Las rechazadas por esto suben en la siguiente sincronización. Tu sesión o tu clave necesita el permiso `validate`.
+
+## 1.10.1
+
+- Corregido: Kairos rechazaba todas las memorias que marcabas con `memory validate` (las sesiones no), porque subían sin la prueba que pide Kairos. Ahora suben con ella. Las rechazadas por esto suben solas en la siguiente sincronización, también si su subida se cortó; si no se puede saber qué tiene Kairos, queda un conflicto para que decidas. Tu sesión o tu clave necesita el permiso `validate` en el proyecto; si falta, `kairos-mem doctor` lo dice.
+- Corregido: `kairos-mem sync --retry-rejected` podía enviar una memoria sobre un texto que alguien había cambiado mientras tanto en Kairos. Ahora el texto de allí se queda, o es un conflicto que decides tú.
 
 ## 1.10.0
 

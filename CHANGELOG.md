@@ -7,7 +7,11 @@
 - **The context at the start is an index**: the line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it with `kairos-mem memory show <id>`. The limit is still 4,000 characters.
 - **The context comes back after `/clear` and after a compaction** in Claude Code and Codex. OpenCode never lost it. Cursor gives no moment to add it after a compaction. See [Context at the start](docs/how-it-works.md#context-at-the-start).
 - **It counts how much each memory is used**: given in the context, named in an answer and opened. `kairos-mem doctor` shows it. It keeps only ids, days and numbers, and the context now asks the agent to name the id of the memory that it uses. The first two counts go up to a Kairos that takes them; no released version does yet. See [The counts of use](docs/privacy.md#the-counts-of-use).
-- Fixed: Kairos refused every memory that you marked with `memory validate`, because it went up without the evidence that Kairos asks for. It now goes up with where and when it was validated. The ones that were refused for this go up on the next sync. Your session or key needs the `validate` permission.
+
+## 1.10.1
+
+- Fixed: Kairos refused every memory that you marked with `memory validate` (not the sessions), because it went up without the evidence that Kairos asks for. It now goes up with it. The ones that were refused for this go up on the next sync, on their own, also if their upload was cut; if nobody can tell what Kairos has, you get a conflict to decide. Your session or key needs the `validate` permission in the project; if it is missing, `kairos-mem doctor` says so.
+- Fixed: `kairos-mem sync --retry-rejected` could send a memory over a text that someone had changed in Kairos in the meantime. Now the text there stays, or it is a conflict that you decide.
 
 ## 1.10.0
 
