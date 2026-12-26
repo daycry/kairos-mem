@@ -126,7 +126,7 @@ kairos-mem cuenta cuánto se usa cada memoria, en tu equipo y también sin cuent
 
 A Kairos va, por cada memoria y día, su identificador allí y los dos números. No se miran las respuestas con `<private>` ni las de los subagentes. Con `capture` en `off` no se cuenta ni se envía nada.
 
-[`memory forget`](#borrar-una-entrada) borra también las cuentas de la entrada, incluidas las que esperaban para subir. Los números que Kairos ya tiene se quedan allí, sin ningún texto, hasta que se borre el proyecto o un administrador borre para siempre el texto de la entrada.
+[`memory forget`](#borrar-una-entrada) borra también las cuentas de la entrada, incluidas las que esperaban para subir. Si en ese momento no se puede cambiar `usage.json`, la entrada se borra igual, y el comando dice en qué fichero quedan su id y sus números. Los números que Kairos ya tiene se quedan allí, sin ningún texto, hasta que se borre el proyecto o un administrador borre para siempre el texto de la entrada.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
 

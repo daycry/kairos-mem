@@ -192,29 +192,39 @@ test('a file that cannot be read now is not taken as empty', async () => {
   await start('s1');
   kairos.state.usage = () => 'destroy';
   await sync();
-  const before = onDisk(), real = fs.readFileSync;
+  const before = onDisk(), real = fs.readFileSync, warnings = [];
   fs.readFileSync = (path, ...rest) => { if (String(path).endsWith('usage.json')) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(path, ...rest); };
   syncBuiltinESMExports();
   try {
     noteOpened(store, a.id); answer('s1', `Uso ${a.id}`);
-    assert.throws(() => forget(store, a.id), error => error.code === 'transient');
+    forget(store, a.id, { warn: error => warnings.push(error.message) });
   } finally { fs.readFileSync = real; syncBuiltinESMExports(); }
   assert.deepEqual(onDisk(), before);
   assert.ok(before.batch);
+  // The entry goes away all the same, and what is left of it is neither shown nor sent.
+  assert.match(warnings.join(), /usage\.json cannot be changed now \(busy\)/);
+  assert.equal(store.get(a.id), null);
+  assert.deepEqual(counts(), [0, 0, 0]);
+  kairos.state.usage = () => null;
+  const sent = kairos.usageCalls().length;
+  await uploadUsage(store, server());
+  assert.equal(kairos.usageCalls().length, sent);
+  assert.equal(JSON.stringify(onDisk()).includes(a.id), false);
 });
 
-test('with the counts locked nothing is written, and forget says that it has to be repeated', async () => {
+test('with the counts locked nothing is written, and forget deletes the entry and says it', async () => {
   const a = rule('a');
   noteOpened(store, a.id);
   const before = onDisk(), release = acquire(join(store.dir, 'usage.lock'), { timeoutMs: 1000 });
   try {
     noteInjected(store, 's1', [a.id]);
-    assert.throws(() => forget(store, a.id), error => error.code === 'transient' && /try again/.test(error.message));
+    let stderr = '';
+    const { stdout } = await run(['memory', 'forget', a.id, '--confirm', '--json'], { cwd: repo, env, stderr: { write: text => { stderr += text; } } });
+    assert.equal(stdout.forgotten, true);
+    assert.match(stderr, /no sus cuentas de uso.*usage\.json/);
   } finally { release(); }
   assert.deepEqual(onDisk(), before);
-  assert.ok(store.get(a.id));
-  forget(store, a.id);
-  assert.deepEqual([store.get(a.id), onDisk().days[today()]], [null, {}]);
+  assert.deepEqual([store.get(a.id), counts()], [null, [0, 0, 0]]);
 });
 
 test('only 413 and 422 drop a batch: a proxy or a server that fails is not Kairos refusing it', async () => {
@@ -268,7 +278,8 @@ test('the same session counts again the next day', () => {
 });
 
 test('nothing goes up with the capture off, or when the sync stopped', async () => {
-  rule('a'); await start('s1');
+  rule('a'); await start('s1'); await syncOnly();  // its counts could go up
+  rule('b');
   kairos.state.tool = () => ({ status: 401, body: {} });
   const stopped = JSON.parse(JSON.stringify(await sync()));
   assert.ok(stopped.stopped ?? stopped.error);
@@ -313,4 +324,24 @@ test('a damaged file starts again, and setup --join brings the counts', async ()
   noteInjected(joined, 's', [entry.id]);  // the same session goes on in the new store
   assert.equal(usageSummary(joined).injected, 1);
   assert.equal(existsSync(join(local.dir, 'usage.json')), false);
+});
+
+test('setup --join that cannot change the counts says it, and repeating it does not count twice', () => {
+  const other = join(home, 'other');
+  mkdirSync(join(other, '.git'), { recursive: true });
+  const local = openStore(other, { env });
+  const entry = local.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } }).entry;
+  noteInjected(local, 's', [entry.id]);
+  mkdirSync(join(other, '.kairos'));
+  writeFileSync(join(other, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id: 'other' }));
+  const target = openStore(other, { env }), again = () => applySetup(planSetup(other, { join: true }, { env }), { env });
+  target.ensure();
+  const release = acquire(join(target.dir, 'usage.lock'), { timeoutMs: 1000 });
+  try { assert.throws(again, error => error.code === 'transient'); } finally { release(); }
+  // The entries first: a sync of another copy would remove the counts of what is not there yet.
+  assert.ok(target.get(entry.id));
+  assert.ok(local.get(entry.id));
+  writeFileSync(join(target.dir, 'usage.json'), readFileSync(join(local.dir, 'usage.json')));  // cut after the counts
+  again();
+  assert.equal(usageSummary(target).injected, 1);
 });

@@ -126,7 +126,7 @@ kairos-mem counts how much each memory is used, on your computer and also withou
 
 What goes to Kairos is, for each memory and day, its identifier there and the two numbers. An answer with `<private>` and those of subagents are not looked at. With `capture` set to `off`, nothing is counted or sent.
 
-[`memory forget`](#delete-one-entry) deletes the counts of the entry too, also those that waited to go up. The numbers that Kairos already has stay there, without any text, until the project is deleted or an administrator erases the text of the entry for good.
+[`memory forget`](#delete-one-entry) deletes the counts of the entry too, also those that waited to go up. If `usage.json` cannot be changed at that moment, the entry is deleted all the same, and the command says which file still has its id and numbers. The numbers that Kairos already has stay there, without any text, until the project is deleted or an administrator erases the text of the entry for good.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
 
