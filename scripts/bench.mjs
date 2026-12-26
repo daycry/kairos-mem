@@ -72,7 +72,9 @@ function time(command, args, input, { repo, env }, expected = '') {
 
 console.log(`${process.platform}, Node ${process.version}, median of ${RUNS} in ms\n`);
 console.log(`| What | Entries | ${checkouts.map((_, index) => `Checkout ${index + 1}`).join(' | ')} |\n|---|---|${checkouts.map(() => '---|').join('')}`);
-const compare = (name, label, command, place) => console.log(`| ${name} | ${label} | ${checkouts.map(path => Math.round(time(process.execPath,
+// The first start of a version cleans the store in another process, which would slow down the first column only: it ends before.
+const settle = (path, { repo, env }) => spawnSync(process.execPath, [join(path, 'bin/kairos-mem.mjs'), 'sync', '--background'], { cwd: repo, env });
+const compare = (name, label, command, place) => console.log(`| ${name} | ${label} | ${checkouts.map(path => settle(path, place) && Math.round(time(process.execPath,
   [join(path, 'bin/kairos-mem.mjs'), ...command.args], command.input, place, command.expected))).join(' | ')} |`);
 const clean = place => { try { rmSync(place.base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a sync may still be there */ } };
 for (const size of SIZES) {
