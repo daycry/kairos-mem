@@ -38,7 +38,7 @@ beforeEach(() => {
   mkdirSync(join(repo, '.git'), { recursive: true });
   link();
   store = openStore(repo, { env });
-  kairos.reset();
+  kairos.reset(); kairos.usage.receipts.clear(); kairos.usage.counts.clear();
   notes = [];
   kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
   kairos.state.notes = () => notes;
