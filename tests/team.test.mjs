@@ -150,13 +150,13 @@ test('nor does one that never went up, one that the copy already had, or one for
   await command(['memory', 'forget', again.id, '--confirm']);
   assert.deepEqual(titles(), []);
   // 1.11.0 only wrote the deletion that had to go up.
-  const old = mine('z');
+  const old = [mine('z'), store.put({ kind: 'decision', title: 'Con su sesión', body: 'x', session_id: 's1', source: { plugin: 'p', id: 'w' } }).entry];
   notes = [];
   await sync();
-  await command(['memory', 'forget', old.id, '--confirm']);
+  for (const { id } of old) await command(['memory', 'forget', id, '--confirm']);
   rmSync(join(store.dir, 'team.json'));
-  notes = [theirs('Recuperada', { item_id: same('z') })];
-  assert.equal((await sync()).deleted, 1);
+  notes = [theirs('Recuperada', { item_id: same('z') }), theirs('Recuperada también', { item_id: same('w') })];
+  assert.equal((await sync()).deleted, 2);
   await sync();
   assert.deepEqual(titles(), []);
 });

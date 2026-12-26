@@ -903,6 +903,20 @@ describe('portal curation', () => {
     assert.deepEqual(readFileSync(store.file), bytes);
   });
 
+  test('every entry whose text only fits alone gets its turn', async () => {
+    const all = Array.from({ length: 30 }, (_, at) => save(`c${at}`));
+    await pass();
+    for (const { id } of all) store.patch(id, { sync: { ...store.get(id).sync, remote_secret: 'changed' } });
+    const read = new Set();
+    await enable(() => live);
+    kairos.state.tool = (_, args) => {
+      if (args.include_content && args.ids.length === 1) read.add(args.ids[0]);
+      return observationReply(args, () => live, { legacy: true, items: args.include_content ? args.ids.map(id => ({ id, title: 'x', content: 'x'.repeat(2000) })) : [], maxBytes: 3000 });
+    };
+    for (let at = 0; at < 5; at++) await pass();
+    assert.equal(read.size, 30);
+  });
+
   test('unknown and unchanged checks rotate without appending any bytes', async () => {
     save('a'); save('b');
     await pass();
