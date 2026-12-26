@@ -126,7 +126,7 @@ After the entries, the sync sends how many times each memory was given to the ag
 
 - They have no field in the output of `sync`, and a failure there does not stop the sync. The counts wait for the next pass, and a repeat is not counted twice.
 - They spend one write of your daily quota in Kairos for every 200 memories.
-- If Kairos was updated, kairos-mem finds out by itself: while there are counts to send, it asks once a day at most. `kairos-mem doctor --online` asks now.
+- If Kairos was updated, kairos-mem finds out by itself: while there are counts to send, it asks once a day at most. So after the update they start to go up the next day at the latest, or in the next sync if you run `kairos-mem doctor --online`, which asks now.
 - If Kairos refuses a batch as not valid, it is not sent again, and `doctor` says it.
 
 ### What comes back from the portal

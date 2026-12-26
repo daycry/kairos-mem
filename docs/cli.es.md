@@ -105,7 +105,7 @@ Cuando alguna memoria se ha entregado al agente o se ha abierto, hay una línea 
 uso en 30 días: 40 entregada(s), 6 nombrada(s) en una respuesta (15 %), 3 abierta(s). Lo nombrado es un mínimo: una respuesta puede usar una memoria sin nombrarla
 ```
 
-El porcentaje es lo nombrado entre lo entregado. Lo nombrado cuenta menos de lo que se usa: un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. También cuenta las memorias que el agente encontró con una búsqueda, que no están en lo entregado. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
+El porcentaje es lo nombrado entre lo entregado. Lo nombrado cuenta menos de lo que se usa: un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. También cuenta las memorias que el agente encontró con una búsqueda, que no están en lo entregado. El porcentaje de Kairos puede ser otro: una memoria que se borró allí sigue contando aquí, y una que nunca subió cuenta solo aquí. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
 
 ## login
 

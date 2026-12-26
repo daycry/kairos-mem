@@ -126,7 +126,7 @@ Después de las entradas, la sincronización envía cuántas veces se entregó c
 
 - No tienen un campo en la salida de `sync`, y un fallo ahí no detiene la sincronización. Las cuentas esperan a la pasada siguiente, y una repetición no se cuenta dos veces.
 - Gastan una escritura de tu cuota diaria en Kairos por cada 200 memorias.
-- Si se actualiza Kairos, kairos-mem se entera solo: mientras haya cuentas que enviar, pregunta una vez al día como mucho. `kairos-mem doctor --online` pregunta ahora.
+- Si se actualiza Kairos, kairos-mem se entera solo: mientras haya cuentas que enviar, pregunta una vez al día como mucho. Así que, tras la actualización, empiezan a subir como tarde al día siguiente, o en la siguiente sincronización si ejecutas `kairos-mem doctor --online`, que pregunta ahora.
 - Si Kairos rechaza un lote por no ser válido, no se vuelve a enviar, y `doctor` lo dice.
 
 ### Qué vuelve del portal
