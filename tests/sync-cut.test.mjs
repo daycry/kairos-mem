@@ -194,6 +194,40 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
     assert.equal(kairos.items.get(item).payload.content, 'of another person');
   });
 
+  test('a retry never sends over a newer text in Kairos, nor hides one that did not go up', async () => {
+    // Only the version is known after a cut: Kairos refuses the next one if it is not the one it has.
+    const mine = await start({ left: 'refused' });
+    Object.assign(mine.kairos, { cut: true, refuses: 'forbidden' }); await mine.passes(1); mine.kairos.cut = false; await mine.passes(1);
+    validate(mine.store, mine.id, 'observed');
+    mine.kairos.portal(mine.item, { content: 'newer' });
+    await mine.passes(1);
+    retryRejected(mine.store);
+    assert.deepEqual(await mine.passes(), [0, 0, 0]);
+    assert.deepEqual([mine.kairos.items.get(mine.item).payload.content, mine.get().sync.conflict?.kind], ['newer', 'live']);
+
+    // 1.10.0 took the version of Kairos for its own after a cut, so nobody knows: the user decides.
+    const old = await start({ left: 'cut, refused and undone' }), forbidden = { server_code: 'forbidden', reason: 'no' };
+    old.kairos.portal(old.item, { content: 'newer' });
+    old.store.patch(old.id, { sync: { ...old.get().sync, ...forbidden, version: 2 } });
+    retryRejected(old.store);
+    assert.deepEqual(await old.passes(), [0, 0, 0]);
+    assert.ok(old.get().sync.conflict);
+    assert.equal(old.kairos.items.get(old.item).payload.content, 'newer');
+    await syncPass(old.store, old.kairos, { resolution: { id: old.id, choice: 'keep-local' } });
+    await old.passes(1);
+    assert.deepEqual([old.kairos.items.get(old.item).payload.content, old.get().sync.conflict], ['text', undefined]);
+
+    // The same from an export of 1.10.0, which does not have the ids of the upload.
+    const from = await start({ left: 'cut, refused and undone' }), { event, ...sync } = from.get().sync, id = 'from-export';
+    const other = openStore(repo, { env: { LOCALAPPDATA: join(home, id), XDG_STATE_HOME: join(home, id) } });
+    other.adopt([{ ...from.get(), sync: { ...sync, ...forbidden } }], { keepSync: true });
+    from.kairos.portal(from.item, { content: 'newer' });
+    retryRejected(other);
+    await syncPass(other, from.kairos);
+    assert.ok(other.get(from.id).sync.conflict);
+    assert.equal(from.kairos.items.get(from.item).payload.content, 'newer');
+  });
+
   test('a cleaned session keeps the validation that it has in Kairos', async () => {
     for (const left of ['cut', 'cut and refused']) {
       const { store, kairos, id, item, passes, get } = await start({ session: true, left });
@@ -239,11 +273,11 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
       const uploads = kairos.calls.length;
       await passes();
       assert.deepEqual([kairos.calls.length - uploads, get().sync.state, get().validation_status], [1, 'rejected', 'validated'], label);
-      if (!first) assert.deepEqual([get().sync.validation, get().sync.unsure], ['observed', undefined], 'what Kairos has, to compare with it');
+      if (!first) assert.deepEqual([get().sync.version, get().sync.unsure], [1, true], 'only the version is sure');
       const other = openStore(repo, { env: { LOCALAPPDATA: join(home, `i-${id}`), XDG_STATE_HOME: join(home, `i-${id}`) } }), file = join(home, `${id}.jsonl`);
       writeFileSync(file, exportText(store).text);
       importFile(other, file);
-      assert.deepEqual([other.get(id).sync.evidence, other.get(id).sync.event?.event_id], [get().sync.evidence, get().sync.event.event_id], 'also after an import');
+      assert.deepEqual([other.get(id).sync.evidence, other.get(id).sync.unsure], [get().sync.evidence, get().sync.unsure], 'also after an import');
       kairos.refuses = null;
       assert.equal(retryRejected(store), 1);
       assert.deepEqual(await passes(), [1, 0, 0], label);
