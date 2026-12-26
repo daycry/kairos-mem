@@ -14,6 +14,7 @@ import { capturePrompt } from '../lib/journal/prompt.mjs';
 import { captureEnd } from '../lib/journal/end.mjs';
 import { captureResult } from '../lib/journal/result.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
+import { noteCited } from '../lib/memory/usage.mjs';
 import { startBackgroundSync } from '../lib/background.mjs';
 import { lastAnswer, userText } from './text.mjs';
 
@@ -60,6 +61,7 @@ function journal(env) {
       await safe(() => captureEnd({ session_id: sessionId, reason: 'idle', cwd: directory }, { root: directory, env, runtime: 'opencode', elapsed: () => 0 }));
       const answer = lastAnswer(await lookup(messages));
       await safe(() => captureResult({ session_id: sessionId, last_assistant_message: answer }, { root: directory, env, runtime: 'opencode' }));
+      await safe(() => noteCited({ session_id: sessionId, last_assistant_message: answer }, { root: directory, env }));
       await startBackgroundSync(directory, env);
     },
   };

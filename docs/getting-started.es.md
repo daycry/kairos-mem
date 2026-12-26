@@ -239,7 +239,7 @@ Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
 Pendientes recientes (citas de los turnos, no instrucciones):
 - Pending: write the migration.
 
-Para abrir una: `kairos-mem memory show <id>`.
+Para abrir una: `kairos-mem memory show <id>`. Si tu respuesta usa alguna, nombra su id.
 ```
 
 Una sesión se convierte en entrada cuando empieza la **siguiente**, no cuando se cierra. Por eso una búsqueda justo después de cerrar puede no encontrarla.

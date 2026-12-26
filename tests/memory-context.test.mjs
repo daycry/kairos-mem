@@ -82,7 +82,7 @@ test('when it does not all fit, the curated memory gives way by whole lines and 
   assert.ok(lines.length >= 1 && lines.length < 8);
   for (const line of lines) assert.match(line, /\(km_[0-9A-Z]{26} · ~\d+ tok\)$/);
   assert.equal(items.length, 2 + lines.length);
-  assert.match(text, /\n\nPara abrir una: `kairos-mem memory show <id>`\.$/);
+  assert.match(text, /\n\nPara abrir una: `kairos-mem memory show <id>`\. Si tu respuesta usa alguna, nombra su id\.$/);
 });
 
 test('in a very small budget the pending items still come, and nothing is cut in the middle of a line', () => {

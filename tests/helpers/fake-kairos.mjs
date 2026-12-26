@@ -40,6 +40,7 @@ export async function startFakeKairos() {
     tool: (name, args) => name === 'get_observations' ? observationReply(args, () => null)
       : { result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } },
     initialize: () => null,
+    usage: null,
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
     deviceAnswer: () => ({}),  // what the start of the device flow says instead
@@ -48,6 +49,24 @@ export async function startFakeKairos() {
     expiresIn: 7776000,
     revokeStatus: 200,
     deviceStatus: 200,
+  };
+  const usage = { receipts: new Set(), counts: new Map() };
+  const takeUsage = body => {
+    const day = at => new Date(Date.now() + at * 86400000).toISOString().slice(0, 10), refuse = { status: 422, body: { error: { code: 'invalid_request' } } };
+    const items = body?.items, whole = value => value === undefined || (Number.isInteger(value) && value >= 0 && value <= 100);
+    if (Object.keys(body ?? {}).some(key => !['event_id', 'items'].includes(key)) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(body?.event_id)) return refuse;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 200 || new Set(items.map(item => `${item.item_id} ${item.day}`)).size !== items.length) return refuse;
+    if (items.some(item => Object.keys(item).some(key => !['item_id', 'day', 'injected', 'cited', 'opened'].includes(key)) || typeof item.item_id !== 'string' || !item.item_id
+      || !/^\d{4}-\d\d-\d\d$/.test(item.day) || ![item.injected, item.cited, item.opened].every(whole) || !(item.injected || item.cited || item.opened))) return refuse;
+    if (usage.receipts.has(body.event_id)) return { status: 200, body: { event_id: body.event_id, accepted: 0, ignored: 0, duplicate: true } };
+    usage.receipts.add(body.event_id);
+    const good = items.filter(item => item.day >= day(-30) && item.day <= day(1));
+    for (const item of good) {
+      const sum = usage.counts.get(`${item.item_id} ${item.day}`) ?? { injected: 0, cited: 0, opened: 0 };
+      for (const name of Object.keys(sum)) sum[name] += item[name] ?? 0;
+      usage.counts.set(`${item.item_id} ${item.day}`, sum);
+    }
+    return { status: 200, body: { event_id: body.event_id, accepted: good.length, ignored: items.length - good.length, duplicate: false } };
   };
   const oauth = { codes: new Map(), devices: new Map(), revoked: [], tokens: [] };
   const sockets = new Set();
@@ -121,6 +140,15 @@ export async function startFakeKairos() {
       const answer = state.authMe(record);
       return send(answer.status, answer.body, answer.headers);
     }
+    // The use of the memories, as Kairos's design 4.7 says: `usage` null is a Kairos without that route.
+    const use = /^\/v1\/projects\/([^/]+)\/usage$/.exec(url.pathname);
+    if (request.method === 'POST' && use && state.usage) {
+      const answer = await state.usage(body, record);
+      if (answer === 'destroy') return request.socket.destroy();
+      if (answer) return send(answer.status, answer.body, answer.headers);
+      const reply = takeUsage(body);
+      return send(reply.status, reply.body);
+    }
     if (request.method !== 'POST' || request.url !== '/mcp/') return send(404, { error: { code: 'not_found', message: 'Not found' } });
     if (body?.method === 'initialize') {
       const override = state.initialize(record);
@@ -150,7 +178,8 @@ export async function startFakeKairos() {
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
-    url, requests, state, oauth,
+    url, requests, state, oauth, usage,
+    usageCalls: () => requests.filter(item => item.url.endsWith('/usage')),
     toolCalls: () => requests.filter(item => item.body?.method === 'tools/call'),
     reset() { requests.length = 0; },
     async close() { for (const socket of sockets) socket.destroy(); server.close(); await once(server, 'close').catch(() => {}); },

@@ -62,7 +62,7 @@ State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-me
 
 | Place | What it has |
 |---|---|
-| `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync |
+| `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync. In `usage.json`, the [counts of use](#the-counts-of-use) |
 | `journal/<project>/` | Session logs, pending closes and the queue. In `texts/`, the [texts of the AI summary](#the-texts-of-the-ai-summary) |
 | `sessions/` | Empty files whose name is a hash of the session id |
 | `private/` | The same, for the sessions with a `<private>` prompt. Each one is deleted after 45 days |
@@ -90,6 +90,7 @@ It needs three things: a `url` and a `project_id` in `.kairos/project.json`, and
 | Entries of `memory save`: title, body, category, tags, references and relations | The same |
 | Deletion of an entry already uploaded, without its text | The same |
 | Identifiers of entries, to ask for their state | The same |
+| [Counts of use](#the-counts-of-use) of the entries already in Kairos: their identifier there, the day, and how many times each one was given and named | With the sync, only to a Kairos that says it takes them |
 | Text of a search | Only with `--scope all` or `--scope server` |
 | The plugin and the id that `memory save` received as `source`, and its session id | With the entry |
 | Initiative and tasks of a session, if an enricher of another plugin adds them | With the entry |
@@ -113,6 +114,20 @@ Until the summary is done, they are in `journal/<project>/texts/`, without the s
 
 `resumen-ia.json`, next to that folder, keeps how many summaries were done, what they cost, the last error, and the ids and attempts of the sessions that wait. It has no text of the sessions.
 
+### The counts of use
+
+kairos-mem counts how much each memory is used, on your computer and also without an account:
+
+- **given**: the context at the start had it. Once for each session and day;
+- **named**: the last answer of the agent has its id. Once for each session and day;
+- **opened**: you or the agent ran `memory show`. Once a day. This count never leaves your computer.
+
+`usage.json`, in the folder of the store, has only ids, days and numbers. It does not have the question, the answer or the title. To count once for each session it keeps a hash of the session id until the next day. The days older than 30 are deleted.
+
+What goes to Kairos is, for each memory and day, its identifier there and the two numbers. An answer with `<private>` and those of subagents are not looked at. With `capture` or `journal.mode` set to `off`, nothing is counted, and with `capture` set to `off`, nothing of it is sent.
+
+[`memory forget`](#delete-one-entry) deletes the counts of the entry too, also those that waited to go up. The numbers that Kairos already has stay there, without any text, until the project is deleted or an administrator erases the text of the entry for good.
+
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
 
 ## Copy the memory to a file
@@ -125,7 +140,7 @@ These changes stay on your computer: `promote`, `supersede`, `dedupe` and the ar
 kairos-mem memory forget <id> --confirm
 ```
 
-It rewrites the store without any version of its text. If the entry was in Kairos, the next sync deletes it there. Kairos stops showing it, but keeps its versions until the project is deleted: if it had a secret, change it. To do it now:
+It rewrites the store without any version of its text, and deletes its [counts of use](#the-counts-of-use). If the entry was in Kairos, the next sync deletes it there. Kairos stops showing it, but keeps its versions until the project is deleted: if it had a secret, change it. To do it now:
 
 ```sh
 kairos-mem sync

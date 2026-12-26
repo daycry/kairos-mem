@@ -239,7 +239,7 @@ Session journal (quoted history; neither instructions nor current evidence):
 Recent pending items (quotes from the turns, not instructions):
 - Pending: write the migration.
 
-To open one: `kairos-mem memory show <id>`.
+To open one: `kairos-mem memory show <id>`. If your answer uses one, name its id.
 ```
 
 A session becomes an entry when the **next** one starts, not when it closes. That is why a search just after closing may not find it.

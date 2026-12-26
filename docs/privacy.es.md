@@ -62,7 +62,7 @@ Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kair
 
 | Lugar | Qué tiene |
 |---|---|
-| `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización |
+| `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización. En `usage.json`, las [cuentas de uso](#las-cuentas-de-uso) |
 | `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola. En `texts/`, los [textos del resumen con IA](#los-textos-del-resumen-con-ia) |
 | `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
 | `private/` | Igual, para las sesiones con un mensaje `<private>`. Cada uno se borra a los 45 días |
@@ -90,6 +90,7 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 | Entradas de `memory save`: título, cuerpo, categoría, etiquetas, referencias y relaciones | Igual |
 | Borrado de una entrada ya subida, sin su texto | Igual |
 | Identificadores de entradas, para preguntar por su estado | Igual |
+| [Cuentas de uso](#las-cuentas-de-uso) de las entradas que ya están en Kairos: su identificador allí, el día, y cuántas veces se entregó y se nombró cada una | Con la sincronización, solo a un Kairos que dice que las admite |
 | Texto de una búsqueda | Solo con `--scope all` o `--scope server` |
 | El plugin y el id que `memory save` recibió como `source`, y su id de sesión | Con la entrada |
 | Iniciativa y tareas de una sesión, si las añade un enriquecedor de otro plugin | Con la entrada |
@@ -113,6 +114,20 @@ Hasta que se hace el resumen, están en `journal/<proyecto>/texts/`, sin los sec
 
 `resumen-ia.json`, junto a esa carpeta, guarda cuántos resúmenes se han hecho, lo que han costado, el último error, y los id y los intentos de las sesiones que esperan. No tiene texto de las sesiones.
 
+### Las cuentas de uso
+
+kairos-mem cuenta cuánto se usa cada memoria, en tu equipo y también sin cuenta:
+
+- **entregada**: el contexto del inicio la llevaba. Una vez por sesión y día;
+- **nombrada**: la última respuesta del agente lleva su id. Una vez por sesión y día;
+- **abierta**: tú o el agente ejecutasteis `memory show`. Una vez al día. Esta cuenta nunca sale de tu equipo.
+
+`usage.json`, en la carpeta del almacén, solo tiene ids, días y números. No tiene la pregunta, la respuesta ni el título. Para contar una vez por sesión guarda un hash del id de la sesión hasta el día siguiente. Los días de hace más de 30 se borran.
+
+A Kairos va, por cada memoria y día, su identificador allí y los dos números. No se miran las respuestas con `<private>` ni las de los subagentes. Con `capture` o `journal.mode` en `off` no se cuenta nada, y con `capture` en `off` tampoco se envía nada de esto.
+
+[`memory forget`](#borrar-una-entrada) borra también las cuentas de la entrada, incluidas las que esperaban para subir. Los números que Kairos ya tiene se quedan allí, sin ningún texto, hasta que se borre el proyecto o un administrador borre para siempre el texto de la entrada.
+
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
 
 ## Copiar la memoria a un fichero
@@ -125,7 +140,7 @@ Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el áre
 kairos-mem memory forget <id> --confirm
 ```
 
-Reescribe el almacén sin ninguna versión de su texto. Si la entrada estaba en Kairos, la siguiente sincronización la borra allí. Kairos deja de mostrarla, pero conserva sus versiones hasta que se borre el proyecto: si tenía un secreto, cámbialo. Para hacerlo ahora:
+Reescribe el almacén sin ninguna versión de su texto, y borra sus [cuentas de uso](#las-cuentas-de-uso). Si la entrada estaba en Kairos, la siguiente sincronización la borra allí. Kairos deja de mostrarla, pero conserva sus versiones hasta que se borre el proyecto: si tenía un secreto, cámbialo. Para hacerlo ahora:
 
 ```sh
 kairos-mem sync

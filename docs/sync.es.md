@@ -120,6 +120,15 @@ kairos-mem sync
 - **Termina con el código de salida 0 aunque `stopped` o `pending` tengan algo.** En un script, mira esos campos.
 - Una sincronización manual espera hasta 10 segundos a otra en segundo plano. Si esa no termina, responde `transient` (código de salida 5). Un cerrojo que lleva 5 minutos sin renovarse se toma. Uno dañado es un error que nombra la ruta: bórrala e inténtalo otra vez.
 
+### Las cuentas de uso
+
+Después de las entradas, la sincronización envía cuántas veces se entregó cada memoria al agente y cuántas se nombró en una respuesta ([qué se cuenta](privacy.es.md#las-cuentas-de-uso)). Solo las recibe un Kairos que dice que las admite; todavía no lo hace ninguna versión publicada. Con cualquier otro, las cuentas se quedan en tu equipo.
+
+- No tienen un campo en la salida de `sync`, y un fallo ahí no detiene la sincronización. Las cuentas esperan a la pasada siguiente, y una repetición no se cuenta dos veces.
+- Gastan una escritura de tu cuota diaria en Kairos por cada 200 memorias.
+- Si se actualiza Kairos, kairos-mem se entera solo: mientras haya cuentas que enviar, pregunta una vez al día como mucho. `kairos-mem doctor --online` pregunta ahora.
+- Si Kairos rechaza un lote por no ser válido, no se vuelve a enviar, y `doctor` lo dice.
+
 ### Qué vuelve del portal
 
 Si el servidor lo admite, la sincronización trae la validación, la sustitución y el borrado de las entradas que subiste. Una entrada borrada en el portal deja de aparecer en el contexto y en las búsquedas. El contenido editado en el portal solo sustituye al tuyo cuando resuelves un conflicto con `take-remote`. Las entradas de otros equipos no se descargan: búscalas con `--scope all`.

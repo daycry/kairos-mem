@@ -124,7 +124,7 @@ It is an index. The line of each session and of each validated memory says its s
 - [decision · rule · 2026-12-20] Dates are always in UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~90 tok)
 ```
 
-`kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 4 characters that `memory show` prints.
+`kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 4 characters that `memory show` prints. The last line asks the agent to name the id of the memory that its answer uses, which lets kairos-mem [count its use](privacy.md#the-counts-of-use).
 
 | Client | After `/clear` or a new conversation | After a compaction |
 |---|---|---|

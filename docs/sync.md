@@ -120,6 +120,15 @@ kairos-mem sync
 - **It ends with exit code 0 even if `stopped` or `pending` have something.** In a script, look at those fields.
 - A manual sync waits up to 10 seconds for one in the background. If it does not finish, it answers `transient` (exit code 5). A lock that was not renewed for 5 minutes is taken over. A damaged one is an error that names the path: delete it and try again.
 
+### The counts of use
+
+After the entries, the sync sends how many times each memory was given to the agent and named in an answer ([what is counted](privacy.md#the-counts-of-use)). Only a Kairos that says it takes them gets them; no released version does yet. With any other, the counts stay on your computer.
+
+- They have no field in the output of `sync`, and a failure there does not stop the sync. The counts wait for the next pass, and a repeat is not counted twice.
+- They spend one write of your daily quota in Kairos for every 200 memories.
+- If Kairos was updated, kairos-mem finds out by itself: while there are counts to send, it asks once a day at most. `kairos-mem doctor --online` asks now.
+- If Kairos refuses a batch as not valid, it is not sent again, and `doctor` says it.
+
 ### What comes back from the portal
 
 If the server supports it, the sync brings the validation, replacement and deletion of the entries you uploaded. An entry deleted in the portal stops appearing in the context and in the searches. The content edited in the portal only replaces yours when you resolve a conflict with `take-remote`. Entries of other computers are not downloaded: search for them with `--scope all`.
