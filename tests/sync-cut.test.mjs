@@ -1,13 +1,14 @@
 // An upload that was cut, then exported and imported on another computer. In its own file: it makes
 // many passes, and the connections of the other sync tests would expire meanwhile.
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { observationReply } from './helpers/fake-kairos.mjs';
-import { openStore } from '../lib/store.mjs';
-import { pendingEntries, syncPass } from '../lib/memory/sync.mjs';
+import { eventIds, openStore } from '../lib/store.mjs';
+import { validate } from '../lib/memory/curation.mjs';
+import { eventOf, pendingEntries, retryRejected, syncPass, syncStatus } from '../lib/memory/sync.mjs';
 
 const home = mkdtempSync(join(tmpdir(), 'kairos-mem-sync-cut-')), repo = join(home, 'repo');
 mkdirSync(join(repo, '.git'), { recursive: true }); mkdirSync(join(repo, '.kairos'));
@@ -48,4 +49,102 @@ test('an entry whose upload was cut syncs after an import, without conflicts, in
     assert.deepEqual([[...remote.items.values()].map(event => event.payload.content), sync.state, sync.conflict, pendingEntries(other).length],
       [[mine.get(entry.id).body], 'synced', undefined, 0], label);
   }
+});
+
+describe('what a version up to 1.10.0 left when it sent a validated entry without evidence', () => {
+  // Kairos in the order of its checks: the permission, the evidence and the version.
+  const fake = () => {
+    const events = new Map(), items = new Map(), calls = [];
+    return { events, items, calls, refuses: null, cut: false, projectId: 'my-project', observationState: true, requiresStateCheck: true, readGrantedAt: new Date().toISOString(), scrub: value => value,
+      portal(id, changes) { const event = items.get(id); items.set(id, { ...event, version: event.version + 1, payload: { ...event.payload, ...changes } }); },
+      async callTool(name, args) {
+        if (name === 'event_status') return { structuredContent: { found: false } };
+        if (name === 'get_observations') return observationReply(args, id => items.has(id) ? { state: 'live', version: items.get(id).version, validation_status: items.get(id).payload.validation_status, superseded_by: null } : null,
+          { items: args.ids.filter(id => items.has(id)).map(id => ({ id, title: items.get(id).payload.title, content: items.get(id).payload.content })) }).result;
+        const { event } = args, { payload } = event, refuse = code => ({ isError: true, _meta: { 'kairos/code': code }, content: [{ type: 'text', text: code }] });
+        if (this.cut) throw Object.assign(new Error('cut'), { code: 'uncertain' });
+        calls.push(event);
+        if (payload.validation_status === 'validated' && this.refuses) return refuse(this.refuses);
+        if (payload.validation_status === 'validated' && !payload.evidence?.length) return refuse('evidence_required');
+        if (events.has(event.event_id) || event.version !== (items.get(event.item_id)?.version ?? 0) + 1) return refuse('conflict');
+        events.set(event.event_id, event); items.set(event.item_id, event);
+        return { structuredContent: { receipt: { status: 'accepted' } } };
+      } };
+  };
+  let count = 0;
+  // An entry, in Kairos at version 1 or not, that was validated here and whose upload failed as `left` says.
+  const start = async ({ first, body = 'text', left }) => {
+    const id = `old-${count++}`, store = openStore(repo, { env: { LOCALAPPDATA: join(home, id), XDG_STATE_HOME: join(home, id) } }), kairos = fake();
+    const { entry } = store.put({ kind: 'note', title: 't', body, source: { plugin: 'q', id } });
+    if (!first) await syncPass(store, kairos);
+    validate(store, entry.id);
+    const now = store.get(entry.id), before = now.sync, version = first ? 1 : 2, { key, event } = eventOf(now, { projectId: 'my-project', version });
+    delete event.payload.evidence;
+    const cut = { state: 'uncertain', key, event, item_id: event.item_id, version: before.version, hash: now.hash, validation: 'validated' };
+    const refused = { state: 'rejected', http_status: null, reason: 'Validation requires evidence', server_code: 'evidence_required', rejected_at: now.updated_at };
+    store.patch(entry.id, { sync: { refused: { ...before, ...refused }, cut, 'cut and refused': { ...cut, event: eventIds(event), ...refused } }[left] });
+    const passes = async (n = 3) => { const sent = []; for (let i = 0; i < n; i++) sent.push((await syncPass(store, kairos)).sent); return sent; };
+    return { store, kairos, id: entry.id, item: event.item_id, passes, get: () => store.get(entry.id) };
+  };
+
+  for (const first of [true, false]) for (const left of ['refused', 'cut', 'cut and refused']) {
+    test(`it goes up once, with its evidence: ${left}, ${first ? 'never uploaded' : 'already in Kairos'}`, async () => {
+      const { store, kairos, item, passes, get } = await start({ first, left }), { rejected, pending, unknown } = syncStatus(store);
+      assert.deepEqual({ rejected, pending, unknown }, { rejected: 0, pending: 1, unknown: 0 }, 'it waits for the next sync, not for the user');
+      assert.deepEqual(await passes(), [1, 0, 0]);
+      const { version, payload } = kairos.items.get(item);
+      assert.deepEqual([version, payload.validation_status, payload.evidence], [first ? 1 : 2, 'validated', ['Validated in kairos-mem']]);
+      assert.deepEqual([get().validation_status, get().sync.state, get().sync.reason, pendingEntries(store).length], ['validated', 'synced', undefined, 0]);
+    });
+  }
+
+  test('nothing goes up if the user takes the validation back, also if someone validates it in the portal then', async () => {
+    for (const portal of [true, false]) {
+      const { store, kairos, id, item, passes, get } = await start({ left: 'refused' });
+      validate(store, id, 'observed');
+      if (portal) kairos.portal(item, { validation_status: 'validated', evidence: ['Checked by a person'] });
+      const uploads = kairos.calls.length;
+      await passes();
+      assert.deepEqual([kairos.calls.length - uploads, get().sync.state, get().validation_status, kairos.items.get(item).version], [0, 'synced', portal ? 'validated' : 'observed', portal ? 2 : 1]);
+    }
+  });
+
+  test('one that changed in Kairos after the cut is for the user to decide, and keeps its text', async () => {
+    const { kairos, item, passes, get } = await start({ left: 'cut' });
+    kairos.portal(item, { content: 'of another person' });
+    await passes();
+    assert.ok(get().sync.conflict);
+    assert.deepEqual([get().body, get().validation_status, kairos.items.get(item).payload.content], ['text', 'validated', 'of another person']);
+  });
+
+  test('a cleaned one is tried once more, and says that the validation comes from before', async () => {
+    for (const refuses of [null, 'forbidden']) {
+      const { store, kairos, id, item, passes, get } = await start({ left: 'refused' });
+      await passes(1);
+      store.patch(id, { sync: { ...get().sync, remote_secret: 'refused' } });
+      kairos.refuses = refuses;
+      const uploads = kairos.calls.length;
+      await passes();
+      assert.deepEqual([kairos.calls.length - uploads, get().sync.remote_secret], refuses ? [1, 'refused'] : [1, undefined]);
+      assert.deepEqual(kairos.calls.at(-1).payload.evidence, ['Already validated in version 2 of this entry']);
+      if (!refuses) assert.equal(kairos.items.get(item).version, 3);
+    }
+  });
+
+  test('one refused with its evidence waits for the user, whatever the reason, and loses nothing', async () => {
+    for (const refuses of ['evidence_required', 'forbidden']) for (const first of [true, false]) {
+      const label = `${refuses} ${first}`, { store, kairos, id, item, passes, get } = await start({ first, left: 'refused' });
+      Object.assign(kairos, { cut: true, refuses });
+      await passes(1);
+      assert.equal(get().sync.state, 'uncertain', label);
+      kairos.cut = false;
+      const uploads = kairos.calls.length;
+      await passes();
+      assert.deepEqual([kairos.calls.length - uploads, get().sync.state, get().validation_status], [1, 'rejected', 'validated'], label);
+      kairos.refuses = null;
+      assert.equal(retryRejected(store), 1);
+      assert.deepEqual(await passes(), [1, 0, 0], label);
+      assert.deepEqual([kairos.items.get(item).payload.validation_status, store.get(id).validation_status, get().sync.state], ['validated', 'validated', 'synced'], label);
+    }
+  });
 });

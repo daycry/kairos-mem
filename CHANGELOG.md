@@ -4,7 +4,7 @@
 
 ## 1.10.1
 
-- Fixed: Kairos refused every memory that you marked with `memory validate`, because it went up without the evidence that Kairos asks for. It now goes up with where and when it was validated. The ones that were refused for this go up on the next sync, on their own. Your session or key needs the `validate` permission in the project; `kairos-mem doctor` now says so when it is missing.
+- Fixed: Kairos refused every memory that you marked with `memory validate`, because it went up without the evidence that Kairos asks for. It now goes up with it. The ones that were refused for this go up on the next sync, on their own, also if their upload was cut. Your session or key needs the `validate` permission in the project; if it is missing, `kairos-mem doctor` says so.
 
 ## 1.10.0
 
