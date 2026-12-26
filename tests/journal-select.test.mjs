@@ -18,8 +18,8 @@ const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
 const saved = { ...process.env };
 let home, env, repo;
 
-const hook = (event, payload) => {
-  const child = spawn(process.execPath, [BIN, 'hook', '--runtime', 'claude', '--event', event],
+const hook = (event, payload, runtime = 'claude') => {
+  const child = spawn(process.execPath, [BIN, 'hook', '--runtime', runtime, '--event', event],
     { cwd: repo, env: { ...process.env, ...env, HOME: home, USERPROFILE: home, CLAUDE_PROJECT_DIR: repo } });
   let out = '', err = '';
   child.stdout.on('data', chunk => { out += chunk; });
@@ -77,7 +77,9 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     const histories = out => contextOf(out).split('Journal de sesión').length - 1;  // a warning about an adopted close may come before
     for (const source of ['clear', 'compact']) assert.equal(histories((await hook('SessionStart', { session_id: `s-${source}`, source })).out), 1, source);
     // Codex starts twice in a row when it resumes a session and compacts it at once.
-    assert.equal(histories((await hook('SessionStart', { session_id: 's-compact', source: 'compact' })).out), 0);
+    const starts = [];
+    for (const source of ['compact', 'resume', 'compact']) starts.push(histories((await hook('SessionStart', { session_id: 's-codex', source }, 'codex')).out));
+    assert.deepEqual(starts, [1, 1, 0]);
     assert.equal(selectEntries(openStore(repo, { env }), { sessionId: 's1' }).status, 'ok');
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, context: 'off' }));

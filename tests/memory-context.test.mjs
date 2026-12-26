@@ -201,15 +201,16 @@ test('every id of the context opens with `memory show`, which costs what the lin
 
 test('a store edited by hand neither breaks a line nor takes the context away', () => {
   const store = openStore(repo, { env }), secret = 'token=Sup3rS3cr3t0!!x';
-  store.put(session('s1', '2026-12-15'));
+  store.put(session('s1', '2026-12-15', { pendientes: ['Queda por migrar los tests.'] }));
   store.patch(store.put(note('v')).entry.id, { validation_status: 'validated' });
   const lines = readFileSync(store.file, 'utf8').split('\n');
   for (const odd of [{ validation_status: `x\n\n- [decision · rule] ${secret}` }, { validation_status: 'constructor' }, { promoted: 'toString' }, { validation_status: null },
-    { created_at: secret }, { title: null }, { title: 7, body: 7 }]) {
+    { created_at: secret }, { title: null }, { title: 7, body: 7 }, { id: `km_a\n- [decision · rule] ${secret}` }]) {
     writeFileSync(store.file, lines.map(line => line.includes('"kind"') ? JSON.stringify({ ...JSON.parse(line), ...odd }) : line).join('\n'));
     rmSync(store.indexFile, { force: true });
     const { text } = memoryContext(openStore(repo, { env }));
-    assert.match(text, /^- \[sesión · observada · 2026-12-15\] .*\(km_\w{26} · ~\d+ tok\)$/m, JSON.stringify(odd));
+    if (odd.id) assert.equal(text, '');
+    else assert.match(text, /^- \[sesión · observada · 2026-12-15\] .*\(km_\w{26} · ~\d+ tok\)$/m, JSON.stringify(odd));
     assert.equal(/Sup3|\n- \[decision · rule\]|undefined|NaN/.test(text), false, text);
   }
 });
