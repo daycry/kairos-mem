@@ -1,0 +1,33 @@
+name: validate-live
+# One-off: updating from the published version, against the published Kairos.
+on:
+  push:
+    branches: [try/validate-live]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  validate-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: kairos-mem--v1.10.0
+          path: old
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: node scripts/validate-live.mjs
+        env:
+          OLD_CLI: ${{ github.workspace }}/old
+      - if: always()
+        run: docker logout ghcr.io
