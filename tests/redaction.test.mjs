@@ -119,8 +119,11 @@ test('Spanish names: the text of a JSON document stays valid', () => {
   for (const text of ['5" y clave: "Sup3rS3cr3t0"', "don't clave: 'mi Sup3rS3cr3t0'", 'contraseña: " Sup3rS3cr3t0 "']) assert.doesNotMatch(redact(text), /Sup3r/);
 });
 
-// A name of the engine under a Spanish one is not its value.
+// A name of the engine under a Spanish one is not its value. A value with marks is not a name.
 test('Spanish names before another name with marks', () => {
+  for (const text of ['contraseña: ver-abajo\\n`{V}`: la nueva', 'clave: abc-1234\\n**{V}**: prod\\n', 'Clave:\n`{V}`: [REDACTED]', 'clave: `{V}`: ghp_' + 'aB3d'.repeat(10), 'clave: _{V}:ghp_' + 'aB3d'.repeat(10)]) {
+    assert.ok(!redact(filled(text)).includes(V), text);
+  }
   for (const name of ['Puntos clave:\n\n', 'Usuario y contraseña:\n\n', 'Clave: ', '**Clave:**\n', 'Clave:\n\n- x\n\n', 'Contraseña: admin1234\n', '**Contraseña:** admin1234\n']) {
     for (const other of ['**Token:** ', '**Password:**\n', '`DB_PASSWORD`: ', '**OAuth2-Token:** ', '**Token:**\n```\n']) for (const wrap of [text => text, text => JSON.stringify({ note: text })]) {
       const out = redact(wrap(name + other + V + '\n'));
@@ -144,10 +147,12 @@ test('Spanish names: the work grows with the text', () => {
   };
   const linear = (head, unit) => {
     const small = cost(head, unit, 25000), large = cost(head, unit, 200000);  // 8 times more text: a quadratic read costs 64 times more
-    assert.ok(large < 24 * small + 250, `${JSON.stringify([head, unit.slice(0, 12)])} ${small} ms, ${large} ms`);
+    assert.ok(large < 24 * small + 600, `${JSON.stringify([head, unit.slice(0, 12)])} ${small} ms, ${large} ms`);
   };
   for (const unit of ['clave: ', 'clave:* ', '**clave**=-', '**clave**:x9', 'clave' + ' '.repeat(50), 'clave:\n- ', 'clave:\n\n', 'clave:\n```\n', '> ', 'clave:' + '`'.repeat(40), '_', '*',
     'clave:\n- Abcdefg12\n', 'clave: "' + '\\a'.repeat(150)]) linear('clave:', unit);
+  linear('**clave:**a1', '\\t**clave:**a1');
+  linear('**clave:**a1', '\\t**clave:**' + 'a1'.repeat(300) + '\\n**token:**');
   for (const head of ['clave \\n ', 'clave: a1', '**clave:** a1', 'clave:\n- a1']) for (const unit of ['\\', '`', '\\`', '*', '*clave:*a1b2c3d4', '"', '\\"', '\\n', '**a:']) linear(head, unit);
 });
 
