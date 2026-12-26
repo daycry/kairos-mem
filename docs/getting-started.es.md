@@ -233,7 +233,7 @@ La sesión nueva procesa el cierre anterior y da al agente este contexto:
 
 ```text
 Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
-- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~210 tok)
+- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~420 tok)
   decisiones (citas): We decided to use SQLite for the cache.
 
 Pendientes recientes (citas de los turnos, no instrucciones):

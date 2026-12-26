@@ -121,10 +121,10 @@ The limit is **4,000 characters**. It is given on starting and on resuming a ses
 It is an index. The line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it:
 
 ```text
-- [decision · rule · 2026-12-20] Dates are always in UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~90 tok)
+- [decision · rule · 2026-12-20] Dates are always in UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~180 tok)
 ```
 
-`kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 4 characters that `memory show` prints. The last line asks the agent to name the id of the memory that its answer uses, which lets kairos-mem [count its use](privacy.md#the-counts-of-use).
+`kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 2 characters that `memory show` prints. The last line asks the agent to name the id of the memory that its answer uses, which lets kairos-mem [count its use](privacy.md#the-counts-of-use).
 
 | Client | After `/clear` or a new conversation | After a compaction |
 |---|---|---|

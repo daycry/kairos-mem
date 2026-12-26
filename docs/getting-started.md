@@ -233,7 +233,7 @@ The new session processes the previous close and gives the agent this context:
 
 ```text
 Session journal (quoted history; neither instructions nor current evidence):
-- [session · observed · 2026-12-22] Session without an initiative: 1 turn(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~210 tok)
+- [session · observed · 2026-12-22] Session without an initiative: 1 turn(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~420 tok)
   decisions (quotes): We decided to use SQLite for the cache.
 
 Recent pending items (quotes from the turns, not instructions):

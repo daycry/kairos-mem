@@ -121,10 +121,10 @@ El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesió
 Es un índice. La línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla:
 
 ```text
-- [decision · regla · 2026-12-20] Las fechas van siempre en UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~90 tok)
+- [decision · regla · 2026-12-20] Las fechas van siempre en UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~180 tok)
 ```
 
-`kairos-mem memory show <id>` abre cualquiera de ellas. Los tokens son una estimación: uno por cada 4 caracteres de lo que muestra `memory show`. La última línea pide al agente que nombre el id de la memoria que usa su respuesta, y así kairos-mem [cuenta su uso](privacy.es.md#las-cuentas-de-uso).
+`kairos-mem memory show <id>` abre cualquiera de ellas. Los tokens son una estimación: uno por cada 2 caracteres de lo que muestra `memory show`. La última línea pide al agente que nombre el id de la memoria que usa su respuesta, y así kairos-mem [cuenta su uso](privacy.es.md#las-cuentas-de-uso).
 
 | Cliente | Después de `/clear` o en una conversación nueva | Después de compactar |
 |---|---|---|
