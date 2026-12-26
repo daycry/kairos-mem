@@ -1,0 +1,7 @@
+{
+  "command": ["call", "search", "--json", "--expect-resource", "https://other.example.com"],
+  "stdin": { "query": "retry policy" },
+  "schema": "error",
+  "exit": 4,
+  "stdout": { "error": { "code": "resource_mismatch", "message": "the project is bound to another Kairos instance than --expect-resource; nothing was sent" } }
+}

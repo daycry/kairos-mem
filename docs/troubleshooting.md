@@ -183,7 +183,7 @@ They are here in English; `doctor` writes them in [your language](configuration.
 | `cannot read the stored token (CODE); …` | Permissions of the folder | Check `~/.kairos/tokens` and log in |
 | `KAIROS_MEM_TOKEN and KAIROS_MEM_RESOURCE go together` | Only one of the two variables is set | Set both, or neither |
 | `KAIROS_MEM_RESOURCE is not an http(s) URL` | Wrong address | Fix it |
-| `KAIROS_MEM_RESOURCE is A, not B; nothing was sent` | The credential is for another server | Use the one of the project |
+| `KAIROS_MEM_RESOURCE is not the Kairos instance of the project; nothing was sent` | The credential is for another server | Use the one of the project |
 
 ### Sync
 

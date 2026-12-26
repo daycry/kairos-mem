@@ -254,6 +254,49 @@ describe('call', () => {
     assert.equal(kairos.requests.length, 0);
   });
 
+  test('--expect-resource sends the call only to that instance', async () => {
+    bind(project); await login();
+    for (const same of [kairos.url, `${kairos.url}/`, `${kairos.url.replace('http:', 'HTTP:')}/?q=1#f`]) {
+      expectOK(await cli(['call', 'search', '--json', '--project', 'my-project', '--expect-resource', same], { stdin: search }), 'call-result');
+    }
+    kairos.requests.length = 0;
+    for (const other of ['https://other.example.com', `${kairos.url}/other`, kairos.url.replace('http:', 'https:')]) {
+      const { message } = expectError(await cli(['call', 'search', '--json', '--expect-resource', other], { stdin: search }), 'resource_mismatch');
+      assert.doesNotMatch(message, /:\/\//, 'the message names no address');
+    }
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('--expect-resource is compared before the session, and with no binding it is a mismatch', async () => {
+    const args = ['call', 'search', '--json', '--expect-resource', 'https://other.example.com'];
+    expectError(await cli(args, { stdin: search }), 'resource_mismatch');
+    bind(project);
+    expectError(await cli(args, { stdin: search }), 'resource_mismatch');
+    await login({ expires_at: EARLIER });
+    expectError(await cli(args, { stdin: search }), 'resource_mismatch');
+    // Neither do the variables of CI count before the binding, whole or half set.
+    for (const env of [{ KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: 'https://other.example.com' }, { KAIROS_MEM_TOKEN: TOKEN }]) {
+      const { message } = expectError(await cli(args, { stdin: search, env }), 'resource_mismatch');
+      assert.match(message, /--expect-resource/);
+    }
+    const { message } = expectError(await cli(['call', 'search', '--json', '--expect-resource', kairos.url],
+      { stdin: search, env: { KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: 'https://other.example.com' } }), 'resource_mismatch');
+    assert.doesNotMatch(message, /:\/\//, 'the message names no address');
+    assert.equal(kairos.requests.length, 0);
+  });
+
+  test('an empty or invalid --expect-resource is usage (64), never a call without the option', async () => {
+    bind(project); await login();
+    for (const value of [['--expect-resource', ''], ['--expect-resource='], ['--expect-resource', ' '], ['--expect-resource', 'kairos.example.com'],
+      ['--expect-resource', 'ftp://kairos.example.com'], ['--expect-resource', 'https://user:pass@kairos.example.com'], ['--expect-resource']]) {
+      const { message } = expectError(await cli(['call', 'search', '--json', ...value], { stdin: search }), 'usage');
+      assert.doesNotMatch(message, /pass/, 'the message does not repeat the value');
+    }
+    // An unquoted empty variable leaves the option without its value.
+    expectError(await cli(['call', 'search', '--expect-resource', '--json'], { stdin: search }), 'usage');
+    assert.equal(kairos.requests.length, 0);
+  });
+
   test('no binding sends nothing (4)', async () => {
     await login();
     expectError(await cli(['call', 'search', '--json'], { stdin: search }), 'resource_mismatch');

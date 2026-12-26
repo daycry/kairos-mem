@@ -568,6 +568,7 @@ Calls a tool of Kairos. It needs `--json`, a linked project and a session. The a
 | Option | What it does |
 |---|---|
 | `--project ID` | Fails without sending anything if it is not the linked project |
+| `--expect-resource URL` | Fails without sending anything if the project is linked to another Kairos. From 1.10.0 |
 | `--timeout-ms N` | Total time, from 1 to 600000. By default, 30000 |
 | `--root DIR` | Project |
 

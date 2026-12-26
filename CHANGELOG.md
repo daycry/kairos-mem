@@ -2,6 +2,10 @@
 
 # Changelog
 
+## Unreleased
+
+- `kairos-mem call --expect-resource URL`, for other plugins: the call is only sent if the project is linked to that Kairos.
+
 ## 1.9.1
 
 - The secret filter takes much less time with some long texts. It hides the same as in 1.9.0.

@@ -568,6 +568,7 @@ Llama a una herramienta de Kairos. Necesita `--json`, un proyecto enlazado y una
 | Opción | Qué hace |
 |---|---|
 | `--project ID` | Falla sin enviar nada si no es el proyecto enlazado |
+| `--expect-resource URL` | Falla sin enviar nada si el proyecto está enlazado con otro Kairos. Desde la 1.10.0 |
 | `--timeout-ms N` | Tiempo total, de 1 a 600000. Por defecto, 30000 |
 | `--root DIR` | Proyecto |
 

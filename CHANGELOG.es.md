@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- `kairos-mem call --expect-resource URL`, para otros plugins: la llamada solo se envía si el proyecto está enlazado con ese Kairos.
+
 ## 1.9.1
 
 - El filtro de secretos tarda mucho menos con algunos textos largos. Oculta lo mismo que en la 1.9.0.
