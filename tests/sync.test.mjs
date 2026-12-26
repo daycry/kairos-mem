@@ -1669,7 +1669,7 @@ describe('one pass', () => {
       }
     });
 
-    test('recovered in Kairos: one cleaned here without a note of it is replaced too, and one refused before is tried again', async () => {
+    test('recovered in Kairos: without a note that it was cleaned here, nothing goes up over what is there, and doctor says it', async () => {
       for (const note of [{ scrubbed: undefined }, { scrubbed: undefined, remote_secret: 'refused', server_code: 'forbidden' }]) {
         kairos.state.tool = accepted;
         const entry = save(JSON.stringify(note), { body: 'HERE', relations: [] });
@@ -1679,19 +1679,59 @@ describe('one pass', () => {
         fs.rmSync(join(store.dir, 'scrub.json'));
         plant();
         await sync();
-        const { sync: state } = store.get(entry.id);
-        store.patch(entry.id, { sync: { ...state, ...note } });  // as 1.11.0 left it
+        store.patch(entry.id, { sync: { ...store.get(entry.id).sync, ...note } });  // as 1.11.0 left it
         const before = remembered().length;
         await sync('--retry-rejected');
-        assert.equal(remembered().length, before);
         await reads({ version: 3 }, { title: 'Hito', content: SECRET });
-        await sync(); await sync(); await sync();
-        assert.deepEqual(remembered().slice(before).map(event => [event.version, event.payload.content]), [[4, 'password=[REDACTED]']]);
-        assert.deepEqual([store.get(entry.id).sync.remote_secret, pendingEntries(store).length], [undefined, 0]);
+        await sync(); await sync();
+        assert.deepEqual([remembered().length - before, store.get(entry.id).sync.remote_deleted, syncStatus(store).remote_secrets], [0, undefined, [entry.id]]);
         forget(store, entry.id);
         kairos.state.tool = accepted;
         await pass();
       }
+    });
+
+    test('recovered in Kairos with the text of another person: a mark in the one of here does not make them the same', async () => {
+      for (const [name, mine, theirs, cleaned] of [
+        ['typed so', 'La clave: [REDACTED] es la sala', 'La clave: Reunion2024 es la sala'],
+        ['hidden when it was saved', 'La clave: Sala9281x es la sala', 'La clave: Reunion2024 es la sala'],
+        ['hidden whole', 'HERE', 'Texto de otra persona. -----BEGIN RSA PRIVATE KEY----- Fixture', '-----BEGIN RSA PRIVATE KEY----- FixtureKeyBody'],
+      ]) {
+        kairos.state.tool = accepted;
+        const entry = save(name, { body: mine, relations: [] });
+        await pass();
+        if (cleaned) {
+          fs.rmSync(join(store.dir, 'scrub.json'), { force: true });
+          writeFileSync(store.file, readFileSync(store.file, 'utf8').replaceAll('HERE', cleaned));
+          fs.rmSync(store.indexFile, { force: true });
+          store = openStore(repo, { env });
+        }
+        await reads({ state: 'deleted', version: 3, deleted: true });
+        await sync();
+        const before = remembered().length;
+        await reads({ version: 4 }, { title: 'Hito', content: theirs });
+        await sync(); await sync(); await sync();
+        const { sync: state } = store.get(entry.id);
+        assert.deepEqual([name, remembered().length - before, state.remote_deleted, state.conflict], [name, 0, undefined, undefined]);
+        forget(store, entry.id);
+        kairos.state.tool = accepted;
+        await pass();
+      }
+    });
+
+    test('recovered in Kairos with a text that does not fit in an answer: it comes back all the same', async () => {
+      const entry = save('big', { body: 'HERE', relations: [] });
+      await pass();
+      plant();
+      await reads({ state: 'deleted', version: 2, deleted: true });
+      await sync();
+      const row = { state: 'live', version: 3, validation_status: 'observed', deleted: false, superseded_by: null, updated_at: '2026-12-25T10:00:00Z' };
+      kairos.state.tool = (name, args) => name === 'get_observations'
+        ? observationReply(args, () => row, { items: args.include_content ? args.ids.map(id => ({ id, title: 'Hito', content: 'x'.repeat(5000) })) : [], maxBytes: 3000, legacy: true })
+        : accepted();
+      const before = remembered().length;
+      assert.equal((await sync()).stopped, null);
+      assert.deepEqual([store.get(entry.id).sync.remote_deleted, remembered().length - before, syncStatus(store).remote_secrets], [undefined, 0, [entry.id]]);
     });
 
     test('one that this session cannot replace is not a rejection: doctor says that Kairos still has it', async () => {
