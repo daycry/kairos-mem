@@ -26,7 +26,7 @@ const git = (...args) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c'
 git('init', '-q'); writeFileSync(join(repo, 'README.md'), '# live\n'); git('add', '-A'); git('commit', '-qm', 'init');
 
 // ---- the fake model: one short answer in the protocol of each client
-let asked = '', summary = '';
+let asked = '', latest = '', summary = '';
 const SUMMARY = 'La cola del proyecto pasa a Redis.';
 const ANSWER = 'La cache del proyecto usa ahora SQLite y sus pruebas pasan.';
 const events = (res, list) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const [name, data] of list) res.write(`${name ? `event: ${name}\n` : ''}data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`); res.end(); };
@@ -36,7 +36,7 @@ const server = createServer((req, res) => {
   let body = '';
   req.on('data', chunk => { body += chunk; });
   req.on('end', async () => {
-    if (/\/(responses|completions|messages)(\?|$)/.test(req.url)) asked += body;  // on arrival: after the wait it could count for the next session
+    if (/\/(responses|completions|messages)(\?|$)/.test(req.url)) { asked += body; latest = body; }  // on arrival: after the wait it could count for the next session
     await new Promise(resolve => setTimeout(resolve, THINKING_MS));
     const path = req.url.split('?')[0];
     const stream = /"stream":\s*true/.test(body);
@@ -80,19 +80,23 @@ function install(command, args) {
 }
 // `message`: the session stays open some seconds after its answer, as when somebody types. With a plain `claude -p` the
 // process ends at once and cuts its async hooks: docs/how-it-works.md says that such a session can lose its result.
-function run(command, args, message = null) {
+// `messages`: each one is sent after the answer to the one before.
+function run(command, args, messages = null) {
   asked = '';
   const started = Date.now();
   return new Promise(resolve => {
-    const child = spawn(command, args, { cwd: repo, env, shell: WINDOWS && command !== process.execPath, stdio: [message ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
-    let out = '', leaving = false;
-    if (message) child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: message } }) + '\n');
+    const child = spawn(command, args, { cwd: repo, env, shell: WINDOWS && command !== process.execPath, stdio: [messages ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    let out = '', sent = 0;
+    const send = () => child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: messages[sent++] } }) + '\n');
+    if (messages) send();
     for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
       out += chunk;
-      if (message && !leaving && out.includes('"type":"result"')) { leaving = true; setTimeout(() => child.stdin.end(), READING_MS); }
+      if (!messages || out.split('"type":"result"').length <= sent) return;
+      if (sent < messages.length) send();
+      else if (sent++ === messages.length) setTimeout(() => child.stdin.end(), READING_MS);
     });
     const limit = setTimeout(() => child.kill('SIGKILL'), SESSION_LIMIT_MS);
-    child.on('close', code => { clearTimeout(limit); resolve({ code, out, asked, ms: Date.now() - started }); });
+    child.on('close', code => { clearTimeout(limit); resolve({ code, out, asked, latest, ms: Date.now() - started }); });
   });
 }
 const quoted = text => WINDOWS ? `"${text}"` : text;
@@ -104,7 +108,7 @@ const CLIENTS = {
     Object.assign(env, { CLAUDE_CONFIG_DIR: profile, ANTHROPIC_BASE_URL: origin, ANTHROPIC_API_KEY: 'fake', DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
     install('claude', ['plugin', 'marketplace', 'add', source()]);
     install('claude', ['plugin', 'install', 'kairos-mem@kairos-mem']);
-    return text => run('claude', ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], text);
+    return (...texts) => run('claude', ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], texts);
   },
   codex() {
     env.CODEX_HOME = profile;
@@ -115,7 +119,7 @@ const CLIENTS = {
       'model_providers.fake.env_key': 'FAKE_KEY', 'model_providers.fake.wire_api': 'responses' };
     const flags = Object.entries(settings).flatMap(([key, value]) => ['-c', `${key}=${JSON.stringify(value)}`]);
     // A user approves the hooks once with /hooks; here there is nobody to do it.
-    return text => run(process.execPath, [bin, 'exec', '--skip-git-repo-check', '-C', repo, ...flags, '--dangerously-bypass-hook-trust', text]);
+    return (text, ...more) => run(process.execPath, [bin, 'exec', '--skip-git-repo-check', '-C', repo, ...flags, '--dangerously-bypass-hook-trust', ...more, text]);
   },
   opencode() {
     const folder = dir('packed'), prefix = dir('prefix');
@@ -136,9 +140,9 @@ let failed = 0;
 const journal = () => state().filter(path => /[\\/]journal[\\/].*\.(json|log)$/.test(path)).map(path => `${path.slice(base.length)}\n${readFileSync(path, 'utf8').slice(0, 900)}`).join('\n');
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) { failed = 1; console.log(`${detail.slice(-3000)}\n${journal()}`); } };
 const session = CLIENTS[client]();
-async function turn(text) {
-  const result = await session(text);
-  console.log(`\n> ${text} (${result.ms} ms)`);
+async function turn(text, ...more) {
+  const result = await session(text, ...more);
+  console.log(`\n> ${[text, ...more].join(' | ')} (${result.ms} ms)`);
   check('the client ends well and reached the model', result.code === 0 && result.asked.length > 0, `exit ${result.code}\n${result.out}`);
   return result;
 }
@@ -157,7 +161,14 @@ check('and what the agent answered at the end', last.asked.includes(ANSWER), las
 last = await turn('sigue');
 check('a session with nothing to say does not hide it', last.asked.includes('Decidimos usar SQLite'), last.out);
 
+// The model has the context once: neither lost with the old conversation nor added to a copy of it.
+const contexts = body => body.split(/Session journal \(|Journal de sesi(?:ó|\\u00f3)n \(/).length - 1;
+const once = (name, { latest: body, out }) => check(name, contexts(body) === 1 && body.includes('Decidimos usar SQLite'), `${contexts(body)} contexts\n${body}\n${out}`);
+once('and it has the context once', last);
+
 if (client === 'claude') {
+  once('after /compact it has the context once', await turn('hola', '/compact', 'sigue'));
+  once('and after /clear', await turn('hola', '/clear', 'sigue'));
   // The AI summary, which a background process asks the same claude for, once the session has closed.
   mkdirSync(join(home, '.kairos'), { recursive: true });
   writeFileSync(join(home, '.kairos', 'config.json'), JSON.stringify({ journal: { ai_summary: 'haiku' } }));
@@ -174,6 +185,8 @@ if (client === 'claude') {
 }
 
 if (client === 'codex') {
+  // With this limit it compacts before the second message of the same session.
+  once('after a compaction it has the context once', await turn('sigue', '-c', 'model_auto_compact_token_limit=1', 'resume', '--last'));
   // Codex gives SessionEnd 3 s. A close that was cut is recovered from the prompt log after 30 idle minutes.
   const hooks = files(profile).find(path => path.endsWith('codex-hooks.json'));
   const data = JSON.parse(readFileSync(hooks, 'utf8'));

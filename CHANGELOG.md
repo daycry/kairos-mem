@@ -2,6 +2,11 @@
 
 # Changelog
 
+## Unreleased
+
+- **The context at the start is an index**: the line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it with `kairos-mem memory show <id>`. The limit is still 4,000 characters.
+- **The context comes back after `/clear` and after a compaction** in Claude Code and Codex. OpenCode never lost it. Cursor gives no moment to add it after a compaction. See [Context at the start](docs/how-it-works.md#context-at-the-start).
+
 ## 1.10.0
 
 - **The secret filter reads names with Markdown format**, such as `**password:** …`, with their value on the same line, in a list or in a block of code. It also reads a value below the anchors and tags of YAML. These are the rules of Kairos 0.10.0. «clave» and «contraseña» can also have Markdown format, with their value on the same line, in a list or in a block of code. After you update, what is already kept goes through the new filter. The rules and their limits are in [Privacy](docs/privacy.md#redaction).

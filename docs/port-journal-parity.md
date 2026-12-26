@@ -129,7 +129,7 @@ De las 203 filas `port`/`adapt` sin prueba: 116 tienen el comportamiento impleme
 | C6 | `tests/journal-cli.test.mjs::purge needs --confirm` |
 | C7 | `tests/journal-cli.test.mjs::an unknown verb is a usage error` |
 | S1 | `tests/journal-select.test.mjs::without an account, a session leaves its entry and the next SessionStart reinjects it as quoted history` |
-| S2 | `tests/journal-select.test.mjs::clear and compact do not reinject; context "off" does not either` |
+| S2 | `tests/journal-select.test.mjs::clear and compact reinject, once; context "off" does not` |
 | S3 | `tests/journal-select.test.mjs::outside a git repository SessionStart says nothing` |
 | S4 | `tests/journal-select.test.mjs::statuses: empty, ok, not_found and the invalid inputs` |
 | S5 | `tests/journal-select.test.mjs::requireRule skips entries without regla_iniciativa vigente` |

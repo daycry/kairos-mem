@@ -116,13 +116,28 @@ Una sesión se descarta si se cumple **todo** esto: un mensaje como mucho, sin f
 
 ## Contexto al empezar
 
-El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesión, no después de `/clear` ni de una compactación.
+El límite es de **4.000 caracteres**. Se da al iniciar y al reanudar una sesión, y otra vez después de `/clear` y de una compactación, porque el agente ya no lo tiene.
+
+Es un índice. La línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla:
+
+```text
+- [decision · regla · 2026-12-20] Las fechas van siempre en UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~90 tok)
+```
+
+`kairos-mem memory show <id>` abre cualquiera de ellas. Los tokens son una estimación: uno por cada 4 caracteres de lo que muestra `memory show`.
+
+| Cliente | Después de `/clear` o en una conversación nueva | Después de compactar |
+|---|---|---|
+| Claude Code | Sí | Sí |
+| Codex | Sí | Sí |
+| OpenCode | Sí | No lo pierde nunca: el contexto va en cada petición |
+| Cursor | Sí, como en cualquier conversación nueva | No: Cursor no da un momento para añadirlo |
 
 | Orden | Bloque | Qué lleva | Límite |
 |---:|---|---|---|
 | 1 | Sesiones | La más nueva que dice algo, y otra más. Para la segunda se prefiere una con un resultado, decisiones, pendientes, tareas, commits o un resumen escrito, también del mismo día, si es como mucho 7 días anterior a la primera. Si no hay ninguna, la más nueva de otra fecha. Su resultado, y hasta 3 decisiones, 3 tareas y 3 ficheros de cada una, de 120 caracteres | 2 |
 | 2 | Memoria validada | Primero las entradas que promoviste a regla o flujo, después las validadas | 8 |
-| 3 | Pendientes | Los de las sesiones anteriores, después los de las 3 últimas | 6 |
+| 3 | Pendientes | Los de las sesiones anteriores, después los de las 3 últimas. Si su sesión no está arriba, la línea termina con su fecha y su id | 6 |
 
 Si no cabe todo, los pendientes ocupan la mitad como mucho, las sesiones toman lo que necesitan del resto y la memoria validada ocupa lo que queda. Corta por líneas enteras.
 

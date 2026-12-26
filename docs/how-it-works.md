@@ -116,13 +116,28 @@ A session is discarded if **all** of this is true: one prompt at most, no change
 
 ## Context at the start
 
-The limit is **4,000 characters**. It is given on starting and on resuming a session, not after `/clear` or a compaction.
+The limit is **4,000 characters**. It is given on starting and on resuming a session, and again after `/clear` and after a compaction, because the agent no longer has it then.
+
+It is an index. The line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it:
+
+```text
+- [decision · rule · 2026-12-20] Dates are always in UTC (km_01MARQCF18EMXMA728PTN1JSEK · ~90 tok)
+```
+
+`kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 4 characters that `memory show` prints.
+
+| Client | After `/clear` or a new conversation | After a compaction |
+|---|---|---|
+| Claude Code | Yes | Yes |
+| Codex | Yes | Yes |
+| OpenCode | Yes | It never loses it: the context goes in each request |
+| Cursor | Yes, as in any new conversation | No: Cursor gives no moment to add it |
 
 | Order | Block | What it has | Limit |
 |---:|---|---|---|
 | 1 | Sessions | The newest one that says something, and another one. For the second one, a session with a result, decisions, pending items, tasks, commits or a written summary is preferred, also of the same day, if it is at most 7 days older than the first. If there is none, the newest one of another date. Its result, and up to 3 decisions, 3 tasks and 3 files of each, of 120 characters | 2 |
 | 2 | Validated memory | Entries you promoted to rule or workflow first, then the validated ones | 8 |
-| 3 | Pending items | Those of the sessions above, then those of the latest 3 | 6 |
+| 3 | Pending items | Those of the sessions above, then those of the latest 3. If its session is not above, the line ends with its date and id | 6 |
 
 If not everything fits, the pending items take half at most, the sessions take what they need of the rest, and the validated memory takes what is left. It cuts by whole lines.
 

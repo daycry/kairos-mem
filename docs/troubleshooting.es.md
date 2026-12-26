@@ -39,7 +39,7 @@ descartadas (no dejan entrada): 1; las últimas:
 
 1. Comprueba que hay memoria: `kairos-mem memory journal latest`.
 2. Comprueba que `doctor` dice `contexto auto` y no `captura off`. Con la captura apagada no hay contexto.
-3. Después de `/clear` o de una compactación no se da contexto. Abre o reanuda una sesión.
+3. En Cursor no se da contexto después de compactar. Abre una conversación nueva.
 4. El contexto tiene 4.000 caracteres. Algo antiguo puede quedar fuera: búscalo con `kairos-mem memory search`.
 5. Si no se detectó tu decisión, no tenía ninguno de los [marcadores](how-it-works.es.md#qué-se-toma-de-un-mensaje). Guárdala con [`memory save`](cli.es.md#memory-save). Para tenerla siempre en el contexto, promuévela con `memory promote ID --as rule`.
 

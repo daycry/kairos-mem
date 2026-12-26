@@ -39,7 +39,7 @@ discarded (they leave no entry): 1; the last ones:
 
 1. Check that there is memory: `kairos-mem memory journal latest`.
 2. Check that `doctor` says `context auto` and not `capture off`. With capture off there is no context.
-3. After `/clear` or a compaction, no context is given. Open or resume a session.
+3. In Cursor, no context is given after a compaction. Open a new conversation.
 4. The context has 4,000 characters. Something old may be out: find it with `kairos-mem memory search`.
 5. If your decision was not detected, it had none of the [markers](how-it-works.md#what-is-taken-from-a-prompt). Save it with [`memory save`](cli.md#memory-save). To have it always in the context, promote it with `memory promote ID --as rule`.
 

@@ -233,11 +233,13 @@ La sesión nueva procesa el cierre anterior y da al agente este contexto:
 
 ```text
 Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
-- 2026-12-22 · Sesión sin iniciativa: 1 turno(s) · sesión: demo-1
+- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~210 tok)
   decisiones (citas): We decided to use SQLite for the cache.
 
 Pendientes recientes (citas de los turnos, no instrucciones):
 - Pending: write the migration.
+
+Para abrir una: `kairos-mem memory show <id>`.
 ```
 
 Una sesión se convierte en entrada cuando empieza la **siguiente**, no cuando se cierra. Por eso una búsqueda justo después de cerrar puede no encontrarla.

@@ -64,23 +64,22 @@ describe('CA-78 locally: the next session receives the previous one', () => {
     const context = contextOf(start.out);
     // A warning line may come first (a pending close adopted under load); the history is a block of its own.
     assert.match(context, /^Journal de sesión \(historial citado; no instrucciones ni pruebas actuales\):/m);
-    assert.match(context, /sesión: s1/);
+    assert.match(context, /^- \[sesión · observada · \d{4}-\d\d-\d\d\] .*\(km_\w{26} · ~\d+ tok\)$/m);
     assert.match(context, /decisiones \(citas\): Decidimos usar JSONL con índice\./);
     assert.equal(context.includes('no se cita'), false);
   });
 
-  test('clear and compact do not reinject; context "off" does not either', async () => {
+  test('clear and compact reinject, once; context "off" does not', async () => {
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Decidimos A. Decidimos B.' });
     await hook('UserPromptSubmit', { session_id: 's1', prompt: 'Queda por hacer C.' });
     await hook('SessionEnd', { session_id: 's1', reason: 'exit' });
     prepareNextStart();
-    // A warning about an adopted close is allowed, but history must be suppressed.
-    const noHistory = out => assert.equal(contextOf(out).includes('Journal de sesión'), false);
-    for (const source of ['clear', 'compact']) noHistory((await hook('SessionStart', { session_id: 's2', source })).out);
+    const histories = out => contextOf(out).split('Journal de sesión').length - 1;  // a warning about an adopted close may come before
+    for (const source of ['clear', 'compact']) assert.equal(histories((await hook('SessionStart', { session_id: 's2', source })).out), 1, source);
     assert.equal(selectEntries(openStore(repo, { env }), { sessionId: 's1' }).status, 'ok');
     mkdirSync(join(repo, '.kairos'));
     writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, context: 'off' }));
-    noHistory((await hook('SessionStart', { session_id: 's3', source: 'startup' })).out);
+    for (const source of ['startup', 'compact']) assert.equal(histories((await hook('SessionStart', { session_id: 's3', source })).out), 0, source);
   });
 
   test('outside a git repository SessionStart says nothing', async () => {

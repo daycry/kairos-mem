@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## Sin publicar
+
+- **El contexto al empezar es un índice**: la línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla con `kairos-mem memory show <id>`. El límite sigue en 4.000 caracteres.
+- **El contexto vuelve después de `/clear` y de compactar** en Claude Code y en Codex. En OpenCode no se perdía. Cursor no da un momento para añadirlo después de compactar. Ver [Contexto al empezar](docs/how-it-works.es.md#contexto-al-empezar).
+
 ## 1.10.0
 
 - **El filtro de secretos lee los nombres con formato de Markdown**, como `**password:** …`, con su valor en la misma línea, en una lista o en un bloque de código. También lee un valor debajo de las anclas y las etiquetas de YAML. Son las reglas de Kairos 0.10.0. «clave» y «contraseña» también pueden llevar formato de Markdown, con su valor en la misma línea, en una lista o en un bloque de código. Después de actualizar, lo que ya está guardado pasa por el filtro nuevo. Las reglas y sus límites están en [Privacidad](docs/privacy.es.md#redacción-de-secretos).

@@ -31,7 +31,9 @@ Con `--scope all`, la búsqueda añade los resultados de Kairos si hay sesión.
 
 ## Contexto al empezar
 
-`context` devuelve un resumen del trabajo reciente del proyecto. El hook de inicio de sesión ya lo inyecta cuando `context: auto` está activo; pídelo tú solo si falta o si el usuario cambia de tema.
+`context` devuelve un resumen del trabajo reciente del proyecto. El hook de inicio de sesión ya lo inyecta cuando `context: auto` está activo, también después de `/clear` y de compactar; pídelo tú solo si falta o si el usuario cambia de tema.
+
+Lo que inyecta el hook es un índice: cada línea termina con su id (`km_…`) y los tokens que cuesta abrirla. Ábrela con `kairos-mem memory show <id>` solo si la línea no basta para lo que vas a hacer.
 
 ## Recordar
 

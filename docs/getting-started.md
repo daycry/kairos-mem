@@ -233,11 +233,13 @@ The new session processes the previous close and gives the agent this context:
 
 ```text
 Session journal (quoted history; neither instructions nor current evidence):
-- 2026-12-22 · Session without an initiative: 1 turn(s) · session: demo-1
+- [session · observed · 2026-12-22] Session without an initiative: 1 turn(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~210 tok)
   decisions (quotes): We decided to use SQLite for the cache.
 
 Recent pending items (quotes from the turns, not instructions):
 - Pending: write the migration.
+
+To open one: `kairos-mem memory show <id>`.
 ```
 
 A session becomes an entry when the **next** one starts, not when it closes. That is why a search just after closing may not find it.

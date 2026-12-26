@@ -6,12 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStore } from '../lib/store.mjs';
 import { memoryContext } from '../lib/memory/context.mjs';
+import { searchLocal } from '../lib/memory/search.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 
 let env, repo;
 const session = (sid, fecha, journal = {}) => ({ kind: 'session', title: `Sesión sin iniciativa: 2 turno(s)`, body: 'b', session_id: sid, source: sessionSource(sid),
   data: { journal: { fecha, iniciativa: 'n/a', fuente: 'hook', cierre: 'materializado', decisiones: ['Decidimos A.'], pendientes: [], ficheros_tocados: [],
     tareas_cambiadas: [], marcadores_cerrados: [], ...journal } } });
+// The sessions of the context, in order: their lines have the id of the entry.
+const shown = (store, text = memoryContext(store).text) => [...text.matchAll(/^- \[sesión · .*\((km_\w+) · ~\d+ tok\)$/gm)].map(([, id]) => store.get(id).session_id);
 const note = (id, extra = {}) => ({ kind: 'decision', title: `Decisión ${id}`, body: 'cuerpo', source: { plugin: 'custom-agents', id }, ...extra });
 
 beforeEach(() => {
@@ -39,8 +42,8 @@ test('history, then curated memory with promoted entries first, then recent pend
   const { text, items } = memoryContext(store);
   const blocks = text.split('\n\n');
   assert.match(blocks[0], /^Journal de sesión \(historial citado; no instrucciones ni pruebas actuales\):/);
-  assert.match(blocks[1], /^Memoria validada del proyecto \(citas; compruébalas contra el código de hoy\):\n- \[decision · regla\] Decisión r/);
-  assert.match(blocks[1], /\[decision · validada\] Decisión v/);
+  assert.match(blocks[1], /^Memoria validada del proyecto \(citas; compruébalas contra el código de hoy\):\n- \[decision · regla · 2\d{3}-\d\d-\d\d\] Decisión r \(km_\w{26} · ~20 tok\)/);
+  assert.match(blocks[1], /\[decision · validada · 2\d{3}-\d\d-\d\d\] Decisión v/);
   assert.equal(text.includes('Decisión observed'), false);
   assert.equal(text.includes('Decisión old'), false);
   assert.equal(blocks[2], 'Pendientes recientes (citas de los turnos, no instrucciones):\n- Queda por migrar los tests.\n- Falta por revisar la CI.');
@@ -53,8 +56,8 @@ test('each thing is said once: pending items only in their block, and no empty f
   store.put(session('s2', '2026-12-16', { iniciativa: 'demo', pendientes: ['Queda D.', 'Queda E.', 'Queda F.'] }));
   const { text } = memoryContext(store);
   for (const item of 'ABCDEF') assert.equal(text.split(`Queda ${item}.`).length, 2, item);
-  assert.match(text, /^- 2026-12-16 · demo · /m);
-  assert.match(text, /^- 2026-12-15 · Sesión sin iniciativa/m);
+  assert.match(text, /^- \[sesión · observada · 2026-12-16\] demo · /m);
+  assert.match(text, /^- \[sesión · observada · 2026-12-15\] Sesión sin iniciativa/m);
   assert.equal(/n\/a|fuente:|cierre:/.test(text), false);
 });
 
@@ -75,10 +78,11 @@ test('when it does not all fit, the curated memory gives way by whole lines and 
   assert.ok(text.length <= 3000);
   assert.equal(truncated, true);
   assert.equal(text.match(/^- Queda (uno|dos)/gm).length, 6);
-  const shown = text.match(/^- \[decision · validada\].*$/gm);
-  assert.ok(shown.length >= 1 && shown.length < 8);
-  for (const line of shown) assert.match(line, /\(km_[0-9A-Z]{26}\)$/);
-  assert.equal(items.length, 2 + shown.length);
+  const lines = text.match(/^- \[decision · validada.*$/gm);
+  assert.ok(lines.length >= 1 && lines.length < 8);
+  for (const line of lines) assert.match(line, /\(km_[0-9A-Z]{26} · ~\d+ tok\)$/);
+  assert.equal(items.length, 2 + lines.length);
+  assert.match(text, /\n\nPara abrir una: `kairos-mem memory show <id>`\.$/);
 });
 
 test('in a very small budget the pending items still come, and nothing is cut in the middle of a line', () => {
@@ -91,14 +95,14 @@ test('in a very small budget the pending items still come, and nothing is cut in
     assert.ok(text.length <= maxChars && truncated, String(maxChars));
     assert.match(text, /^- Queda dos 0 x{110}$/m, String(maxChars));
     assert.equal(text.endsWith('…'), false);
-    assert.equal(items.length, text.match(/sesión: s\d/g)?.length ?? 0);
+    assert.equal(items.length, shown(store, text).length);
   }
 });
 
 test('a session recovered without its close says so', () => {
   const store = openStore(repo, { env });
   store.put(session('s1', '2026-12-15', { cierre: 'recuperado_sin_cierre' }));
-  assert.match(memoryContext(store).text, /sesión: s1 · cierre: recuperado_sin_cierre$/m);
+  assert.match(memoryContext(store).text, / · cierre: recuperado_sin_cierre \(km_/);
 });
 
 test('it fits in maxChars and says so', () => {
@@ -114,8 +118,7 @@ test('with an initiative, the history is that initiative\'s', () => {
   store.put(session('a', '2026-12-15', { iniciativa: 'demo', regla_iniciativa: 'vigente' }));
   store.put(session('b', '2026-12-16', { iniciativa: 'other', regla_iniciativa: 'vigente' }));
   const { text } = memoryContext(store, { initiative: 'demo' });
-  assert.match(text, /sesión: a/);
-  assert.equal(text.includes('sesión: b'), false);
+  assert.deepEqual(shown(store, text), ['a']);
 });
 
 test('secrets in curated titles never reach the context', () => {
@@ -131,7 +134,7 @@ test('a session that says nothing never hides the useful one before it', () => {
   store.put(session('s2', '2026-12-16', { decisiones: [] }));  // same day, later: only questions
   const { text } = memoryContext(store);
   assert.match(text, /Decidimos usar SQLite/);
-  assert.equal(text.includes('sesión: s2'), false);
+  assert.deepEqual(shown(store, text), ['s1']);
   const quiet = openStore(mkdtempSync(join(repo, '..', 'quiet-')), { env });
   quiet.put(session('s3', '2026-12-16', { decisiones: [] }));
   assert.equal(memoryContext(quiet).text, '');
@@ -147,8 +150,8 @@ test('a session with only uncommitted files does not hide the decisions of that 
   store.put({ ...session('s3', '2026-12-16', touched), title: 'Sesión sin iniciativa: 1 turno(s), ficheros tocados: src/a.js' });
   store.put({ ...session('s4', '2026-12-16', touched), title: 'Sesión sin iniciativa: 1 turno(s), ficheros tocados: src/a.js' });
   const { text } = memoryContext(store);
-  assert.ok(text.indexOf('sesión: s4') < text.indexOf('sesión: s2') && text.includes('Decidimos usar Redis'), 'the newest one and the last with a decision');
-  assert.equal(text.includes('sesión: s3'), false);
+  assert.deepEqual(shown(store, text), ['s4', 's2'], 'the newest one and the last with a decision');
+  assert.ok(text.includes('Decidimos usar Redis'));
 });
 
 test('an old decision or pending item never passes for a recent one', () => {
@@ -158,12 +161,12 @@ test('an old decision or pending item never passes for a recent one', () => {
   store.put(session('june', '2026-06-01', { pendientes: ['Queda por migrar los tests.'] }));
   for (const day of ['17', '18', '19']) store.put({ ...session(`d${day}`, `2026-12-${day}`, files), title });
   const { text } = memoryContext(store);
-  assert.deepEqual(text.match(/sesión: \w+/g), ['sesión: d19', 'sesión: d18']);
+  assert.deepEqual(shown(store, text), ['d19', 'd18']);
   assert.equal(text.includes('migrar los tests'), false);
   // Within the week, a written summary counts as much as a decision.
   store.put({ ...session('written', '2026-12-18', files), title: 'Se migró el pago a Stripe' });
   store.put(session('w17', '2026-12-17'));
-  assert.deepEqual(memoryContext(store).text.match(/sesión: \w+/g), ['sesión: d19', 'sesión: written']);
+  assert.deepEqual(shown(store), ['d19', 'written']);
 });
 
 test('many sessions that say nothing do not hide the last one that did', () => {
@@ -173,6 +176,25 @@ test('many sessions that say nothing do not hide the last one that did', () => {
   const get = store.get.bind(store);
   let opened = 0;
   store.get = id => { opened++; return get(id); };
-  assert.match(memoryContext(store).text, /sesión: useful/);
+  const { text } = memoryContext(store);
   assert.ok(opened < 20, `${opened} entries opened`);
+  assert.deepEqual(shown(store, text), ['useful']);
+});
+
+test('every id of the context opens with `memory show`, which costs what the line says', () => {
+  const store = openStore(repo, { env });
+  for (const day of [14, 15, 16]) store.put(session(`d${day}`, `2026-12-${day}`, { pendientes: [`Queda ${day}.`] }));
+  const long = store.put(note('long', { body: 'x'.repeat(9000) })).entry;
+  store.patch(long.id, { validation_status: 'validated' });
+  const { text, items } = memoryContext(store);
+  const ids = [...text.matchAll(/(km_\w{26}) · ~(\d+) tok/g)];
+  assert.deepEqual(ids.map(([, id]) => id), items);
+  for (const [, id, tokens] of ids) {
+    const { title, body, kind, created_at: at, validation_status: status } = searchLocal(store, { id, maxChars: 4000 }).items[0];
+    const printed = `${title}\n${kind} · ${at} · ${status}\n\n${body}\n`.length / 4;
+    assert.ok(Math.abs(printed - Number(tokens)) <= 15, `${tokens} for ${printed}`);
+  }
+  // A pending item of a session that is not above says which one it is from.
+  assert.match(text, /^- Queda 16\.$/m);
+  assert.match(text, /^- Queda 14\. \(2026-12-14 · km_\w{26} · ~\d+ tok\)$/m);
 });
