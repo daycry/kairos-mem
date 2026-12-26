@@ -12,6 +12,7 @@ import { lastAnswer, userText } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay } from '../lib/journal/materialize.mjs';
 import { packageRoot } from '../lib/register.mjs';
+import { usageSummary } from '../lib/memory/usage.mjs';
 import { openStore } from '../lib/store.mjs';
 
 let home, env, repo;
@@ -66,7 +67,8 @@ test('bad input never throws into OpenCode and writes nothing', async () => {
 });
 
 test('the result of the session is the last answer, read from the messages of each version', async () => {
-  const text = 'La cache usa ahora SQLite y sus pruebas pasan.';
+  const store = openStore(repo, { env }), used = store.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } }).entry;
+  const text = `La cache usa ahora SQLite y sus pruebas pasan (${used.id}).`;
   const v1 = [{ info: { role: 'user' }, parts: [{ type: 'text', text: 'pregunta' }] }, { info: { role: 'assistant' }, parts: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }];
   const v2 = [{ type: 'user', text: 'pregunta' }, { type: 'assistant', content: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }, { type: 'system' }];
   assert.deepEqual([lastAnswer(v1), lastAnswer(v2), lastAnswer(v1.slice(0, 1)), lastAnswer(null), lastAnswer([{ type: 'assistant' }])], [text, text, '', '', '']);
@@ -76,6 +78,7 @@ test('the result of the session is the last answer, read from the messages of ea
   await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
   await replay(repo, { env });
   assert.equal(openStore(repo, { env }).findBySource('kairos-mem', 'session/ses_1').data.journal.resultado, text);
+  assert.equal(usageSummary(store).cited, 1);  // and the memory that it names is counted
 });
 
 // OpenCode V2. Checked against the real 2.0.12 on 2026-12-22 with a fake model: the shape of the

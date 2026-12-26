@@ -102,10 +102,10 @@ memoria: 0 entrada(s)
 Cuando alguna memoria se ha entregado al agente o se ha abierto, hay una línea con su uso (`usage` en el JSON):
 
 ```text
-uso en 30 días: 40 entregada(s), 6 nombrada(s) en una respuesta (15 %, como mínimo: una respuesta puede usar una memoria sin nombrarla), 3 abierta(s)
+uso en 30 días: 40 entregada(s), 6 nombrada(s) en una respuesta (15 %), 3 abierta(s). Lo nombrado es un mínimo: una respuesta puede usar una memoria sin nombrarla
 ```
 
-El porcentaje es un mínimo. Un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
+El porcentaje es lo nombrado entre lo entregado. Lo nombrado cuenta menos de lo que se usa: un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. También cuenta las memorias que el agente encontró con una búsqueda, que no están en lo entregado. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
 
 ## login
 

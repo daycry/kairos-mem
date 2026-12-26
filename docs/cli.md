@@ -102,10 +102,10 @@ memory: 0 entries
 Once a memory was given to the agent or opened, there is a line with its use (`usage` in the JSON):
 
 ```text
-use in 30 days: 40 given, 6 named in an answer (15 %, at least: an answer can use a memory without naming it), 3 opened
+use in 30 days: 40 given, 6 named in an answer (15 %), 3 opened. Named is a minimum: an answer can use a memory without naming it
 ```
 
-The percentage is a minimum. An agent can use a memory and not name its id, and in Claude Code the hook that reads the answer can be cut when the client closes. See [The counts of use](privacy.md#the-counts-of-use).
+The percentage is named divided by given. Named counts less than what is used: an agent can use a memory and not name its id, and in Claude Code the hook that reads the answer can be cut when the client closes. It also counts the memories that the agent found with a search, which are not in given. See [The counts of use](privacy.md#the-counts-of-use).
 
 ## login
 

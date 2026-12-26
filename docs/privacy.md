@@ -122,9 +122,9 @@ kairos-mem counts how much each memory is used, on your computer and also withou
 - **named**: the last answer of the agent has its id. Once for each session and day;
 - **opened**: you or the agent ran `memory show`. Once a day. This count never leaves your computer.
 
-`usage.json`, in the folder of the store, has only ids, days and numbers. It does not have the question, the answer or the title. To count once for each session it keeps a hash of the session id until the next day. The days older than 30 are deleted.
+`usage.json`, in the folder of the store, has only ids, days and numbers. It does not have the question, the answer or the title. To count once for each session it keeps a hash of the session id. That hash, from the day after, and the days older than 30 are deleted the next time that something is counted or sent in the project.
 
-What goes to Kairos is, for each memory and day, its identifier there and the two numbers. An answer with `<private>` and those of subagents are not looked at. With `capture` or `journal.mode` set to `off`, nothing is counted, and with `capture` set to `off`, nothing of it is sent.
+What goes to Kairos is, for each memory and day, its identifier there and the two numbers. An answer with `<private>` and those of subagents are not looked at. With `capture` set to `off`, nothing is counted or sent.
 
 [`memory forget`](#delete-one-entry) deletes the counts of the entry too, also those that waited to go up. The numbers that Kairos already has stay there, without any text, until the project is deleted or an administrator erases the text of the entry for good.
 

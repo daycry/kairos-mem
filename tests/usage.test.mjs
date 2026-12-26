@@ -2,11 +2,13 @@
 // the design of Kairos (docs/roadmap/2026-12-17-memory-learning/design.md, 4.7).
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { AUTH_ME, startFakeKairos } from './helpers/fake-kairos.mjs';
+import { fetchAuthMe } from '../lib/authme.mjs';
 import { run } from '../lib/cli.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
 import { runHook } from '../lib/hook.mjs';
@@ -15,6 +17,7 @@ import { serverFor } from '../lib/memory/server.mjs';
 import { noteCited, noteInjected, noteOpened, uploadUsage, usageSummary } from '../lib/memory/usage.mjs';
 import { applySetup, planSetup } from '../lib/setup.mjs';
 import { openStore } from '../lib/store.mjs';
+import { acquire } from '../lib/lockfile.mjs';
 
 const TOKEN = 'mpo_TEST_' + randomBytes(12).toString('hex'), DAY = 86400000;
 const today = (at = 0) => new Date(Date.now() + at * DAY).toISOString().slice(0, 10);
@@ -25,6 +28,7 @@ const link = () => { mkdirSync(join(repo, '.kairos'), { recursive: true }); writ
 const rule = id => store.patch(store.put({ kind: 'decision', title: `Título sembrado ${id}`, body: `Cuerpo sembrado ${id}`, source: { plugin: 'plugin-sembrado', id } }).entry.id, { validation_status: 'validated' });
 const command = (...args) => run([...args, '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN } });
 const sync = async () => (await command('sync')).stdout;
+const syncOnly = async () => { kairos.state.authMe = withUsage(false); await sync(); kairos.state.authMe = withUsage(true); await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env }); };
 const server = () => serverFor(repo, { env: { ...env, KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: kairos.url } });
 const start = (id, source = 'startup') => sessionStartContext({ session_id: id, source }, { root: repo, env });
 const answer = (id, text, extra = {}) => noteCited({ session_id: id, last_assistant_message: text, ...extra }, { root: repo, env });
@@ -169,7 +173,8 @@ test('forget takes the counts away, also from the batch that waits', async () =>
 test('at most 200 memories in a batch and 100 of each, and nothing older than 30 days', async () => {
   store.ensure();
   const ids = Array.from({ length: 230 }, (_, index) => `km_${String(index).padStart(26, '0')}`);
-  const many = { dir: store.dir, get: id => ({ id, sync: { version: 1, item_id: `item-${Number(id.slice(3))}` } }) };
+  // Without `get`, which reads the file once for each entry: with thousands, the counts would be locked for seconds.
+  const many = { dir: store.dir, index: () => new Map(ids.map(id => [id, id])), reader: () => id => ({ id, sync: { version: 1, item_id: `item-${Number(id.slice(3))}` } }) };
   noteInjected(many, 'old', [ids[0]], { now: Date.now() - 31 * DAY });
   noteInjected(many, 's', ids);
   const data = onDisk();
@@ -180,6 +185,116 @@ test('at most 200 memories in a batch and 100 of each, and nothing older than 30
   assert.deepEqual(batches.map(items => items.length), [200, 31]);
   assert.equal(kairos.usage.counts.get(`item-1 ${today()}`).injected, 121);
   assert.deepEqual([...new Set(batches.flat().map(item => item.day))], [today()]);
+});
+
+test('a file that cannot be read now is not taken as empty', async () => {
+  const a = rule('a');
+  await start('s1');
+  kairos.state.usage = () => 'destroy';
+  await sync();
+  const before = onDisk(), real = fs.readFileSync;
+  fs.readFileSync = (path, ...rest) => { if (String(path).endsWith('usage.json')) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(path, ...rest); };
+  syncBuiltinESMExports();
+  try {
+    noteOpened(store, a.id); answer('s1', `Uso ${a.id}`);
+    assert.throws(() => forget(store, a.id), error => error.code === 'transient');
+  } finally { fs.readFileSync = real; syncBuiltinESMExports(); }
+  assert.deepEqual(onDisk(), before);
+  assert.ok(before.batch);
+});
+
+test('with the counts locked nothing is written, and forget says that it has to be repeated', async () => {
+  const a = rule('a');
+  noteOpened(store, a.id);
+  const before = onDisk(), release = acquire(join(store.dir, 'usage.lock'), { timeoutMs: 1000 });
+  try {
+    noteInjected(store, 's1', [a.id]);
+    assert.throws(() => forget(store, a.id), error => error.code === 'transient' && /try again/.test(error.message));
+  } finally { release(); }
+  assert.deepEqual(onDisk(), before);
+  assert.ok(store.get(a.id));
+  forget(store, a.id);
+  assert.deepEqual([store.get(a.id), onDisk().days[today()]], [null, {}]);
+});
+
+test('only 413 and 422 drop a batch: a proxy or a server that fails is not Kairos refusing it', async () => {
+  rule('a'); await start('s1');
+  kairos.state.usage = () => 'destroy';
+  await sync();
+  const { batch } = onDisk();
+  for (const status of [204, 302, 400, 401, 408, 409, 500, 502]) {
+    kairos.state.usage = () => ({ status, headers: status === 302 ? { Location: '/login' } : {}, body: {} });
+    await uploadUsage(store, server());
+    assert.deepEqual(onDisk().batch, batch, String(status));
+  }
+  assert.equal(usageSummary(store).dropped_batches, undefined);
+  kairos.state.usage = () => ({ status: 413, body: {} });
+  await uploadUsage(store, server());
+  assert.deepEqual([onDisk().batch, usageSummary(store).dropped_batches], [null, 1]);
+});
+
+test('what expired, or is no longer here, leaves the batch that waits; a wrong clock does not stop it', async () => {
+  const [a, b, c] = [rule('a'), rule('b'), rule('c')];
+  await start('s1');
+  kairos.state.usage = () => 'destroy';
+  await sync();
+  const data = onDisk();
+  data.batch.items.find(item => item.id === a.id).day = today(-31);
+  data.retry_until = new Date(Date.now() + 25 * DAY).toISOString();
+  store.withLock(() => store.forget(b.id));  // without the command, which would have taken it away
+  writeFileSync(join(store.dir, 'usage.json'), JSON.stringify(data));
+  kairos.state.usage = () => null;
+  await uploadUsage(store, server());
+  const last = kairos.usageCalls().at(-1).body;
+  assert.deepEqual([last.event_id, last.items.map(item => item.item_id)], [data.batch.event_id, [store.get(c.id).sync.item_id]]);
+});
+
+test('forget between two attempts takes the memory out of the second one', async () => {
+  const [a, b] = [rule('a'), rule('b')];
+  await start('s1'); await syncOnly();
+  let first = true;
+  kairos.state.usage = () => { if (!first) return null; first = false; forget(store, a.id); return { status: 503, headers: { 'Retry-After': '1' }, body: { error: { code: 'store_busy' } } }; };
+  await uploadUsage(store, server(), { pause: async () => {} });
+  const [one, two] = kairos.usageCalls().map(call => call.body);
+  assert.deepEqual([one.items.length, two.items.length, one.event_id === two.event_id], [2, 1, true]);
+  assert.equal(two.items[0].item_id, store.get(b.id).sync.item_id);
+});
+
+test('the same session counts again the next day', () => {
+  const a = rule('a');
+  noteInjected(store, 's1', [a.id], { now: Date.now() - DAY });
+  noteInjected(store, 's1', [a.id]); noteInjected(store, 's1', [a.id]);
+  assert.deepEqual(counts(), [2, 0, 0]);
+});
+
+test('nothing goes up with the capture off, or when the sync stopped', async () => {
+  rule('a'); await start('s1');
+  kairos.state.tool = () => ({ status: 401, body: {} });
+  const stopped = JSON.parse(JSON.stringify(await sync()));
+  assert.ok(stopped.stopped ?? stopped.error);
+  writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id: 'my-project', capture: 'off' }));
+  kairos.state.tool = () => ({ result: { content: [], structuredContent: { receipt: { status: 'accepted' } }, isError: false } });
+  await sync();
+  assert.equal(kairos.usageCalls().length, 0);
+});
+
+test('doctor says the rate, and that named is a minimum', async () => {
+  const a = rule('a');
+  const doctor = async (...args) => (await run(['doctor', ...args], { cwd: repo, env })).text;
+  noteOpened(store, a.id);
+  assert.match(String(await doctor()), /uso: aún sin medir, 1 abierta/);
+  noteInjected(store, 's1', [a.id]); noteInjected(store, 's2', [a.id]); answer('s1', a.id);
+  assert.match(String(await doctor()), /uso en 30 días: 2 entregada\(s\), 1 nombrada\(s\) en una respuesta \(50 %\), 1 abierta\(s\)\. Lo nombrado es un mínimo/);
+});
+
+test('a file changed by hand never reaches the prototype of the objects', async () => {
+  const other = join(home, 'other');
+  mkdirSync(join(other, '.git'), { recursive: true });
+  const local = openStore(other, { env });
+  local.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } });
+  writeFileSync(join(local.dir, 'usage.json'), `{"days":{"${today()}":{"__proto__":[1,1,1,0,0]}},"sessions":{"__proto__":{"day":"${today()}","injected":[],"cited":[]}}}`);
+  applySetup(planSetup(other, { url: kairos.url, project: 'other', join: true }, { env }), { env });
+  assert.equal(Object.prototype[0], undefined);
 });
 
 test('a damaged file starts again, and setup --join brings the counts', async () => {
@@ -193,6 +308,9 @@ test('a damaged file starts again, and setup --join brings the counts', async ()
   const entry = local.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } }).entry;
   noteInjected(local, 's', [entry.id]);
   applySetup(planSetup(other, { url: kairos.url, project: 'other', join: true }, { env }), { env });
-  assert.equal(usageSummary(openStore(other, { env })).injected, 1);
+  const joined = openStore(other, { env });
+  assert.equal(usageSummary(joined).injected, 1);
+  noteInjected(joined, 's', [entry.id]);  // the same session goes on in the new store
+  assert.equal(usageSummary(joined).injected, 1);
   assert.equal(existsSync(join(local.dir, 'usage.json')), false);
 });

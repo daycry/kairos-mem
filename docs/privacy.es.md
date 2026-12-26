@@ -122,9 +122,9 @@ kairos-mem cuenta cuánto se usa cada memoria, en tu equipo y también sin cuent
 - **nombrada**: la última respuesta del agente lleva su id. Una vez por sesión y día;
 - **abierta**: tú o el agente ejecutasteis `memory show`. Una vez al día. Esta cuenta nunca sale de tu equipo.
 
-`usage.json`, en la carpeta del almacén, solo tiene ids, días y números. No tiene la pregunta, la respuesta ni el título. Para contar una vez por sesión guarda un hash del id de la sesión hasta el día siguiente. Los días de hace más de 30 se borran.
+`usage.json`, en la carpeta del almacén, solo tiene ids, días y números. No tiene la pregunta, la respuesta ni el título. Para contar una vez por sesión guarda un hash del id de la sesión. Ese hash, a partir del día siguiente, y los días de hace más de 30 se borran la próxima vez que se cuente o se envíe algo en el proyecto.
 
-A Kairos va, por cada memoria y día, su identificador allí y los dos números. No se miran las respuestas con `<private>` ni las de los subagentes. Con `capture` o `journal.mode` en `off` no se cuenta nada, y con `capture` en `off` tampoco se envía nada de esto.
+A Kairos va, por cada memoria y día, su identificador allí y los dos números. No se miran las respuestas con `<private>` ni las de los subagentes. Con `capture` en `off` no se cuenta ni se envía nada.
 
 [`memory forget`](#borrar-una-entrada) borra también las cuentas de la entrada, incluidas las que esperaban para subir. Los números que Kairos ya tiene se quedan allí, sin ningún texto, hasta que se borre el proyecto o un administrador borre para siempre el texto de la entrada.
 
