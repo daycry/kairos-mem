@@ -72,7 +72,7 @@ Puedes buscar en Kairos, pero la sincronización no puede subir. Por defecto es 
 kairos-mem logout
 ```
 
-Revoca el token en Kairos y lo borra del equipo. Si el servidor no responde, lo borra del equipo igualmente y dice `"revoked":false`.
+Revoca el token en Kairos y lo borra del equipo. Si el servidor no responde, lo borra del equipo igualmente y dice `"revoked":false`. También borra la copia de las [memorias del equipo](privacy.es.md#las-memorias-del-equipo) de todos los proyectos de ese Kairos.
 
 ## 3. Compruébalo
 
@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.10.0 · 1 aviso(s)
+kairos-mem 1.10.1 · 1 aviso(s)
 proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
 sesión: activa hasta 2027-03-22T21:27:11Z
 memoria: 3 entrada(s), la última del 2026-12-22
@@ -126,12 +126,20 @@ Después de las entradas, la sincronización envía cuántas veces se entregó c
 
 - No tienen un campo en la salida de `sync`, y un fallo ahí no detiene la sincronización. Las cuentas esperan a la pasada siguiente, y una repetición no se cuenta dos veces.
 - Gastan una escritura de tu cuota diaria en Kairos por cada 200 memorias.
-- Si se actualiza Kairos, kairos-mem se entera solo: mientras haya cuentas que enviar, pregunta una vez al día como mucho. `kairos-mem doctor --online` pregunta ahora.
+- Si se actualiza Kairos, kairos-mem se entera solo: mientras haya cuentas que enviar, pregunta una vez al día como mucho. Así que, tras la actualización, empiezan a subir como tarde al día siguiente, o en la siguiente sincronización si ejecutas `kairos-mem doctor --online`, que pregunta ahora.
 - Si Kairos rechaza un lote por no ser válido, no se vuelve a enviar, y `doctor` lo dice.
 
 ### Qué vuelve del portal
 
 Si el servidor lo admite, la sincronización trae la validación, la sustitución y el borrado de las entradas que subiste. Una entrada borrada en el portal deja de aparecer en el contexto y en las búsquedas. El contenido editado en el portal solo sustituye al tuyo cuando resuelves un conflicto con `take-remote`. Las entradas de otros equipos no se descargan: búscalas con `--scope all`.
+
+La excepción son las validadas. Cada sincronización trae una copia de las más nuevas que no están aquí, hasta 30, y el contexto al empezar muestra algunas con la palabra `equipo`. Necesita Kairos 0.7.0 o posterior.
+
+- Mira las 100 memorias validadas más nuevas del proyecto. No trae las sesiones.
+- Una sincronización que se corta conserva la lista anterior. Una completa la sustituye.
+- `kairos-mem memory show <id>` abre la copia, que tiene los primeros 300 caracteres.
+
+Qué guarda y cuándo se borra: [Las memorias del equipo](privacy.es.md#las-memorias-del-equipo).
 
 ## Conflictos
 

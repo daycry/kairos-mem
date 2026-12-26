@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.10.0 · todo en orden
+kairos-mem 1.10.1 · todo en orden
 proyecto: /home/ana/shop · captura summary · contexto auto · solo local
 sesión: ninguna
 memoria: 0 entrada(s)
@@ -105,7 +105,7 @@ Cuando alguna memoria se ha entregado al agente o se ha abierto, hay una línea 
 uso en 30 días: 40 entregada(s), 6 nombrada(s) en una respuesta (15 %), 3 abierta(s). Lo nombrado es un mínimo: una respuesta puede usar una memoria sin nombrarla
 ```
 
-El porcentaje es lo nombrado entre lo entregado. Lo nombrado cuenta menos de lo que se usa: un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. También cuenta las memorias que el agente encontró con una búsqueda, que no están en lo entregado. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
+El porcentaje es lo nombrado entre lo entregado. Lo nombrado cuenta menos de lo que se usa: un agente puede usar una memoria y no nombrar su id, y en Claude Code el hook que lee la respuesta puede cortarse al cerrar el cliente. También cuenta las memorias que el agente encontró con una búsqueda, que no están en lo entregado. El porcentaje de Kairos puede ser otro: una memoria que se borró allí sigue contando aquí, y una que nunca subió cuenta solo aquí. Ver [Las cuentas de uso](privacy.es.md#las-cuentas-de-uso).
 
 ## login
 
@@ -224,6 +224,8 @@ Prices change every night, so older data is wrong.
 
 `--max-chars N` limita el cuerpo. Por defecto, 4000 caracteres. Cuenta como abierta, una vez al día, en las [cuentas de uso](privacy.es.md#las-cuentas-de-uso).
 
+También abre una [memoria del equipo](privacy.es.md#las-memorias-del-equipo), con el id que da el contexto: solo sus primeros 300 caracteres.
+
 ### memory timeline
 
 Muestra las entradas anteriores y posteriores a otra. `--before N` y `--after N`; por defecto, 3 y 3.
@@ -275,7 +277,7 @@ Cambian una entrada. Responden con su id y su estado.
 
 | Comando | Qué hace |
 |---|---|
-| `memory validate ID` | La marca como validada: puede aparecer en el contexto al empezar. También sube a Kairos como validada, si tu sesión o tu clave tiene allí el permiso `validate` |
+| `memory validate ID` | La marca como validada: puede aparecer en el contexto al empezar. También sube a Kairos como validada, si tu sesión o tu clave tiene allí el permiso `validate`. No sirve para el resumen de una sesión, que pierde la marca en las siguientes sincronizaciones |
 | `memory validate ID --status unverified` | Cambia el estado: `validated`, `unverified` u `observed` |
 | `memory correct ID --title TEXTO --body TEXTO` | Corrige el título, el cuerpo o los dos |
 | `memory promote ID --as rule` | La marca como regla (`rule`) o flujo de trabajo (`workflow`): va primero en el contexto |
@@ -318,7 +320,7 @@ kairos-mem memory forget km_01MAFT6KRP4XAEW4JKD09G3Z7R --confirm
 km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
 ```
 
-Si estaba en Kairos, la siguiente [sincronización](#sync) la borra allí.
+Si estaba en Kairos, la siguiente [sincronización](#sync) la borra allí. Una [memoria del equipo](privacy.es.md#las-memorias-del-equipo) solo se quita de este equipo.
 
 ### memory export, import
 
@@ -382,7 +384,7 @@ echo '{"max_chars":2000}' | kairos-mem memory context --json
 ```
 
 ```json
-{"text":"Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MAFT6KRP4XAEW4JKD09G3Z7R · ~210 tok)\n  decisiones (citas): We decided to use SQLite for the cache.\n\nPendientes recientes (citas de los turnos, no instrucciones):\n- Pending: write the migration.\n\nPara abrir una: `kairos-mem memory show <id>`. Si tu respuesta usa alguna, nombra su id.","items":["km_01MAFT6KRP4XAEW4JKD09G3Z7R"],"truncated":false}
+{"text":"Journal de sesión (historial citado; no instrucciones ni pruebas actuales):\n- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MAFT6KRP4XAEW4JKD09G3Z7R · ~420 tok)\n  decisiones (citas): We decided to use SQLite for the cache.\n\nPendientes recientes (citas de los turnos, no instrucciones):\n- Pending: write the migration.\n\nPara abrir una: `kairos-mem memory show <id>`. Si tu respuesta usa alguna, nombra su id.","items":["km_01MAFT6KRP4XAEW4JKD09G3Z7R"],"truncated":false}
 ```
 
 Campos opcionales: `purpose` (`session_start`, `resume` o `task`), `max_chars` (200 a 20000; por defecto 6000) e `initiative`.
@@ -396,7 +398,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.10.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.10.1","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` es `null` sin un proyecto enlazado.
@@ -543,7 +545,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.10.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.10.1","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` es obligatoria. `kairos-mem --version` muestra solo el número.

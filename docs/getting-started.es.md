@@ -102,7 +102,7 @@ El paquete todavía no está en el registro de npm. Instala el `.tgz` de una [re
 ### Instalar
 
 ```sh
-npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.10.0/daycry-kairos-mem-1.10.0.tgz
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.10.1/daycry-kairos-mem-1.10.1.tgz
 ```
 
 ```sh
@@ -110,7 +110,7 @@ kairos-mem --version
 ```
 
 ```text
-1.10.0
+1.10.1
 ```
 
 El fichero `SHA256SUMS` de la release trae el sha256 del paquete.
@@ -233,7 +233,7 @@ La sesión nueva procesa el cierre anterior y da al agente este contexto:
 
 ```text
 Journal de sesión (historial citado; no instrucciones ni pruebas actuales):
-- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~210 tok)
+- [sesión · observada · 2026-12-22] Sesión sin iniciativa: 1 turno(s) (km_01MARQCF18EMXMA728PTN1JSEK · ~420 tok)
   decisiones (citas): We decided to use SQLite for the cache.
 
 Pendientes recientes (citas de los turnos, no instrucciones):

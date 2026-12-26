@@ -72,7 +72,7 @@ You can search in Kairos, but the sync cannot upload. The default is read and wr
 kairos-mem logout
 ```
 
-It revokes the token in Kairos and deletes it from the computer. If the server does not answer, it deletes it from the computer all the same and says `"revoked":false`.
+It revokes the token in Kairos and deletes it from the computer. If the server does not answer, it deletes it from the computer all the same and says `"revoked":false`. It also deletes the copy of the [memories of the team](privacy.md#the-memories-of-the-team) of every project of that Kairos.
 
 ## 3. Check it
 
@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.10.0 · 1 warning(s)
+kairos-mem 1.10.1 · 1 warning(s)
 project: /home/ana/shop · capture summary · context auto · my-project at https://kairos.example.com
 login: active until 2027-03-22T21:27:11Z
 memory: 3 entries, the last one of 2026-12-22
@@ -126,12 +126,20 @@ After the entries, the sync sends how many times each memory was given to the ag
 
 - They have no field in the output of `sync`, and a failure there does not stop the sync. The counts wait for the next pass, and a repeat is not counted twice.
 - They spend one write of your daily quota in Kairos for every 200 memories.
-- If Kairos was updated, kairos-mem finds out by itself: while there are counts to send, it asks once a day at most. `kairos-mem doctor --online` asks now.
+- If Kairos was updated, kairos-mem finds out by itself: while there are counts to send, it asks once a day at most. So after the update they start to go up the next day at the latest, or in the next sync if you run `kairos-mem doctor --online`, which asks now.
 - If Kairos refuses a batch as not valid, it is not sent again, and `doctor` says it.
 
 ### What comes back from the portal
 
 If the server supports it, the sync brings the validation, replacement and deletion of the entries you uploaded. An entry deleted in the portal stops appearing in the context and in the searches. The content edited in the portal only replaces yours when you resolve a conflict with `take-remote`. Entries of other computers are not downloaded: search for them with `--scope all`.
+
+The exception are the validated ones. Each sync brings a copy of the newest that are not here, up to 30, and the context at the start shows some of them with the word `team`. It needs Kairos 0.7.0 or later.
+
+- It looks at the 100 newest validated memories of the project. It leaves out the sessions.
+- A sync that is cut keeps the previous list. A complete one replaces it.
+- `kairos-mem memory show <id>` opens the copy, which has the first 300 characters.
+
+What it keeps and when it is deleted: [The memories of the team](privacy.md#the-memories-of-the-team).
 
 ## Conflicts
 

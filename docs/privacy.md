@@ -62,7 +62,7 @@ State folder: `%LOCALAPPDATA%\kairos-mem` on Windows; `$XDG_STATE_HOME/kairos-me
 
 | Place | What it has |
 |---|---|
-| `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync. In `usage.json`, the [counts of use](#the-counts-of-use) |
+| `store/<project>/` | The memory: `entries.jsonl`, its index and the state of the sync. In `usage.json`, the [counts of use](#the-counts-of-use). In `team.json`, the [validated memories of the team](#the-memories-of-the-team) |
 | `journal/<project>/` | Session logs, pending closes and the queue. In `texts/`, the [texts of the AI summary](#the-texts-of-the-ai-summary) |
 | `sessions/` | Empty files whose name is a hash of the session id |
 | `private/` | The same, for the sessions with a `<private>` prompt. Each one is deleted after 45 days |
@@ -129,6 +129,16 @@ What goes to Kairos is, for each memory and day, its identifier there and the tw
 [`memory forget`](#delete-one-entry) deletes the counts of the entry too, also those that waited to go up. If `usage.json` cannot be changed at that moment, the entry is deleted all the same, and the command says which file still has its id and numbers. The numbers that Kairos already has stay there, without any text, until the project is deleted or an administrator erases the text of the entry for good.
 
 These changes stay on your computer: `promote`, `supersede`, `dedupe` and the area and files of an entry of `memory save`.
+
+## The memories of the team
+
+If the project is linked to Kairos and its context is on, each sync brings the memories of the project that are validated in Kairos and are not in this computer. So **there is text of other people in your computer**, and text of yours in theirs, if they can read the project. It can also be yours, from another computer.
+
+- `team.json`, in the folder of the store, has at most 30: the id in Kairos, the kind, the title, the date and the first 300 characters, after the secret filter. It is not encrypted, like the rest.
+- They are not entries of yours: they are not uploaded, exported or found by `memory search`.
+- Each complete sync replaces the list. What is no longer validated, or was replaced or deleted in Kairos, stays here **until the next sync**.
+- The copy is deleted when you log out, when you link the project to another one, when the session expires, when you turn the context off, and when Kairos says that you no longer have access. The logout and `setup` delete it at once. A link that was changed in another way is seen at the next sync, or at the next session if the folders are on the same drive. The rest is seen at the next session or sync **of that project**: without a connection to see that you lost access, or if kairos-mem is not used again in the project, the copy stays. Then delete `team.json` by hand.
+- `memory forget <id> --confirm` removes one from this computer for good. It keeps its id, so that it does not come back. In Kairos it stays.
 
 ## Copy the memory to a file
 

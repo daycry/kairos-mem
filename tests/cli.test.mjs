@@ -36,6 +36,7 @@ async function cli(args, { stdin, env, cwd = project } = {}) {
   let stdout = '', stderr = '';
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr += chunk; });
+  child.stdin.on('error', () => {});  // a command that reads nothing can finish before this is written
   child.stdin.end(stdin === undefined ? '' : typeof stdin === 'string' ? stdin : JSON.stringify(stdin));
   const [exit] = await once(child, 'close');
   assert.ok(!stderr.includes(TOKEN), 'stderr carries the token');

@@ -62,7 +62,7 @@ Carpeta de estado: `%LOCALAPPDATA%\kairos-mem` en Windows; `$XDG_STATE_HOME/kair
 
 | Lugar | Qué tiene |
 |---|---|
-| `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización. En `usage.json`, las [cuentas de uso](#las-cuentas-de-uso) |
+| `store/<proyecto>/` | La memoria: `entries.jsonl`, su índice y el estado de la sincronización. En `usage.json`, las [cuentas de uso](#las-cuentas-de-uso). En `team.json`, las [memorias validadas del equipo](#las-memorias-del-equipo) |
 | `journal/<proyecto>/` | Registros de sesión, cierres pendientes y la cola. En `texts/`, los [textos del resumen con IA](#los-textos-del-resumen-con-ia) |
 | `sessions/` | Ficheros vacíos cuyo nombre es un hash del id de la sesión |
 | `private/` | Igual, para las sesiones con un mensaje `<private>`. Cada uno se borra a los 45 días |
@@ -129,6 +129,16 @@ A Kairos va, por cada memoria y día, su identificador allí y los dos números.
 [`memory forget`](#borrar-una-entrada) borra también las cuentas de la entrada, incluidas las que esperaban para subir. Si en ese momento no se puede cambiar `usage.json`, la entrada se borra igual, y el comando dice en qué fichero quedan su id y sus números. Los números que Kairos ya tiene se quedan allí, sin ningún texto, hasta que se borre el proyecto o un administrador borre para siempre el texto de la entrada.
 
 Estos cambios se quedan en tu equipo: `promote`, `supersede`, `dedupe` y el área y los ficheros de una entrada de `memory save`.
+
+## Las memorias del equipo
+
+Si el proyecto está enlazado con Kairos y tiene el contexto activado, cada sincronización trae las memorias del proyecto que están validadas en Kairos y no están en este equipo. Por eso **hay texto de otras personas en tu equipo**, y texto tuyo en los suyos, si pueden leer el proyecto. También puede ser tuyo, de otro ordenador.
+
+- `team.json`, en la carpeta del almacén, tiene como mucho 30: el id en Kairos, el tipo, el título, la fecha y los primeros 300 caracteres, ya pasados por el filtro de secretos. No está cifrado, como el resto.
+- No son entradas tuyas: no se suben, no se exportan y `memory search` no las encuentra.
+- Cada sincronización completa sustituye la lista. Lo que en Kairos deja de estar validado, se sustituye o se borra sigue aquí **hasta la siguiente sincronización**.
+- La copia se borra al cerrar la sesión, al enlazar el proyecto con otro, cuando la sesión caduca, al desactivar el contexto y cuando Kairos dice que ya no tienes acceso. El cierre de sesión y `setup` la borran en el momento. Un enlace cambiado de otra forma se ve en la siguiente sincronización, o en la siguiente sesión si las carpetas están en la misma unidad. Lo demás se ve en la siguiente sesión o sincronización **de ese proyecto**: sin conexión para ver que perdiste el acceso, o si kairos-mem no se vuelve a usar en el proyecto, la copia se queda. Entonces, borra `team.json` a mano.
+- `memory forget <id> --confirm` quita una de este equipo para siempre. Conserva su id para que no vuelva. En Kairos sigue.
 
 ## Copiar la memoria a un fichero
 
