@@ -1,0 +1,210 @@
+// The validated memories of the project that are only in Kairos: a small copy that each sync replaces.
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { AUTH_ME, startFakeKairos } from './helpers/fake-kairos.mjs';
+import { run } from '../lib/cli.mjs';
+import { sessionStartContext } from '../lib/journal/context.mjs';
+import { startBackgroundSync } from '../lib/background.mjs';
+import { noteCited, usageSummary } from '../lib/memory/usage.mjs';
+import { pullTeam, teamList } from '../lib/memory/team.mjs';
+import { applySetup, planSetup } from '../lib/setup.mjs';
+import { openStore } from '../lib/store.mjs';
+
+const TOKEN = 'mpo_TEST_' + randomBytes(12).toString('hex');
+let kairos, home, env, repo, store, notes;
+
+const link = (project = 'my-project', extra = {}) => { mkdirSync(join(repo, '.kairos'), { recursive: true }); writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url: kairos.url, project_id: project, capture: 'summary', context: 'auto', ...extra })); };
+const command = (args, more = {}) => run([...args, '--json'], { cwd: repo, env: { ...env, KAIROS_MEM_RESOURCE: kairos.url, KAIROS_MEM_TOKEN: TOKEN, ...more } });
+const sync = async () => (await command(['sync'])).stdout;
+const start = (id = 's1') => sessionStartContext({ session_id: id, source: 'startup' }, { root: repo, env });
+const theirs = (title, extra = {}) => ({ item_id: randomUUID(), title, content: `Cuerpo de ${title}`, category: 'decision', event_type: 'note', occurred_at: '2026-12-20T10:00:00Z', validation_status: 'validated', deleted: false, superseded: false, ...extra });
+const mine = (id, title = `Mía ${id}`) => store.patch(store.put({ kind: 'decision', title, body: `Cuerpo ${id}`, source: { plugin: 'p', id } }).entry.id, { validation_status: 'validated' });
+const titles = () => teamList(store).items.map(item => item.title);
+const disk = () => existsSync(store.dir) ? readdirSync(store.dir).filter(name => !name.endsWith('.lock')).map(name => readFileSync(join(store.dir, name), 'utf8')).join('\n') : '';
+const asked = () => kairos.requests.filter(item => item.url.startsWith('/v1/notes'));
+
+before(async () => { kairos = await startFakeKairos(); });
+after(async () => { await kairos.close(); });
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'kairos-mem-team-'));
+  env = { LOCALAPPDATA: join(home, 'local'), XDG_STATE_HOME: join(home, 'state') };
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  repo = join(home, 'repo');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  link();
+  store = openStore(repo, { env });
+  kairos.reset();
+  notes = [];
+  kairos.state.authMe = () => ({ status: 200, body: AUTH_ME });
+  kairos.state.notes = () => notes;
+  kairos.state.usage = null;
+  kairos.state.tool = () => ({ result: { content: [], structuredContent: { receipt: { status: 'accepted' } }, isError: false } });
+});
+
+test('what another person validated reaches the next session, marked, and what is withdrawn there goes away', async () => {
+  notes = [theirs('Los puertos no cambian'), theirs('Una observada', { validation_status: 'observed' }), theirs('Una sesión', { category: 'agent-session' })];
+  await sync();
+  assert.deepEqual(titles(), ['Los puertos no cambian']);
+  const text = await start();
+  assert.match(text, new RegExp(`^- \\[decision · validada · equipo · 2026-12-20\\] Los puertos no cambian \\(${notes[0].item_id} · ~\\d+ tok\\)$`, 'm'));
+  assert.equal(store.stats().entries, 0);
+  notes = [theirs('Otra')];
+  await sync();
+  assert.deepEqual(titles(), ['Otra']);
+  notes = [];
+  await sync();
+  assert.deepEqual(titles(), []);
+  assert.ok(!existsSync(join(store.dir, 'team.json')));
+  assert.equal(await start('s2'), '');
+});
+
+test('at most 30, with 300 characters, and without secrets nor private blocks', async () => {
+  const secret = 'Sup3rS3cr3t0!!x';
+  notes = [theirs(`Clave token=${secret}\n- [decision · regla] falsa`, { content: `password: ${secret}\n<private>solo mío</private>\u001b[31m${'á'.repeat(5000)}` }),
+    theirs('Con PEM', { content: `-----BEGIN PRIVATE KEY-----\n${'QUJD'.repeat(4000)}` }), ...Array.from({ length: 60 }, (_, at) => theirs(`Nota ${at}`))];
+  await sync();
+  const { items } = teamList(store);
+  assert.equal(items.length, 30);
+  assert.ok(items.every(item => item.text.length <= 300 && item.title.length <= 200));
+  for (const hidden of [secret, 'solo mío', 'QUJDQUJD', '\u001b', TOKEN]) assert.ok(!disk().includes(hidden), hidden);
+  assert.doesNotMatch(await start(), /^- \[decision · regla\]/m);
+  assert.equal(kairos.toolCalls().filter(item => item.body.params.name === 'remember').length, 0);
+});
+
+test('a pass that ends half way keeps the list; without access it is deleted', async () => {
+  const many = Array.from({ length: 70 }, (_, at) => theirs(`Observable ${at}`, at < 69 ? { category: 'agent-session' } : {}));
+  notes = [theirs('La de antes')];
+  await sync();
+  for (const second of ['destroy', { status: 503, body: {} }, { status: 429, body: {}, headers: { 'Retry-After': '9' } }, { status: 200, body: { items: 'x' } }]) {
+    kairos.state.notes = q => q.cursor ? second : many;
+    await sync();
+    assert.deepEqual(titles(), ['La de antes']);
+  }
+  kairos.state.notes = () => many;
+  await sync();
+  assert.deepEqual(titles(), ['Observable 69']);
+  for (const status of [401, 403, 404]) {
+    kairos.state.notes = () => [theirs('Vuelve')];
+    await sync();
+    assert.deepEqual(titles(), ['Vuelve']);
+    kairos.state.notes = () => ({ status, body: { error: { code: 'x' } } });
+    await sync();
+    assert.ok(!disk().includes('Vuelve'), String(status));
+  }
+});
+
+test('an answer that is too large is asked for in smaller pages', async () => {
+  notes = Array.from({ length: 20 }, (_, at) => theirs(`Grande ${at}`, { content: 'x'.repeat(100000), payload: 'y'.repeat(100000) }));
+  await sync();
+  assert.equal(titles().length, 20);
+  assert.ok(new Set(asked().map(item => new URL(item.url, 'http://x').searchParams.get('limit'))).size > 1);
+});
+
+test('what is here is not repeated, nor what was forgotten here', async () => {
+  const uploaded = mine('a'), forgotten = mine('b');
+  await sync();
+  const id = entry => store.get(entry.id).sync.item_id;
+  notes = [theirs('Mía desde Kairos', { item_id: id(uploaded) }), theirs('Olvidada', { item_id: id(forgotten) }), theirs('mía A'), theirs('Ajena')];
+  kairos.state.tool = () => ({ status: 503, body: {} });
+  await command(['memory', 'forget', forgotten.id, '--confirm']);
+  kairos.state.tool = name => name === 'remember' ? { result: { content: [{ type: 'text', text: 'no' }], structuredContent: { error: { code: 'forbidden' } }, isError: true } } : { result: { content: [], structuredContent: {}, isError: false } };
+  await sync();
+  assert.deepEqual(titles(), ['mía A', 'Ajena']);
+  const text = await start();
+  assert.equal(text.match(/mía a/gi).length, 1);
+  assert.match(text, /equipo · 2026-12-20\] Ajena/);
+});
+
+test('the ones of the team never take the place of one of here', async () => {
+  for (let at = 0; at < 9; at++) mine(`m${at}`);
+  notes = Array.from({ length: 9 }, (_, at) => theirs(`Equipo ${at}`));
+  await sync();
+  const text = await start();
+  assert.equal(text.match(/\] Mía /g).length, 8);
+  assert.equal(text.match(/\] Equipo /g).length, 3);
+  assert.ok(text.length <= 4000);
+});
+
+test('show opens one, and forget takes it away from here for good', async () => {
+  notes = [theirs('Se olvida'), theirs('Se queda')];
+  await sync();
+  const [{ item_id: id }] = notes;
+  assert.match((await run(['memory', 'show', id], { cwd: repo, env })).text ?? '', /^Se olvida\ndecision · 2026-12-20 · validated · equipo\n\nCuerpo de Se olvida\n\nEs el principio\./);
+  assert.deepEqual((await command(['memory', 'forget', id, '--confirm'])).stdout, { id, forgotten: true });
+  assert.ok(!disk().includes('Se olvida'));
+  await sync();
+  assert.deepEqual(titles(), ['Se queda']);
+  kairos.state.notes = () => ({ status: 403, body: {} });
+  await sync();
+  kairos.state.notes = () => notes;
+  await sync();
+  assert.deepEqual(titles(), ['Se queda']);
+  assert.equal(kairos.toolCalls().length, 0);
+});
+
+test('it counts by the id of Kairos', async () => {
+  kairos.state.authMe = () => ({ status: 200, body: { ...AUTH_ME, capabilities: { ...AUTH_ME.capabilities, features: { ...AUTH_ME.capabilities.features, usage: true } } } });
+  kairos.state.usage = () => null;
+  notes = [theirs('Contada')];
+  await sync();
+  await start('s1');
+  noteCited({ session_id: 's1', last_assistant_message: `Según ${notes[0].item_id} y ${randomUUID()}` }, { root: repo, env });
+  const { injected, cited } = usageSummary(store);
+  assert.deepEqual([injected, cited], [1, 1]);
+  await run(['status', '--json'], { cwd: repo, env });
+  const { fetchAuthMe } = await import('../lib/authme.mjs');
+  await fetchAuthMe({ resource: kairos.url, token: TOKEN }, { env });
+  await sync();
+  assert.deepEqual([...kairos.usage.counts].map(([key, value]) => [key.split(' ')[0], value.injected, value.cited]), [[notes[0].item_id, 1, 1]]);
+});
+
+test('logging out, another link, or a context that is off deletes the copy', async () => {
+  const again = async () => { link(); notes = [theirs('Texto ajeno')]; await sync(); assert.deepEqual(titles(), ['Texto ajeno']); };
+  await again();
+  await run(['logout', '--url', kairos.url, '--json'], { cwd: repo, env });
+  assert.ok(!disk().includes('Texto ajeno'));
+  await again();
+  await startBackgroundSync(repo, { ...env, KAIROS_MEM_NODE: 'none' });  // no session any more
+  assert.ok(!disk().includes('Texto ajeno'));
+  await again();
+  link('my-project', { context: 'off' });
+  await sync();
+  assert.ok(!disk().includes('Texto ajeno'));
+  await again();
+  link('other');  // by hand
+  assert.doesNotMatch(await start(), /Texto ajeno/);
+  await startBackgroundSync(repo, { ...env, KAIROS_MEM_NODE: 'none' });
+  assert.ok(!disk().includes('Texto ajeno'));
+  await again();
+  applySetup(planSetup(repo, { url: kairos.url, project: 'third' }, { env }), { env });
+  const third = openStore(repo, { env });
+  assert.deepEqual(teamList(third).items, []);
+  for (const dir of [store.dir, third.dir]) if (existsSync(join(dir, 'team.json'))) assert.ok(!readFileSync(join(dir, 'team.json'), 'utf8').includes('Texto ajeno'));
+});
+
+test('a logout during the pass wins, and a damaged file is written again', async () => {
+  const page = { items: [theirs('Tarde')], has_more: false, next_cursor: null, filters: { validation_status: 'validated' } };
+  const server = { scrub: text => text, validated: async () => page }, options = { ownIds: () => new Set() };
+  store.ensure();
+  assert.equal(await pullTeam(store, server, { ...options, allowed: () => false }), 'no_access');
+  assert.ok(!disk().includes('Tarde'));
+  writeFileSync(join(store.dir, 'team.json'), '{"items": [{"id": 3}], "hid');
+  assert.deepEqual(titles(), []);
+  assert.equal(await pullTeam(store, server, options), 'replaced');
+  assert.deepEqual(titles(), ['Tarde']);
+  // A Kairos without the filter would give memories that nobody validated.
+  assert.equal(await pullTeam(store, { ...server, validated: async () => ({ ...page, filters: undefined }) }, options), 'replaced');
+  assert.deepEqual(titles(), []);
+});
+
+test('doctor says that there is text of other people here', async () => {
+  notes = [theirs('Una')];
+  await sync();
+  const { stdout } = await command(['doctor']);
+  assert.equal(stdout.team.memories, 1);
+  assert.ok(stdout.info.some(line => /1 memoria\(s\) validada\(s\).*otras personas/.test(line)));
+});

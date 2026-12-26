@@ -126,6 +126,8 @@ It is an index. The line of each session and of each validated memory says its s
 
 `kairos-mem memory show <id>` opens any of them. The tokens are an estimate: one for every 2 characters that `memory show` prints. The last line asks the agent to name the id of the memory that its answer uses, which lets kairos-mem [count its use](privacy.md#the-counts-of-use).
 
+After your validated memories come up to 3 that are [only in Kairos](sync.md#what-comes-back-from-the-portal), or more if you have fewer than 8. They say `team`, their id is the one in Kairos, and they never take the place of one of yours.
+
 | Client | After `/clear` or a new conversation | After a compaction |
 |---|---|---|
 | Claude Code | Yes | Yes |

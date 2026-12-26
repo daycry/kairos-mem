@@ -126,6 +126,8 @@ Es un índice. La línea de cada sesión y de cada memoria validada dice su esta
 
 `kairos-mem memory show <id>` abre cualquiera de ellas. Los tokens son una estimación: uno por cada 2 caracteres de lo que muestra `memory show`. La última línea pide al agente que nombre el id de la memoria que usa su respuesta, y así kairos-mem [cuenta su uso](privacy.es.md#las-cuentas-de-uso).
 
+Después de tus memorias validadas van hasta 3 que están [solo en Kairos](sync.es.md#qué-vuelve-del-portal), o más si tienes menos de 8. Dicen `equipo`, su id es el de Kairos y nunca ocupan el sitio de una tuya.
+
 | Cliente | Después de `/clear` o en una conversación nueva | Después de compactar |
 |---|---|---|
 | Claude Code | Sí | Sí |

@@ -41,6 +41,7 @@ export async function startFakeKairos() {
       : { result: { content: [{ type: 'text', text: '{"items": []}' }], structuredContent: { items: [] }, isError: false } },
     initialize: () => null,
     usage: null,
+    notes: null,  // (query, record) → the memories that this Kairos has, or {status, headers, body} | 'destroy'; null is a server without that route
     // OAuth (Kairos OAuth clients contract §4 to §6): the consent is approved at once unless set.
     consent: () => ({ approve: true, scope: null }),
     deviceAnswer: () => ({}),  // what the start of the device flow says instead
@@ -139,6 +140,14 @@ export async function startFakeKairos() {
     if (request.method === 'GET' && request.url === '/v1/auth/me') {
       const answer = state.authMe(record);
       return send(answer.status, answer.body, answer.headers);
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/notes' && state.notes) {
+      const q = Object.fromEntries(url.searchParams), answer = state.notes(q, record);
+      if (answer === 'destroy') return request.socket.destroy();
+      if (!Array.isArray(answer)) return send(answer.status, answer.body, answer.headers);
+      const limit = Number(q.limit ?? 50), from = Number(q.cursor ?? 0), all = answer.filter(item => !item.deleted && !item.superseded && item.validation_status === q.validation_status);
+      const more = all.length > from + limit;
+      return send(200, { items: all.slice(from, from + limit), next_cursor: more ? String(from + limit) : null, has_more: more, filters: { project: q.project_id, validation_status: q.validation_status, order: q.order }, ordering: 'recent' });
     }
     // The use of the memories, as Kairos's design 4.7 says: `usage` null is a Kairos without that route.
     const use = /^\/v1\/projects\/([^/]+)\/usage$/.exec(url.pathname);

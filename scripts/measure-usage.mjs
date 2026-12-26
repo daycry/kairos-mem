@@ -34,7 +34,7 @@ const JOURNAL = /^(?:Journal de sesión \(|Session journal \()/;
 const CURATED = /^(?:Memoria validada del proyecto \(|Validated project memory \()/;
 const TECHNICAL = /^Memoria técnica del área activa/;
 // Since 1.11 the line of a session has the same form, and both say what they cost to open.
-const CURATED_LINE = /^- \[[^\]]+\] (.*) \((km_[0-9A-HJKMNP-TV-Z]{26})(?: · ~\d+ tok)?\)$/;
+const CURATED_LINE = /^- \[[^\]]+\] (.*) \((km_[0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?: · ~\d+ tok)?\)$/;
 const SESSION_FIELD = / · (?:sesión|session): (\S+)/;
 const SOURCE_FIELD = / · (?:fuente|source): /;
 const DOCUMENT_ID = /(?<![\w./\\:-])((?:[\w-]+\.)*(?:ADR|GOT|LES)-\d{3})(?![\w])/i;
@@ -105,7 +105,7 @@ export function toolUse(name, input) {
     if (/(?:^|_|\.)(?:search|context|timeline)$/.test(name)) out.look = true;
   }
   if (/^(?:Bash|PowerShell|shell|shell_command|exec|exec_command|local_shell)$/i.test(name)) {
-    for (const found of command.matchAll(/kairos-mem(?:\.mjs)?(?:\\?["'])?\s+memory\s+show\s+(?:\\?["'])?(km_[0-9A-Z]{4,26}|\$\w+)/g)) { out.open = true; out.opened.push(found[1]); }
+    for (const found of command.matchAll(/kairos-mem(?:\.mjs)?(?:\\?["'])?\s+memory\s+show\s+(?:\\?["'])?(km_[0-9A-Z]{4,26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\$\w+)/g)) { out.open = true; out.opened.push(found[1]); }
     if (/kairos-mem(?:\.mjs)?(?:\\?["'])?\s+memory\s+(?:search|timeline|context)\b/.test(command)) out.look = true;
     for (const found of command.matchAll(/knowledge-find\.py(?:\\?["'])?[^\n|;&]*?--(?:show|related)[ =](?:\\?["'])?([\w.-]*(?:ADR|GOT|LES)-\d{3})/gi)) { out.open = true; out.opened.push(found[1].toUpperCase()); }
     for (const found of command.matchAll(new RegExp(`(?:progress-report|journal)\\.py[^\\n|;&]*?--session(?:-id)?[ =](?:\\\\?["'])?(${UUID})`, 'gi'))) { out.open = true; out.opened.push(found[1]); }

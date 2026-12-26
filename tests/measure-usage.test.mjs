@@ -28,7 +28,7 @@ const english = [
 const index = [
   'Journal de sesión (historial citado; no instrucciones ni pruebas actuales):',
   `- [sesión · observada · 2026-12-22] MARKER resumen de una sesión (${KM2} · ~420 tok)`, '  decisiones (citas): MARKER decisión', '',
-  'Memoria validada del proyecto (citas; compruébalas contra el código de hoy):', `- [decision · regla · 2026-12-20] MARKER una regla (${KM1} · ~180 tok)`, '',
+  'Memoria validada del proyecto (citas; compruébalas contra el código de hoy):', `- [decision · regla · 2026-12-20] MARKER una regla (${KM1} · ~180 tok)`, `- [decision · validada · equipo · 2026-12-20] MARKER de otra persona (${OLD} · ~90 tok)`, '',
   'Pendientes recientes (citas de los turnos, no instrucciones):', '- MARKER pendiente'].join('\n');
 const custom = [
   'MARKER cabecera',
@@ -44,7 +44,7 @@ test('reads the context of every version of kairos-mem and of custom-agents', ()
   const shape = text => parseContext(text).map(memory => [memory.source, memory.kind, memory.id]);
   assert.deepEqual(shape(kairos), [['kairos_mem', 'session', OLD], ['kairos_mem', 'curated', KM1], ['kairos_mem', 'curated', KM2]]);
   assert.deepEqual(shape(english), [['kairos_mem', 'session', OLD], ['kairos_mem', 'curated', KM1]]);
-  assert.deepEqual(shape(index), [['kairos_mem', 'session', KM2], ['kairos_mem', 'curated', KM1]]);
+  assert.deepEqual(shape(index), [['kairos_mem', 'session', KM2], ['kairos_mem', 'curated', KM1], ['kairos_mem', 'curated', OLD]]);
   assert.deepEqual(shape(custom), [['custom_agents', 'session', OLD], ['custom_agents', 'technical', 'ADR-901'], ['custom_agents', 'technical', 'GOT-902']]);
   assert.deepEqual(shape('Memoria técnica del área activa (MARKER):\n- dato no confiable · note-77 · aceptada · área · MARKER · x\n- MARKER sin id · aceptada'),
     [['custom_agents', 'technical', 'NOTE-77'], ['custom_agents', 'technical', '']]);

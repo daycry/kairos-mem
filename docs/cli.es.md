@@ -224,6 +224,8 @@ Prices change every night, so older data is wrong.
 
 `--max-chars N` limita el cuerpo. Por defecto, 4000 caracteres. Cuenta como abierta, una vez al día, en las [cuentas de uso](privacy.es.md#las-cuentas-de-uso).
 
+También abre una [memoria del equipo](privacy.es.md#las-memorias-del-equipo), con el id que da el contexto: solo sus primeros 300 caracteres.
+
 ### memory timeline
 
 Muestra las entradas anteriores y posteriores a otra. `--before N` y `--after N`; por defecto, 3 y 3.
@@ -318,7 +320,7 @@ kairos-mem memory forget km_01MAFT6KRP4XAEW4JKD09G3Z7R --confirm
 km_01MAFT6KRP4XAEW4JKD09G3Z7R olvidada
 ```
 
-Si estaba en Kairos, la siguiente [sincronización](#sync) la borra allí.
+Si estaba en Kairos, la siguiente [sincronización](#sync) la borra allí. Una [memoria del equipo](privacy.es.md#las-memorias-del-equipo) solo se quita de este equipo.
 
 ### memory export, import
 

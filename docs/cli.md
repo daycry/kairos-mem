@@ -224,6 +224,8 @@ Prices change every night, so older data is wrong.
 
 `--max-chars N` limits the body. By default, 4000 characters. It counts as opened, once a day, in the [counts of use](privacy.md#the-counts-of-use).
 
+It also opens a [memory of the team](privacy.md#the-memories-of-the-team), with the id that the context gives: only its first 300 characters.
+
 ### memory timeline
 
 Shows the entries before and after another one. `--before N` and `--after N`; by default, 3 and 3.
@@ -318,7 +320,7 @@ kairos-mem memory forget km_01MAFT6KRP4XAEW4JKD09G3Z7R --confirm
 km_01MAFT6KRP4XAEW4JKD09G3Z7R forgotten
 ```
 
-If it was in Kairos, the next [sync](#sync) deletes it there.
+If it was in Kairos, the next [sync](#sync) deletes it there. A [memory of the team](privacy.md#the-memories-of-the-team) is only removed from this computer.
 
 ### memory export, import
 

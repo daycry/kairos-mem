@@ -72,7 +72,7 @@ You can search in Kairos, but the sync cannot upload. The default is read and wr
 kairos-mem logout
 ```
 
-It revokes the token in Kairos and deletes it from the computer. If the server does not answer, it deletes it from the computer all the same and says `"revoked":false`.
+It revokes the token in Kairos and deletes it from the computer. If the server does not answer, it deletes it from the computer all the same and says `"revoked":false`. It also deletes the copy of the [memories of the team](privacy.md#the-memories-of-the-team) of every project of that Kairos.
 
 ## 3. Check it
 
@@ -132,6 +132,14 @@ After the entries, the sync sends how many times each memory was given to the ag
 ### What comes back from the portal
 
 If the server supports it, the sync brings the validation, replacement and deletion of the entries you uploaded. An entry deleted in the portal stops appearing in the context and in the searches. The content edited in the portal only replaces yours when you resolve a conflict with `take-remote`. Entries of other computers are not downloaded: search for them with `--scope all`.
+
+The exception are the validated ones. Each sync brings a copy of the newest that are not here, up to 30, and the context at the start shows some of them with the word `team`. It needs Kairos 0.7.0 or later.
+
+- It looks at the 100 newest validated memories of the project. It leaves out the sessions.
+- A sync that is cut keeps the previous list. A complete one replaces it.
+- `kairos-mem memory show <id>` opens the copy, which has the first 300 characters.
+
+What it keeps and when it is deleted: [The memories of the team](privacy.md#the-memories-of-the-team).
 
 ## Conflicts
 

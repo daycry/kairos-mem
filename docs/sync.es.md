@@ -72,7 +72,7 @@ Puedes buscar en Kairos, pero la sincronización no puede subir. Por defecto es 
 kairos-mem logout
 ```
 
-Revoca el token en Kairos y lo borra del equipo. Si el servidor no responde, lo borra del equipo igualmente y dice `"revoked":false`.
+Revoca el token en Kairos y lo borra del equipo. Si el servidor no responde, lo borra del equipo igualmente y dice `"revoked":false`. También borra la copia de las [memorias del equipo](privacy.es.md#las-memorias-del-equipo) de todos los proyectos de ese Kairos.
 
 ## 3. Compruébalo
 
@@ -132,6 +132,14 @@ Después de las entradas, la sincronización envía cuántas veces se entregó c
 ### Qué vuelve del portal
 
 Si el servidor lo admite, la sincronización trae la validación, la sustitución y el borrado de las entradas que subiste. Una entrada borrada en el portal deja de aparecer en el contexto y en las búsquedas. El contenido editado en el portal solo sustituye al tuyo cuando resuelves un conflicto con `take-remote`. Las entradas de otros equipos no se descargan: búscalas con `--scope all`.
+
+La excepción son las validadas. Cada sincronización trae una copia de las más nuevas que no están aquí, hasta 30, y el contexto al empezar muestra algunas con la palabra `equipo`. Necesita Kairos 0.7.0 o posterior.
+
+- Mira las 100 memorias validadas más nuevas del proyecto. No trae las sesiones.
+- Una sincronización que se corta conserva la lista anterior. Una completa la sustituye.
+- `kairos-mem memory show <id>` abre la copia, que tiene los primeros 300 caracteres.
+
+Qué guarda y cuándo se borra: [Las memorias del equipo](privacy.es.md#las-memorias-del-equipo).
 
 ## Conflictos
 

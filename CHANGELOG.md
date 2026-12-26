@@ -7,6 +7,7 @@
 - **The context at the start is an index**: the line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it with `kairos-mem memory show <id>`. The limit is still 4,000 characters.
 - **The context comes back after `/clear` and after a compaction** in Claude Code and Codex. OpenCode never lost it. Cursor gives no moment to add it after a compaction. See [Context at the start](docs/how-it-works.md#context-at-the-start).
 - **It counts how much each memory is used**: given in the context, named in an answer and opened. `kairos-mem doctor` shows it. It keeps only ids, days and numbers, and the context now asks the agent to name the id of the memory that it uses. The first two counts go up to a Kairos that takes them; no released version does yet. See [The counts of use](docs/privacy.md#the-counts-of-use).
+- **What your team validated reaches your agent**: each sync brings a copy of the newest validated memories of the project that are not on your computer, up to 30 with 300 characters each, and the context at the start shows a few, marked `team`. The copy is replaced in each sync and deleted when you log out or lose access. It needs a project linked to Kairos 0.7.0 or later. See [The memories of the team](docs/privacy.md#the-memories-of-the-team).
 
 ## 1.10.1
 

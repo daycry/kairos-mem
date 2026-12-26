@@ -7,6 +7,7 @@
 - **El contexto al empezar es un índice**: la línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla con `kairos-mem memory show <id>`. El límite sigue en 4.000 caracteres.
 - **El contexto vuelve después de `/clear` y de compactar** en Claude Code y en Codex. En OpenCode no se perdía. Cursor no da un momento para añadirlo después de compactar. Ver [Contexto al empezar](docs/how-it-works.es.md#contexto-al-empezar).
 - **Cuenta cuánto se usa cada memoria**: entregada en el contexto, nombrada en una respuesta y abierta. `kairos-mem doctor` lo muestra. Solo guarda ids, días y números, y ahora el contexto pide al agente que nombre el id de la memoria que usa. Las dos primeras cuentas suben a un Kairos que las admita; todavía no lo hace ninguna versión publicada. Ver [Las cuentas de uso](docs/privacy.es.md#las-cuentas-de-uso).
+- **Lo que validó tu equipo llega a tu agente**: cada sincronización trae una copia de las memorias validadas más nuevas del proyecto que no están en tu equipo, hasta 30 con 300 caracteres cada una, y el contexto al empezar muestra unas pocas, marcadas con `equipo`. La copia se sustituye en cada sincronización y se borra al cerrar la sesión o al perder el acceso. Necesita un proyecto enlazado con Kairos 0.7.0 o posterior. Ver [Las memorias del equipo](docs/privacy.es.md#las-memorias-del-equipo).
 
 ## 1.10.1
 
