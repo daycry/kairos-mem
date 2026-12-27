@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar
+## 1.12.0
 
 - **Revisar lo que ya no se usa**: `kairos-mem memory review` lista las memorias que Kairos propone archivar o volver a mirar, y `accept`, `snooze` y `reject` anotan lo que decides. El agente puede listarlas y explicarlas; decides tú. Necesita Kairos 0.12.0 o posterior. Ver [memory review](docs/cli.es.md#memory-review).
 - **Lo que se archiva en Kairos se oculta también aquí**, en el contexto y en la búsqueda, y vuelve cuando se desarchiva.

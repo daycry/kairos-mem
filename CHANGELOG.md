@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.12.0
 
 - **Review what is no longer used**: `kairos-mem memory review` lists the memories that Kairos proposes to archive or to look at again, and `accept`, `snooze` and `reject` record what you decide. The agent can list and explain them; you decide. It needs Kairos 0.12.0 or later. See [memory review](docs/cli.md#memory-review).
 - **What is archived in Kairos is hidden here too**, in the context and in the search, and comes back when it is unarchived.
