@@ -1,4 +1,4 @@
-// The tags of an entry can change here and in Kairos: what each side added or took away stays.
+// The tags and the category of an entry can change here and in Kairos: what each side did stays.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -228,4 +228,95 @@ test('without the tags of Kairos to read, it waits', async () => {
   there.answer = () => null;
   await sync();
   assert.deepEqual([remote(id).payload.content, tags(id)], ['y otro', ['suya']]);
+});
+
+const category = id => remote(id).payload.category;
+
+test('the category that changed in Kairos stays, until it changes here', async () => {
+  const { id } = save({ category: 'interfaz' });
+  await sync();
+  edit(id, { category: 'seguridad' });
+  await sync();
+  for (const body of ['otro', 'y otro']) {
+    correct(store, id, { body });
+    await sync();
+    clean(id);
+    assert.deepEqual([remote(id).payload.content, category(id)], [body, 'seguridad']);
+  }
+  validate(store, id, 'validated');
+  await sync();
+  assert.deepEqual([remote(id).payload.validation_status, category(id)], ['validated', 'seguridad']);
+});
+
+test('the category that changes only here goes up, also when it comes from the kind', async () => {
+  const { id } = save();
+  await sync();
+  assert.equal(category(id), 'decision');
+  save({ kind: 'lesson' });
+  await sync();
+  assert.equal(category(id), store.get(id).kind);
+  edit(id, { validation_status: 'validated' });
+  await sync();
+  save({ kind: 'lesson', category: 'interfaz' });
+  await sync();
+  clean(id);
+  assert.equal(category(id), 'interfaz');
+});
+
+test('with another category on each side the user decides', async () => {
+  for (const [choice, wins] of [['keep-local', 'mía'], ['take-remote', 'suya']]) {
+    const source = { plugin: 'p', id: choice }, { id } = save({ source, category: 'interfaz' });
+    await sync();
+    edit(id, { category: 'suya' });
+    await sync();
+    save({ source, category: 'mía' });
+    await sync(); await sync();
+    assert.deepEqual([choice, category(id), Boolean(state(id).conflict)], [choice, 'suya', true]);
+    await sync('--resolve', id, choice);
+    await sync();
+    clean(id);
+    assert.deepEqual([choice, category(id)], [choice, wins]);
+    correct(store, id, { body: 'la última' });
+    await sync();
+    clean(id);
+    assert.deepEqual([choice, remote(id).payload.content, category(id)], [choice, 'la última', wins]);
+  }
+});
+
+test('the same new category on both sides is not a conflict', async () => {
+  const { id } = save({ category: 'interfaz' });
+  await sync();
+  edit(id, { category: 'seguridad' });
+  await sync();
+  save({ category: 'seguridad', body: 'otro' });
+  await sync();
+  clean(id);
+  assert.deepEqual([remote(id).payload.content, category(id)], ['otro', 'seguridad']);
+});
+
+test('a session always goes up with its own category', async () => {
+  const { id } = session('uno');
+  await sync();
+  edit(id, { category: 'otra' });
+  await sync();
+  session('dos');
+  await sync();
+  clean(id);
+  assert.deepEqual([/dos/.test(remote(id).payload.content), category(id)], [true, 'agent-session']);
+});
+
+test('an upload that was cut keeps the category of Kairos', async () => {
+  const { id } = save({ category: 'interfaz' });
+  await sync();
+  edit(id, { category: 'seguridad' });
+  await sync();
+  correct(store, id, { body: 'cortado' });
+  const { tool } = kairos.state;
+  kairos.state.tool = (name, args) => name === 'remember' ? 'destroy' : tool(name, args);
+  await sync();
+  kairos.state.tool = tool;
+  correct(store, id, { body: 'después' });
+  await sync(); await sync();
+  clean(id);
+  assert.deepEqual([remote(id).payload.content, category(id)], ['después', 'seguridad']);
 });

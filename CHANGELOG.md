@@ -7,7 +7,7 @@
 - **Review what is no longer used**: `kairos-mem memory review` lists the memories that Kairos proposes to archive or to look at again, and `accept`, `snooze` and `reject` record what you decide. The agent can list and explain them; you decide. It needs Kairos 0.12.0 or later. See [memory review](docs/cli.md#memory-review).
 - **What is archived in Kairos is hidden here too**, in the context and in the search, and comes back when it is unarchived.
 - **What is recovered in Kairos comes back here** at the next sync. Until now, a deletion there was final in this computer. What you deleted here with `memory forget` does not come back.
-- **The tags of both sides are kept.** The ones that were added or removed in Kairos, such as the mark of a rule, stay when the entry goes up again from here, together with the ones that you change here. See [Tags](docs/sync.md#tags).
+- **The tags and the category that change in Kairos are kept.** The tags that were added or removed there, such as the mark of a rule, stay when the entry goes up again from here, together with the ones that you change here. So does its category; if you changed it here too, it is a conflict that you decide. See [Tags and category](docs/sync.md#tags-and-category).
 
 ## 1.11.1
 

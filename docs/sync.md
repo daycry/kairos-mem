@@ -145,7 +145,7 @@ The exception are the validated ones. Each sync brings a copy of the newest that
 
 What it keeps and when it is deleted: [The memories of the team](privacy.md#the-memories-of-the-team).
 
-### Tags
+### Tags and category
 
 The tags of an entry can change here and in Kairos, and what each side did is kept. There is nothing to choose:
 
@@ -153,11 +153,13 @@ The tags of an entry can change here and in Kairos, and what each side did is ke
 - One that you add or remove here is added or removed there.
 - Kairos takes 64 tags in an entry. If there are more, the ones that it already had go first.
 
-The tags that were added in Kairos are not brought to your computer: `memory show` and `memory search` use the ones of here.
+The category that was changed in Kairos stays too. If you changed it here as well, to another one, it is a [conflict](#conflicts). A session always keeps its own category.
+
+Neither of them is brought to your computer: `memory show` and `memory search` use the ones of here.
 
 ## Conflicts
 
-There is a conflict when you change an entry here and its text in Kairos is not the one that went up from this computer, for example because somebody edited it in the portal. That entry stops syncing until you choose; the rest goes on. If only its validation or its [tags](#tags) changed there, there is no conflict once a sync has seen it.
+There is a conflict when you change an entry here and its text in Kairos is not the one that went up from this computer, for example because somebody edited it in the portal. That entry stops syncing until you choose; the rest goes on. If only its validation, its tags or its [category](#tags-and-category) changed there, there is no conflict once a sync has seen it.
 
 There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. If both have the same title and the same text, there is nothing to choose and they become the same entry, with the tags and references that Kairos already had; yours are added the next time that it goes up from here. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
 
@@ -178,7 +180,7 @@ Choose one of the two:
 
 `take-remote` cannot bring an entry that was deleted in Kairos, or whose content is too large. In that case, use `keep-local`.
 
-With both, the [tags](#tags) of Kairos stay.
+With both, the [tags](#tags-and-category) of Kairos stay. So does its category, unless you changed it here and choose `keep-local`.
 
 After `keep-local` the entry in Kairos is yours too: if you forget it, it is also deleted there.
 
