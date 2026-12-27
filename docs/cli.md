@@ -410,7 +410,7 @@ There are two kinds of proposal, both about memories that nobody has used for a 
 - `--status accepted` does not show the ones that you accepted to archive, because they are already archived.
 - Without a session it ends with exit code 2 or 3; without the permission, with 6; with an older Kairos, with 7.
 
-With `--json`, the list is `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20"}`. `measured_since` is `null` if Kairos has not measured the use yet. A decision is `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
+With `--json`, the list is `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0}`. `measured_since` is `null` if Kairos has not measured the use yet. `left_out` is how many of that page are of a kind that this version does not know. A decision is `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 

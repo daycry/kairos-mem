@@ -139,7 +139,7 @@ If the project is linked to Kairos and its context is on, each sync brings the m
 - Each complete sync replaces the list. What is no longer validated, or was replaced, archived or deleted in Kairos, stays here **until the next sync**.
 - The copy is deleted when you log out, when you link the project to another one, when the session expires, when you turn the context off, and when Kairos says that you no longer have access. The logout and `setup` delete it at once. A link that was changed in another way is seen at the next sync, or at the next session if the folders are on the same drive. The rest is seen at the next session or sync **of that project**: without a connection to see that you lost access, or if kairos-mem is not used again in the project, the copy stays. Then delete `team.json` by hand.
 - `memory forget <id> --confirm` removes one from this computer for good. It keeps its id, so that it does not come back. In Kairos it stays.
-- In a linked project, `team.json` also keeps the ids of the entries of yours that you forget, for the same reason and also with the context off. They are ids without any text, 3000 at most: the oldest ones go first.
+- In a linked project, `team.json` also keeps the ids of the entries of yours that you forget, except the sessions, for the same reason and also with the context off. They are ids without any text, 3000 at most: the oldest ones go first.
 
 ## Copy the memory to a file
 

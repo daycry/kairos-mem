@@ -74,7 +74,7 @@ test('accept, snooze and reject, each with its id; repeating a reject changes no
 });
 
 test('without a valid id nothing is asked for', async () => {
-  for (const args of [['accept'], ['accept', '../usage'], ['accept', 'a', 'b'], ['all'], ['accept', 'a', '--days', '3'], ['snooze', 'a', '--days', '0'], ['snooze', 'a', '--days', '366'], ['reject', 'a', '--status', 'open']]) {
+  for (const args of [['accept'], ['accept', '../usage'], ['accept', '--', '-h'], ['accept', 'a', 'b'], ['all'], ['accept', 'a', '--days', '3'], ['snooze', 'a', '--days', '0'], ['snooze', 'a', '--days', '366'], ['reject', 'a', '--status', 'open']]) {
     const { exit, error } = await json(...args);
     assert.deepEqual([args.join(' '), exit, error.code], [args.join(' '), 64, 'usage']);
   }
@@ -103,6 +103,18 @@ test('without the capability, the session or the permission it says which one', 
   assert.equal(asked().length, 0);
   writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema":1}');
   assert.deepEqual([(await json()).exit, asked().length], [64, 0]);
+});
+
+test('of a kind that it does not know it says that there are more, and never what a decision did', async () => {
+  const [other] = kairos.state.review.items = [propose('de otro tipo', { kind: 'merge' }), propose('b'), propose('c')];
+  const { text } = await command('--limit', '1');
+  assert.match(text, /^1 más de un tipo que esta versión no conoce/);
+  assert.match(text, /añade --cursor 1$/m);
+  assert.doesNotMatch(text, /nada que revisar|de otro tipo/);
+  assert.deepEqual([(await json('--limit', '1')).left_out, (await json()).left_out], [1, 1]);
+  assert.match((await command('accept', other.id)).text, /Kairos lo ha anotado como accepted\. Míralo en el portal/);
+  kairos.state.review.answer = record => record.method === 'POST' ? { status: 200, body: { id: kairos.state.review.items[1].id, kind: 'archive', status: 'rejected' } } : null;
+  assert.doesNotMatch((await command('accept', kairos.state.review.items[1].id)).text, /archivada/);
 });
 
 test('to decide, the validate permission is enough', async () => {

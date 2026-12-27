@@ -410,7 +410,7 @@ Hay dos tipos de propuesta, los dos sobre memorias que nadie ha usado en mucho t
 - `--status accepted` no enseña las que aceptaste archivar, porque ya están archivadas.
 - Sin sesión termina con el código 2 o 3; sin el permiso, con el 6; con un Kairos anterior, con el 7.
 
-Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20"}`. `measured_since` es `null` si Kairos aún no ha medido el uso. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
+Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0}`. `measured_since` es `null` si Kairos aún no ha medido el uso. `left_out` es cuántas de esa página son de un tipo que esta versión no conoce. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 

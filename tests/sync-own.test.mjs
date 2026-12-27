@@ -401,3 +401,46 @@ test('what is recovered in Kairos is replaced only if it is the text that went u
     assert.deepEqual([name, remote(id).content, Boolean(state(id).conflict)], [name, goes ? 'mi corrección' : THEIRS, !goes]);
   }
 });
+
+test('what was cleaned while it was deleted in Kairos: its text is asked for only when it is back, and doctor says what may stay', async () => {
+  const withText = () => kairos.toolCalls().filter(call => call.body.params.arguments.include_content).length;
+  for (const fits of [true, false]) {
+    const { id } = save({ body: 'HERE', source: { plugin: 'p', id: String(fits) } });
+    await sync();
+    const key = state(id).item_id;
+    there.set(key, { ...there.get(key), content: SECRET });
+    edit(id, { deleted: true });
+    await sync();
+    const { base, ...rest } = state(id);
+    store.patch(id, { sync: rest });  // the print is the one of the text that went up, which the next line changes
+    older('HERE', SECRET);
+    await sync();
+    const before = withText();
+    await sync(); await sync();
+    assert.equal(withText(), before);
+    if (!fits) there.limits = { maxBytes: 400 };
+    edit(id, { deleted: false });
+    await sync(); await sync();
+    there.limits = {};
+    await sync();
+    assert.deepEqual([fits, remote(id).content, syncStatus(store).remote_secrets.includes(id)], [fits, fits ? store.get(id).body : SECRET, !fits]);
+  }
+});
+
+test('a clean text that Kairos refused can be tried again after the entry is deleted and recovered there', async () => {
+  const { id } = save({ body: 'HERE' }), { tool } = kairos.state;
+  await sync();
+  there.set(state(id).item_id, { ...remote(id), content: SECRET });
+  older('HERE', SECRET);
+  kairos.state.tool = (name, args) => name === 'remember' ? { result: { content: [], structuredContent: { error: { code: 'forbidden' } }, isError: true } } : tool(name, args);
+  await sync();
+  assert.equal(state(id).remote_secret, 'refused');
+  kairos.state.tool = tool;
+  edit(id, { deleted: true });
+  await sync();
+  edit(id, { deleted: false });
+  await sync();
+  assert.deepEqual([state(id).remote_secret, remote(id).content], ['refused', SECRET]);
+  await sync('--retry-rejected'); await sync();
+  assert.deepEqual([remote(id).content, state(id).remote_secret], [store.get(id).body, undefined]);
+});
