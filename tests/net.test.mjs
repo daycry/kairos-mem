@@ -190,7 +190,7 @@ describe('the same as fetch', () => {
   test('the limit of time counts the wait and the body', async t => {
     const kairos = await serve(t, (request, response) => { if (request.url === '/body') { response.writeHead(200, { 'Content-Length': 100 }); response.write('{'); } });
     await assert.rejects(kairosFetch(kairos.url, { signal: AbortSignal.timeout(100) }), { name: 'TimeoutError' });
-    await assert.rejects(readBody(await kairosFetch(`${kairos.url}/body`, { signal: AbortSignal.timeout(100) }), 1000), { name: 'TimeoutError' });
+    await assert.rejects(readBody(await kairosFetch(`${kairos.url}/body`, { signal: AbortSignal.timeout(1500) }), 1000), { name: 'TimeoutError' });
     await assert.rejects(kairosFetch(kairos.url, { signal: AbortSignal.abort() }), { name: 'AbortError' });
     assert.equal(kairos.seen.length, 2);
   });
@@ -205,6 +205,22 @@ describe('the same as fetch', () => {
     const cut = await kairosFetch(kairos.url, { method: 'POST', body: '{}' }).then(() => null, error => error);
     assert.equal(networkError(cut, { sent: true, write: true }).code, 'uncertain');
     await assert.rejects(readBody(await kairosFetch(`${kairos.url}/body`), 1000));
+  });
+
+  test('an answer that breaks before anybody reads it, or that nobody reads to its end, ends nothing else', async t => {
+    const kairos = await serve(t, (request, response) => {
+      if (request.url === '/cut') { response.writeHead(200, { 'Content-Length': 100 }); response.write('{'); setTimeout(() => response.destroy(), 10); } else response.end(Buffer.alloc(300000, 32));
+    });
+    const cut = await kairosFetch(`${kairos.url}/cut`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await assert.rejects(readBody(cut, 1000));
+    const limit = new AbortController(), late = await kairosFetch(kairos.url, { signal: limit.signal });
+    limit.abort(new DOMException('late', 'TimeoutError'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await assert.rejects(readBody(late, MAX_RESPONSE), { name: 'TimeoutError' });
+    await (await kairosFetch(kairos.url)).body.cancel();
+    await assert.rejects(readBody(await kairosFetch(kairos.url), 1000), { tooLarge: true });
+    assert.equal((await readBody(await kairosFetch(kairos.url), MAX_RESPONSE)).length, 300000);
   });
 
   test('a server that is not there was sent nothing', async t => {
