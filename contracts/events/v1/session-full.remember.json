@@ -1,0 +1,43 @@
+{
+  "tool": "remember",
+  "arguments": {
+    "event": {
+      "event_id": "d44ee554-8cf9-58b1-94a1-77064656c6f0",
+      "item_id": "f136fd54-821b-58c2-b70c-69580bb3cc1d",
+      "version": 1,
+      "project_id": "demo-project",
+      "session_id": "ses-golden-2",
+      "agent_id": "claude",
+      "event_type": "summary",
+      "occurred_at": "2026-12-17T10:00:00Z",
+      "generate": false,
+      "capture": {
+        "mode": "summary",
+        "hook_event": "SessionEnd",
+        "fingerprint": "8885af83fdc3bd63a3b1323859766daaba1a4831952dda7ab784bcd5173495cc"
+      },
+      "payload": {
+        "title": "Sesión 2026-12-17 · claude",
+        "content": "{\"avisos\":[\"git no respondió\"],\"cierre\":\"recuperado_sin_cierre\",\"decisiones\":[\"Decidimos usar JSONL con índice.\"],\"derivados_en\":\"replay\",\"fecha\":\"2026-12-17\",\"ficheros_tocados\":[{\"change\":\"M\",\"path\":\"lib/store.mjs\"}],\"filtro\":\"ca79-v1\",\"fuente\":\"hook\",\"iniciativa\":\"demo\",\"log_hasta\":\"2026-12-17T10:00:00Z\",\"marcadores_cerrados\":[\"fase-9\"],\"materializado_en\":\"2026-12-17T10:00:00Z\",\"pendientes\":[\"Queda por revisar la CI.\"],\"reason\":\"exit\",\"regla_iniciativa\":\"vigente\",\"resumen_por\":\"determinista\",\"runtime\":\"claude\",\"tareas_cambiadas\":[{\"ahora\":\"hecha\",\"antes\":\"pendiente\",\"id\":\"T-30\",\"iniciativa\":\"demo\",\"texto\":\"Escribir la CLI\"}],\"turnos\":3}",
+        "category": "agent-session",
+        "tags": [
+          "runtime:claude",
+          "capture:summary"
+        ],
+        "source": {
+          "uri": "agent://claude/ses-golden-2/badaed99721046f75d739891f5fe0d81f812e1b75fe97c488639ab364019a778",
+          "sha256": "88244f9f778090aaa980ca136191178d636614bb5556234276ca3bf81abd4a10"
+        },
+        "validation_status": "observed",
+        "structured": {
+          "schema_version": "session-summary.v1",
+          "request": "Sesión sobre demo: 3 turno(s), 1 decisión(es), 1 pendiente(s)",
+          "investigated": "Ficheros tocados: lib/store.mjs",
+          "learned": "Decidimos usar JSONL con índice.",
+          "completed": "Sesión sobre demo: 3 turno(s), 1 decisión(es), 1 pendiente(s); La CLI ya funciona.; demo T-30: pendiente → hecha",
+          "next_steps": "Queda por revisar la CI."
+        }
+      }
+    }
+  }
+}

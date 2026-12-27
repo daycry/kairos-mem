@@ -7,6 +7,7 @@ Son los eventos exactos que `kairos-mem` envía a Kairos con `remember {event}`,
 | Fichero | Qué es |
 |---|---|
 | `session-summary.remember.json` | Una sesión materializada: `event_type: summary`, `category: agent-session`, `structured` con `session-summary.v1` |
+| `session-full.remember.json` | Una sesión con todos los campos que pueden subir. Lo que solo se guarda en el equipo, como el idioma o los commits, no está |
 | `session-changed.remember.json` | La misma sesión después de un cambio local: el mismo `item_id`, `version: 2` y un `event_id` nuevo |
 | `milestone.remember.json` | Un hito de custom-agents guardado con `memory save`: `category`, etiqueta de iniciativa y un `fact` de CA-70 que cita literalmente el `content` |
 | `forget.remember.json` | El olvido de la sesión ya subida: `event_type: delete`, el mismo `item_id`, la versión siguiente y sin el texto |

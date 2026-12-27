@@ -1887,7 +1887,7 @@ describe('what goes up of a session', () => {
   const everything = { iniciativa: 'demo', reason: 'other', resumen_por: null, idioma: 'en', captura_hasta: 'abc123', resultado: 'La caja azul ya se usa.', resumen_previo: 'Antes.',
     commits: [{ hash: 'abc1234', titulo: 'Usa la caja azul' }], continuidad: { modo: 'x' }, turnos: 3, avisos: ['Un aviso'],
     tareas_cambiadas: [{ iniciativa: 'demo', id: 'T-1', titulo: 'La caja', antes: 'pendiente', ahora: 'hecha' }, { texto: 'T-2 hecha' }, {}] };
-  const refusedAsBefore = id => store.patch(id, { sync: { state: 'rejected', key: 'k', item_id: 'i', http_status: null, server_code: 'invalid_capture_summary',
+  const refusedAsBefore = id => store.patch(id, { sync: { state: 'rejected', http_status: null, server_code: 'invalid_capture_summary',
     reason: 'Error executing tool remember: Raw automatic input requires full consent', rejected_at: '2026-12-20T10:00:00Z' } });
 
   test('is only what Kairos takes, and the rest stays here', async () => {
@@ -1927,6 +1927,34 @@ describe('what goes up of a session', () => {
     await pass();
     assert.equal(remembered().length, calls + 1);
   });
+
+  // The first sync after an update can find months of them.
+  for (const [name, busy] of [['429', { status: 429, body: { error: { code: 'rate_limited' } }, headers: { 'Retry-After': '30' } }], ['503', { status: 503, body: {}, headers: { 'Retry-After': '30' } }],
+    ['a 429 inside the answer', toolError('Error executing tool remember: Too many requests [code=rate_limited retry_after=30]')]]) {
+    test('many of them go up by batches, and wait when Kairos says so: ' + name, async () => {
+      const ids = Array.from({ length: 70 }, (_, i) => session('s' + i, everything).id);
+      ids.forEach(refusedAsBefore);
+      const taken = [];
+      let left = 0, passes = 0, waits = 0;
+      kairos.state.tool = (tool, args) => {
+        if (tool !== 'remember') return accepted();
+        if (left-- <= 0) return busy;
+        taken.push(args.event.item_id);
+        return accepted();
+      };
+      while (taken.length < 70 && passes++ < 20) {
+        left = passes % 2 ? 20 : 1000;
+        const before = taken.length, report = await pass();
+        assert.ok(taken.length - before <= 50, 'more than one batch');
+        assert.deepEqual([report.rejected, report.uncertain], [0, 0]);
+        if (report.stopped) { waits++; assert.deepEqual([report.stopped.code, report.stopped.retry_after], ['transient', 30]); }
+      }
+      assert.ok(waits > 0);
+      assert.deepEqual([taken.length, new Set(taken).size], [70, 70]);  // each one once
+      assert.ok(ids.every(id => store.get(id).sync.state === 'synced'));
+      assert.equal((await pass()).sent, 0);
+    });
+  }
 
   test('a note refused with that code is not touched', async () => {
     const entry = save('note');
