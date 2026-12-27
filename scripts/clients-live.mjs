@@ -146,7 +146,7 @@ async function turn(text, ...more) {
   check('the client ends well and reached the model', result.code === 0 && result.asked.length > 0, `exit ${result.code}\n${result.out}`);
   return result;
 }
-const closed = () => state().filter(path => /[\\/](outbox|pending|done)[\\/][0-9a-f]+\.json$/.test(path)).length;
+const closed = () => state().filter(path => /[\\/](outbox|pending|processing|done)[\\/][0-9a-f]+\.json$/.test(path)).length;
 
 let last = await turn('Decidimos usar SQLite para la cache.');
 check('the session is captured and its close is queued', closed() === 1, `${last.out}\n${state().join('\n')}`);
