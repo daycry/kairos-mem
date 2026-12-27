@@ -8,6 +8,7 @@
 - **Lo que se archiva en Kairos se oculta también aquí**, en el contexto y en la búsqueda, y vuelve cuando se desarchiva.
 - **Lo que se recupera en Kairos vuelve aquí** en la siguiente sincronización. Hasta ahora, un borrado allí era definitivo en este equipo. Lo que borraste aquí con `memory forget` no vuelve.
 - **Se conservan las etiquetas y la categoría que cambian en Kairos.** Las etiquetas que se añadieron o quitaron allí, como la marca de una regla, se quedan cuando la entrada vuelve a subir desde aquí, junto con las que cambies aquí. También su categoría; si además la cambiaste aquí, es un conflicto que decides tú. Ver [Etiquetas y categoría](docs/sync.es.md#etiquetas-y-categoría).
+- Corregido: Kairos rechazaba todas las sesiones capturadas de un cliente, porque subían con campos que Kairos no admite. A las memorias que guardas no les afectaba. Ahora las sesiones suben solo con lo que admite, y las que se rechazaron por esto suben solas en la siguiente sincronización.
 
 ## 1.11.1
 
