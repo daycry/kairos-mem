@@ -448,7 +448,7 @@ describe('what an earlier version kept', () => {
     store = openStore(repo, { env });
     rmSync(store.indexFile, { force: true });
     store.scrub({ budgetMs: Infinity });
-    assert.deepEqual(store.get(entry.id).sync, { ...sync, base, scrubbed: store.get(entry.id).hash });
+    assert.deepEqual(store.get(entry.id).sync, { ...sync, base, tags: [], scrubbed: store.get(entry.id).hash });
     assert.notEqual(store.get(entry.id).hash, entry.hash, 'it goes up again');
   });
 

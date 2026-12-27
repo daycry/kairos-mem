@@ -145,11 +145,21 @@ La excepción son las validadas. Cada sincronización trae una copia de las más
 
 Qué guarda y cuándo se borra: [Las memorias del equipo](privacy.es.md#las-memorias-del-equipo).
 
+### Etiquetas
+
+Las etiquetas de una entrada pueden cambiar aquí y en Kairos, y se conserva lo que hizo cada lado. No hay nada que elegir:
+
+- La que se añadió en Kairos se queda allí cuando la entrada vuelve a subir, y la que se quitó allí no vuelve. En una sesión, las que pone kairos-mem sí vuelven.
+- La que añades o quitas aquí se añade o se quita allí.
+- Kairos admite 64 etiquetas en una entrada. Si hay más, van primero las que ya tenía.
+
+Las etiquetas que se añadieron en Kairos no se traen a tu equipo: `memory show` y `memory search` usan las de aquí.
+
 ## Conflictos
 
-Hay un conflicto cuando cambias una entrada aquí y su texto en Kairos no es el que subió desde este equipo, por ejemplo porque alguien la editó en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue. Si allí solo cambió su validación, no hay conflicto una vez que una sincronización la ha traído.
+Hay un conflicto cuando cambias una entrada aquí y su texto en Kairos no es el que subió desde este equipo, por ejemplo porque alguien la editó en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue. Si allí solo cambiaron su validación o sus [etiquetas](#etiquetas), no hay conflicto una vez que una sincronización lo ha visto.
 
-También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada, con las etiquetas y referencias que Kairos ya tenía. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
+También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada, con las etiquetas y referencias que Kairos ya tenía; las tuyas se añaden la próxima vez que suba desde aquí. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
 
 `kairos-mem doctor` dice cuántos hay y los ids de los cinco primeros.
 
@@ -167,6 +177,8 @@ Elige una de las dos:
 | `kairos-mem sync --resolve <id> take-remote` | La de Kairos sustituye a la tuya |
 
 `take-remote` no puede traer una entrada borrada en Kairos, ni una cuyo contenido es demasiado grande. En ese caso, usa `keep-local`.
+
+Con las dos, las [etiquetas](#etiquetas) de Kairos se quedan.
 
 Tras `keep-local`, la entrada de Kairos también es tuya: si la olvidas, se borra también allí.
 
