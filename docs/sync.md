@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.11.0 · 1 warning(s)
+kairos-mem 1.11.1 · 1 warning(s)
 project: /home/ana/shop · capture summary · context auto · my-project at https://kairos.example.com
 login: active until 2027-03-22T21:27:11Z
 memory: 3 entries, the last one of 2026-12-22
@@ -143,7 +143,7 @@ What it keeps and when it is deleted: [The memories of the team](privacy.md#the-
 
 ## Conflicts
 
-There is a conflict when you change an entry here and it also changed in the portal. That entry stops syncing until you choose; the rest goes on.
+There is a conflict when you change an entry here and its text in Kairos is not the one that went up from this computer, for example because somebody edited it in the portal. That entry stops syncing until you choose; the rest goes on. If only its validation changed there, there is no conflict once a sync has brought it.
 
 There is also one when two computers save an entry with the same `source`: the first one that syncs goes up, and the other one is a conflict in its computer. If both have the same title and the same text, there is nothing to choose and they become the same entry, with the tags and references that Kairos already had. It needs a Kairos that gives the state of the entries (`state_supported` in `kairos-mem memory status --json`); without that, the entry is rejected.
 
@@ -182,7 +182,7 @@ In three cases nothing is wrong with the entries, so they wait and go up by them
 
 Entries that an earlier version already marked as rejected need `--retry-rejected` once: up to 1.4.3 because of the session, and up to 1.5.1 because Kairos was unavailable or busy.
 
-A deletion does not remove what another person wrote. If somebody changed the entry after your last sync, the deletion waits and `rejections` shows it as a conflict. Look at the entry in the portal: if it is yours, delete it there and the next sync ends the deletion. For both things, to end it and to tell your upload from another one after a cut, the session has to be able to read the project.
+A deletion does not remove what another person wrote. If somebody changed the entry after your last sync, or if its text there is not the one that went up from this computer, the deletion waits and `rejections` shows it as a conflict. Look at the entry in the portal: if it is yours, delete it there and the next sync ends the deletion. For both things, to end it and to tell your upload from another one after a cut, the session has to be able to read the project.
 
 ## In CI
 

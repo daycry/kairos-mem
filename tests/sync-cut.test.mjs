@@ -9,7 +9,7 @@ import { observationReply } from './helpers/fake-kairos.mjs';
 import { eventIds, openStore } from '../lib/store.mjs';
 import { forget, validate } from '../lib/memory/curation.mjs';
 import { exportText, importFile } from '../lib/memory/transfer.mjs';
-import { eventOf, pendingEntries, retryRejected, syncPass, syncStatus } from '../lib/memory/sync.mjs';
+import { eventOf, pendingEntries, retryRejected, syncPass, syncStatus, tombstoneStatus } from '../lib/memory/sync.mjs';
 
 const home = mkdtempSync(join(tmpdir(), 'kairos-mem-sync-cut-')), repo = join(home, 'repo');
 mkdirSync(join(repo, '.git'), { recursive: true }); mkdirSync(join(repo, '.kairos'));
@@ -254,10 +254,11 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
       assert.equal(get().sync.version, 0);
       kairos.refuses = null;
       if (changed) { kairos.portal(item, { content: 'of another person' }); await passes(1); assert.ok(get().sync.conflict); }
-      const uploads = kairos.calls.length;
       forget(store, id);
       await passes();
-      assert.deepEqual(kairos.calls.slice(uploads).map(event => [event.event_type, event.version]), changed ? [] : [['delete', 2]]);
+      // Kairos refuses the one over another version: that deletion waits.
+      const { event_type: type, version, payload } = kairos.items.get(item);
+      assert.deepEqual([type, version, payload.content, tombstoneStatus(store).pending], changed ? ['note', 2, 'of another person', 1] : ['delete', 2, '', 0]);
     }
   });
 
@@ -267,7 +268,7 @@ describe('what a version up to 1.10.0 left when it sent a validated entry withou
       kairos.items.get(item).payload.validation_status = 'validated';
       const { sync } = get();
       if (left === 'cut') store.patch(id, { sync: { ...sync, event: { ...sync.event, payload: { ...sync.event.payload, validation_status: 'validated' } } } });
-      assert.deepEqual(await passes(), [1, 0, 0], left);
+      assert.deepEqual(await passes(), [0, 1, 0], left);  // a pass compares the text first
       const { payload } = kairos.items.get(item);
       assert.deepEqual([payload.validation_status, payload.evidence, get().validation_status], ['validated', ['Already validated in version 1 of this entry'], 'validated'], left);
       // The same with this version: cut, refused, and sent when the user asks.

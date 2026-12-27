@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ContractError } from '../lib/errors.mjs';
 import { redact } from '../lib/redact.mjs';
+import { printOf, textOf } from '../lib/memory/sent.mjs';
 import { openStore, partitionFor, Store } from '../lib/store.mjs';
 
 let home, env, repo;
@@ -439,6 +440,7 @@ describe('what an earlier version kept', () => {
     const sync = { state: 'synced', key: 'ab'.repeat(32), item_id: '0b9f3c1e-1111-4222-8333-944455556666', version: 2, event_id: '1b9f3c1e-1111-4222-8333-944455556666', hash: entry.hash, validation: 'observed' };
     store.patch(entry.id, { sync });
     store = plant(store, 'a');
+    const base = printOf(textOf(store.get(entry.id)));  // of the text that went up
     appendFileSync(store.file, '{"id":"km_broken", \n');
     assert.equal(store.scrub({ budgetMs: Infinity }), null);
     assert.match(readFileSync(store.file, 'utf8'), /km_broken/);
@@ -446,7 +448,7 @@ describe('what an earlier version kept', () => {
     store = openStore(repo, { env });
     rmSync(store.indexFile, { force: true });
     store.scrub({ budgetMs: Infinity });
-    assert.deepEqual(store.get(entry.id).sync, { ...sync, scrubbed: store.get(entry.id).hash });
+    assert.deepEqual(store.get(entry.id).sync, { ...sync, base, scrubbed: store.get(entry.id).hash });
     assert.notEqual(store.get(entry.id).hash, entry.hash, 'it goes up again');
   });
 

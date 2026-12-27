@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## 1.11.1
+
+- Corregido: una sincronización solo sustituye un texto de Kairos cuando es el que subió desde este equipo. Cualquier otro texto se queda allí y, si además cambiaste la entrada aquí, es un conflicto que decides tú. Lo mismo vale para los borrados: otro texto se queda allí y el borrado espera. Actualiza a esta versión. Ver [Conflictos](docs/sync.es.md#conflictos).
+
 ## 1.11.0
 
 - **El contexto al empezar es un índice**: la línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla con `kairos-mem memory show <id>`. El límite sigue en 4.000 caracteres.

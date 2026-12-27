@@ -122,7 +122,8 @@ test('a Kairos that does not say that it takes the counts gets no call, and they
   rule('a'); await start('s1');
   await sync(); await sync();
   assert.equal(kairos.usageCalls().length, 0);
-  assert.equal(kairos.requests.filter(item => item.url === '/v1/auth/me').length, 1);  // asked again once a day
+  // Once by the first sync, which has no answer kept, and once for the counts, which ask again once a day.
+  assert.equal(kairos.requests.filter(item => item.url === '/v1/auth/me').length, 2);
   assert.deepEqual(counts(), [1, 0, 0]);
   // It is updated: the next day it is known, and the counts go up.
   kairos.state.authMe = withUsage(true);
