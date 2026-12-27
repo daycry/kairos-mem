@@ -8,6 +8,10 @@
 - **What is archived in Kairos is hidden here too**, in the context and in the search, and comes back when it is unarchived.
 - **What is recovered in Kairos comes back here** at the next sync. Until now, a deletion there was final in this computer. What you deleted here with `memory forget` does not come back.
 
+## 1.11.1
+
+- Fixed: a sync only replaces a text in Kairos when it is the one that went up from this computer. Any other text stays there, and if you also changed the entry here, it is a conflict that you decide. The same goes for deletions: another text stays there, and the deletion waits. Update to this version. See [Conflicts](docs/sync.md#conflicts).
+
 ## 1.11.0
 
 - **The context at the start is an index**: the line of each session and of each validated memory says its state, its date, its id and about how many tokens it takes to open it with `kairos-mem memory show <id>`. The limit is still 4,000 characters.

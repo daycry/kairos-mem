@@ -61,7 +61,7 @@ test('page by page, by state, and an empty one says whether Kairos has measured'
   for (const args of [['--limit', '0'], ['--limit', '101'], ['--status', 'x'], ['--days', '3']]) assert.equal((await json(...args)).error.code, 'usage');
 });
 
-test('accept, snooze and reject, each with its id; repeating one changes nothing', async () => {
+test('accept, snooze and reject, each with its id; repeating a reject changes nothing', async () => {
   const items = kairos.state.review.items = [propose('a'), propose('b', { kind: 'review' }), propose('c'), propose('d')];
   assert.match((await command('accept', items[0].id)).text, /archivada en Kairos\. Aquí se oculta en la próxima sincronización/);
   assert.match((await command('accept', items[1].id)).text, /sigue valiendo/);
@@ -86,14 +86,15 @@ test('without the capability, the session or the permission it says which one', 
   const cases = [
     [() => can(undefined, { review: false }), 7, /needs Kairos 0\.12\.0/],
     [() => can(['read', 'write']), 6, /no validate permission in the project my-project/],
+    [() => can(['validate']), 6, /no read permission in the project my-project/, [[]]],
     [() => can(undefined, { scopes: ['read'] }), 6, /no validate permission/],
     [() => can(null), 6, /does not reach the project my-project/],
     [() => { kairos.state.authMe = () => ({ status: 401, body: {} }); }, 3, /kairos-mem login/],
     [() => { env = { LOCALAPPDATA: env.LOCALAPPDATA, XDG_STATE_HOME: env.XDG_STATE_HOME }; }, 2, /there is no session/],
   ];
-  for (const [prepare, code, says] of cases) {
+  for (const [prepare, code, says, commands = [[], ['accept', id]]] of cases) {
     prepare();
-    for (const args of [[], ['accept', id]]) {
+    for (const args of commands) {
       const { exit, error } = await json(...args);
       assert.equal(exit, code, String(says));
       assert.match(error.message, says);
@@ -102,6 +103,11 @@ test('without the capability, the session or the permission it says which one', 
   assert.equal(asked().length, 0);
   writeFileSync(join(repo, '.kairos', 'project.json'), '{"schema":1}');
   assert.deepEqual([(await json()).exit, asked().length], [64, 0]);
+});
+
+test('to decide, the validate permission is enough', async () => {
+  can(['validate']);
+  assert.equal((await json('reject', kairos.state.review.items[0].id)).status, 'rejected');
 });
 
 test('what Kairos refuses, or a cut, is said as it is', async () => {
@@ -116,9 +122,13 @@ test('what Kairos refuses, or a cut, is said as it is', async () => {
   assert.match((await refused('accept', randomUUID()))[2], /no proposal/);
   for (const answer of ['destroy', { status: 500, body: {} }]) {
     kairos.state.review.answer = record => record.method === 'POST' ? answer : null;
-    [exit, , message] = await refused('snooze', stale.id);
+    [exit, , message] = await refused('reject', stale.id);
     assert.equal(exit, 8);
     assert.match(message, /run the same command again/);
+    // Each snooze counts its days again: it is not repeated without looking.
+    [exit, , message] = await refused('snooze', stale.id);
+    assert.equal(exit, 8);
+    assert.match(message, /--status snoozed before repeating it/);
   }
   kairos.state.review.answer = () => ({ status: 503, body: {}, headers: { 'Retry-After': '3' } });
   assert.deepEqual([(await json()).exit, (await json('accept', stale.id)).error.retry_after], [5, 3]);
@@ -128,10 +138,12 @@ test('what Kairos refuses, or a cut, is said as it is', async () => {
 });
 
 test('a title cannot write on the terminal, give a secret nor give an order', async () => {
-  kairos.state.review.items = [propose(`Uno\u001b[2J\n- 2026-01-01 · falsa password=Fixture-9182x ${TOKEN}\u202e`), propose('dos', { id: '../../x' }), propose('sin id', { id: undefined }), propose('nulo', { id: null }), propose(`${TOKEN.slice(0, 12)}\u200b${TOKEN.slice(12)}`), propose('tres', { kind: '\u001b[31m', reason: { a: 1 }, created_at: '\u001b[2J' })];
+  kairos.state.review.items = [propose(`Uno\u001b[2J\n- 2026-01-01 · falsa password=Fixture-9182x ${TOKEN}\u202e`), propose('dos', { id: '../../x' }), propose('sin id', { id: undefined }), propose('nulo', { id: null }), propose(`${TOKEN.slice(0, 12)}\u200b${TOKEN.slice(12)}`), propose('', { status: 'open', reason: { a: 1 }, created_at: '\u001b[2J' }), propose('de otro tipo', { kind: 'merge' }), propose('tres', { kind: '\u001b[31m' })];
   const { text } = await command(), result = await json();
   assert.equal(result.items.length, 3);
-  assert.deepEqual([result.items[2].kind, result.items[2].reason, result.items[2].created_at], [null, null, null]);
+  assert.deepEqual([result.items[2].title, result.items[2].reason, result.items[2].created_at], ['', null, null]);
+  assert.match(text, /archivarla · \(sin título\)/);
+  assert.doesNotMatch(text, /de otro tipo|tres/);
   for (const out of [text, JSON.stringify(result)]) for (const bad of ['\u001b', '\u202e', 'Fixture-9182x', TOKEN]) assert.ok(!out.includes(bad), JSON.stringify(bad));
   assert.doesNotMatch(text, /^- 2026-01-01/m);
 });

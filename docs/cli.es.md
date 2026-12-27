@@ -91,7 +91,7 @@ kairos-mem doctor
 ```
 
 ```text
-kairos-mem 1.11.0 · todo en orden
+kairos-mem 1.11.1 · todo en orden
 proyecto: /home/ana/shop · captura summary · contexto auto · solo local
 sesión: ninguna
 memoria: 0 entrada(s)
@@ -377,7 +377,7 @@ Con `--json` sigue el [contrato](../contracts/memory/v1/README.es.md): lee `{"mi
 
 ### memory review
 
-Lista lo que Kairos propone revisar y anota lo que decides. Necesita Kairos 0.12.0 o posterior y una sesión con el permiso `validate` en el proyecto, que el `login` normal ya pide.
+Lista lo que Kairos propone revisar y anota lo que decides. Necesita Kairos 0.12.0 o posterior y una sesión con los permisos `read` y `validate` en el proyecto, que el `login` normal ya pide. Para decidir basta con `validate`.
 
 ```sh
 kairos-mem memory review
@@ -404,8 +404,10 @@ Hay dos tipos de propuesta, los dos sobre memorias que nadie ha usado en mucho t
 | `--cursor` | El que dio la página anterior |
 
 - Una memoria archivada no se borra: se oculta para todos, y el portal de Kairos la puede recuperar. Aquí se oculta desde la [siguiente sincronización](sync.es.md#qué-vuelve-del-portal).
-- La decisión se guarda en Kairos al momento. Si se corta la conexión, termina con el código de salida 8: ejecuta otra vez el mismo comando, repetirlo no cambia nada.
-- Si la memoria se usó o se validó después de la propuesta, o alguien ya decidió otra cosa, no cambia nada y termina con el código 7.
+- La decisión se guarda en Kairos al momento. Si se corta la conexión, termina con el código de salida 8. Repetir `accept` o `reject` no cambia nada. Antes de repetir `snooze`, mira `--status snoozed`: cada vez cuenta los días desde ese momento.
+- Si la memoria se validó, se citó o se sustituyó después de la propuesta, o alguien ya decidió otra cosa, no cambia nada y termina con el código 7.
+- Abrir la memoria antes de decidir no lo impide, pero cuenta como uso: si dejas la decisión para otro día, Kairos puede retirar la propuesta. Si aun así quieres archivarla, hazlo en el portal.
+- `--status accepted` no enseña las que aceptaste archivar, porque ya están archivadas.
 - Sin sesión termina con el código 2 o 3; sin el permiso, con el 6; con un Kairos anterior, con el 7.
 
 Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20"}`. `measured_since` es `null` si Kairos aún no ha medido el uso. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
@@ -433,7 +435,7 @@ kairos-mem memory status --json
 ```
 
 ```json
-{"provider":"kairos-mem","provider_version":"1.11.0","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
+{"provider":"kairos-mem","provider_version":"1.11.1","contract":"1","capabilities":["save","search","context","candidates"],"capture":true,"store":{"entries":3,"last_entry_at":"2026-12-22T21:24:21Z"},"sync":null,"warnings":[]}
 ```
 
 `sync` es `null` sin un proyecto enlazado.
@@ -580,7 +582,7 @@ kairos-mem version --json
 ```
 
 ```json
-{"version":"1.11.0","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
+{"version":"1.11.1","contract":"1","contracts":{"cli":"1","memory":"1","enricher":"1"}}
 ```
 
 `--json` es obligatoria. `kairos-mem --version` muestra solo el número.

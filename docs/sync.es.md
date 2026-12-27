@@ -81,7 +81,7 @@ kairos-mem doctor --online
 ```
 
 ```text
-kairos-mem 1.11.0 · 1 aviso(s)
+kairos-mem 1.11.1 · 1 aviso(s)
 proyecto: /home/ana/shop · captura summary · contexto auto · my-project en https://kairos.example.com
 sesión: activa hasta 2027-03-22T21:27:11Z
 memoria: 3 entrada(s), la última del 2026-12-22
@@ -147,7 +147,7 @@ Qué guarda y cuándo se borra: [Las memorias del equipo](privacy.es.md#las-memo
 
 ## Conflictos
 
-Hay un conflicto cuando cambias una entrada aquí y también cambió en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue.
+Hay un conflicto cuando cambias una entrada aquí y su texto en Kairos no es el que subió desde este equipo, por ejemplo porque alguien la editó en el portal. Esa entrada deja de sincronizarse hasta que eliges; el resto sigue. Si allí solo cambió su validación, no hay conflicto una vez que una sincronización la ha traído.
 
 También lo hay cuando dos equipos guardan una entrada con el mismo `source`: sube la del primero que sincroniza, y la otra es un conflicto en su equipo. Si las dos tienen el mismo título y el mismo texto, no hay nada que elegir y pasan a ser la misma entrada, con las etiquetas y referencias que Kairos ya tenía. Necesita un Kairos que dé el estado de las entradas (`state_supported` en `kairos-mem memory status --json`); sin eso, la entrada se rechaza.
 
@@ -186,7 +186,7 @@ En tres casos las entradas no tienen nada malo, así que esperan y suben solas m
 
 Las entradas que una versión anterior ya marcó como rechazadas necesitan `--retry-rejected` una vez: hasta la 1.4.3 por la sesión, y hasta la 1.5.1 porque Kairos no estaba disponible o estaba ocupado.
 
-Un borrado no quita lo que escribió otra persona. Si alguien cambió la entrada después de tu última sincronización, el borrado espera y `rejections` lo muestra como un conflicto. Mira la entrada en el portal: si es tuya, bórrala allí y la siguiente sincronización termina el borrado. Para las dos cosas, terminarlo y distinguir tu subida de otra después de un corte, la sesión tiene que poder leer el proyecto.
+Un borrado no quita lo que escribió otra persona. Si alguien cambió la entrada después de tu última sincronización, o si su texto allí no es el que subió desde este equipo, el borrado espera y `rejections` lo muestra como un conflicto. Mira la entrada en el portal: si es tuya, bórrala allí y la siguiente sincronización termina el borrado. Para las dos cosas, terminarlo y distinguir tu subida de otra después de un corte, la sesión tiene que poder leer el proyecto.
 
 ## En CI
 

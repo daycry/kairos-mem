@@ -8,6 +8,10 @@
 - **Lo que se archiva en Kairos se oculta también aquí**, en el contexto y en la búsqueda, y vuelve cuando se desarchiva.
 - **Lo que se recupera en Kairos vuelve aquí** en la siguiente sincronización. Hasta ahora, un borrado allí era definitivo en este equipo. Lo que borraste aquí con `memory forget` no vuelve.
 
+## 1.11.1
+
+- Corregido: una sincronización solo sustituye un texto de Kairos cuando es el que subió desde este equipo. Cualquier otro texto se queda allí y, si además cambiaste la entrada aquí, es un conflicto que decides tú. Lo mismo vale para los borrados: otro texto se queda allí y el borrado espera. Actualiza a esta versión. Ver [Conflictos](docs/sync.es.md#conflictos).
+
 ## 1.11.0
 
 - **El contexto al empezar es un índice**: la línea de cada sesión y de cada memoria validada dice su estado, su fecha, su id y cuántos tokens cuesta más o menos abrirla con `kairos-mem memory show <id>`. El límite sigue en 4.000 caracteres.

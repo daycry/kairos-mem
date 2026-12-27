@@ -49,7 +49,7 @@ Kairos 0.12.0 propone archivar las memorias que nadie ha usado en mucho tiempo, 
 - `kairos-mem memory review snooze <id> --days 30`: vuelve a preguntar más adelante;
 - `kairos-mem memory review reject <id>`: deja la memoria como está.
 
-Una memoria archivada no se borra: deja de salir para todos, y se puede desarchivar en el portal de Kairos.
+Una memoria archivada no se borra: deja de salir para todos, y se puede desarchivar en el portal de Kairos. Si un `snooze` se corta, no lo repitas sin mirar antes `kairos-mem memory review --status snoozed`: cada vez vuelve a contar los días.
 
 ## Privacidad
 

@@ -71,7 +71,8 @@ describe('remember refusals', () => {
 
   test('a validated entry goes up with its evidence, also one that an earlier version could not send', async () => {
     const [fresh, sent, refused] = ['fresh', 'sent', 'refused'].map(id => save(id));
-    store.patch(sent.id, { sync: { state: 'synced', key: keyOf(sent, 'my-project'), item_id: uuid('x'), version: 1, hash: sent.hash, validation: 'observed' } });
+    const key = keyOf(sent, 'my-project');
+    store.patch(sent.id, { sync: { state: 'synced', key, item_id: uuid('x'), version: 1, event_id: uuid(`kairos:event:${key}`), hash: sent.hash, validation: 'observed' } });
     for (const { id } of [fresh, sent, refused]) validate(store, id);
     store.patch(refused.id, { sync: { state: 'rejected', server_code: 'evidence_required', reason: 'Validation requires evidence', http_status: null } });
     const report = await pass();
@@ -1038,6 +1039,8 @@ describe('portal curation', () => {
     await pass();
     validate(store, a.id, 'validated');
     await enable(() => ({ ...live, version: 4, validation_status: 'unverified' }));
+    const { title, body: content } = store.get(a.id);
+    kairos.state.tool = (name, args) => name === 'get_observations' ? observationReply(args, () => ({ ...live, version: 4, validation_status: 'unverified' }), { items: args.include_content ? [{ id: item(a), title, content }] : [] }) : accepted();
     assert.equal((await pass()).state.conflicts, 1);
     assert.deepEqual(store.get(a.id).sync.conflict, { remote_version: 4, remote_updated_at: live.updated_at, kind: 'live' });
     await pass();
@@ -1059,7 +1062,7 @@ describe('portal curation', () => {
     store.withLock(() => {
       for (let i = 0; i < size; i++) {
         const id = i ? 'batch-' + i : seed.id;
-        store.append({ ...seed, id, source: { ...seed.source, id }, sync: { state: 'synced', item_id: uuid(id), version: 1, hash: seed.hash, validation: seed.validation_status } });
+        store.append({ ...seed, id, source: { ...seed.source, id }, sync: { state: 'synced', key: id, item_id: uuid(id), version: 1, event_id: uuid(`kairos:event:${id}`), hash: seed.hash, validation: seed.validation_status } });
       }
     });
   }
@@ -1597,7 +1600,7 @@ describe('one pass', () => {
         await sync();
         assert.equal(remembered()[before].event_id, event.event_id);
         assert.doesNotMatch(disk(), /Fixture-9182x/);
-        if (refused) assert.deepEqual(Object.keys(store.get(entry.id).sync.event), ['event_id', 'item_id', 'version', 'occurred_at']);
+        if (refused) assert.deepEqual(Object.keys(store.get(entry.id).sync.event), ['event_id', 'item_id', 'version', 'occurred_at', 'print']);
         else { await sync(); assert.equal(remembered().at(-1).payload.content, 'password=[REDACTED]'); }
       }
     });
@@ -1646,7 +1649,10 @@ describe('one pass', () => {
         if (first === 'cleaning') plant();
         await reads(row);
         await sync();
-        if (first === 'deletion') { fs.rmSync(join(store.dir, 'scrub.json')); plant(); await sync(); }  // as with a new filter
+        if (first === 'deletion') {  // as with a new filter: the print is the one of the text that went up
+          store.patch(entry.id, { sync: { ...store.get(entry.id).sync, base: undefined } });
+          fs.rmSync(join(store.dir, 'scrub.json')); plant(); await sync();
+        }
         const line = disk().length, before = remembered().length;
         await sync();
         assert.deepEqual([name, store.get(entry.id).body, store.get(entry.id).sync.remote_deleted, disk().length], [name, clean, true, line]);
