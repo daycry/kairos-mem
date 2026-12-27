@@ -405,12 +405,13 @@ There are two kinds of proposal, both about memories that nobody has used for a 
 
 - An archived memory is not deleted: it is hidden for everybody, and the Kairos portal can bring it back. Here it is hidden from the [next sync](sync.md#what-comes-back-from-the-portal).
 - The decision is saved in Kairos at once. If the connection is cut, it ends with exit code 8. Repeating `accept` or `reject` changes nothing. Before you repeat `snooze`, look at `--status snoozed`: each time counts the days from that moment.
+- If Kairos has the proposals turned off, what you snooze does not come back by itself, and `snooze` says so. You find it with `--status snoozed`.
 - If the memory was validated, cited or replaced after the proposal, or someone already decided something else, nothing changes and it ends with exit code 7.
 - Opening the memory before you decide does not prevent it, but it counts as use: if you leave the decision for another day, Kairos can withdraw the proposal. If you still want to archive it, do it in the portal.
 - `--status accepted` does not show the ones that you accepted to archive, because they are already archived.
 - Without a session it ends with exit code 2 or 3; without the permission, with 6; with an older Kairos, with 7.
 
-With `--json`, the list is `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0}`. `measured_since` is `null` if Kairos has not measured the use yet. `left_out` is how many of that page are of a kind that this version does not know. A decision is `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
+With `--json`, the list is `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0,"archive_after_days":180}`. `measured_since` is `null` if Kairos has not measured the use yet. `left_out` is how many of that page are of a kind that this version does not know. `archive_after_days` is how many days without use Kairos waits to propose a memory; with `0` it proposes nothing, and it is `null` if Kairos does not say it. A decision is `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 

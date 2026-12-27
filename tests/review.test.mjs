@@ -73,6 +73,25 @@ test('accept, snooze and reject, each with its id; repeating a reject changes no
   assert.deepEqual(items.map(item => item.status), ['accepted', 'accepted', 'snoozed', 'rejected']);
 });
 
+test('with a Kairos that proposes nothing new, it says that a snoozed one does not come back by itself', async () => {
+  const { items } = kairos.state.review, [{ id }] = items;
+  assert.equal((await json()).archive_after_days, null);
+  for (const [days, says] of [[180, false], [0, true]]) {
+    kairos.state.review.days = days;
+    assert.equal((await json()).archive_after_days, days);
+    assert.equal(/no vuelve solo/.test((await command()).text), says);
+    const { text } = await command('snooze', id);
+    assert.equal(/^\S+: pospuesta hasta el \d{4}-\d\d-\d\d\. .*no vuelve solo/.test(text), says);
+    assert.equal((await json('snooze', id)).archive_after_days, says ? 0 : undefined);
+    items[0].status = 'open';
+  }
+  kairos.state.review.items = [];
+  assert.equal((await command()).text, 'nada que revisar: este Kairos no propone nada nuevo ahora\n');
+  // Not knowing it does not undo a decision that is already saved.
+  kairos.state.review = { items, answer: record => record.method === 'GET' ? { status: 503, body: {} } : null };
+  assert.deepEqual([(await json('snooze', id)).exit, items[0].status], [0, 'snoozed']);
+});
+
 test('without a valid id nothing is asked for', async () => {
   for (const args of [['accept'], ['accept', '../usage'], ['accept', '--', '-h'], ['accept', 'a', 'b'], ['all'], ['accept', 'a', '--days', '3'], ['snooze', 'a', '--days', '0'], ['snooze', 'a', '--days', '366'], ['reject', 'a', '--status', 'open']]) {
     const { exit, error } = await json(...args);

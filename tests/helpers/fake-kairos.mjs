@@ -170,7 +170,7 @@ export async function startFakeKairos() {
         const limit = Number(url.searchParams.get('limit') ?? 50), from = Number(url.searchParams.get('cursor') ?? 0);
         if (limit < 1 || limit > 100) return refuse(422, 'invalid_request');
         const all = state.review.items.filter(item => item.status === (url.searchParams.get('status') ?? 'open')), more = all.length > from + limit;
-        return send(200, { items: all.slice(from, from + limit).map(shape), next_cursor: more ? String(from + limit) : null, has_more: more, measured_since: state.review.measured_since ?? null });
+        return send(200, { items: all.slice(from, from + limit).map(shape), next_cursor: more ? String(from + limit) : null, has_more: more, measured_since: state.review.measured_since ?? null, ...(state.review.days === undefined ? {} : { archive_after_days: state.review.days }) });
       }
       if (request.method === 'POST' && queue[2]) {
         const { action, snooze_days: days, ...others } = body ?? {}, becomes = { accept: 'accepted', snooze: 'snoozed', reject: 'rejected' }[action];

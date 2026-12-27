@@ -405,12 +405,13 @@ Hay dos tipos de propuesta, los dos sobre memorias que nadie ha usado en mucho t
 
 - Una memoria archivada no se borra: se oculta para todos, y el portal de Kairos la puede recuperar. Aquí se oculta desde la [siguiente sincronización](sync.es.md#qué-vuelve-del-portal).
 - La decisión se guarda en Kairos al momento. Si se corta la conexión, termina con el código de salida 8. Repetir `accept` o `reject` no cambia nada. Antes de repetir `snooze`, mira `--status snoozed`: cada vez cuenta los días desde ese momento.
+- Si Kairos tiene apagadas las propuestas, lo que pospones no vuelve solo, y `snooze` te lo dice. Lo encuentras con `--status snoozed`.
 - Si la memoria se validó, se citó o se sustituyó después de la propuesta, o alguien ya decidió otra cosa, no cambia nada y termina con el código 7.
 - Abrir la memoria antes de decidir no lo impide, pero cuenta como uso: si dejas la decisión para otro día, Kairos puede retirar la propuesta. Si aun así quieres archivarla, hazlo en el portal.
 - `--status accepted` no enseña las que aceptaste archivar, porque ya están archivadas.
 - Sin sesión termina con el código 2 o 3; sin el permiso, con el 6; con un Kairos anterior, con el 7.
 
-Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0}`. `measured_since` es `null` si Kairos aún no ha medido el uso. `left_out` es cuántas de esa página son de un tipo que esta versión no conoce. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
+Con `--json`, la lista es `{"items":[…],"next_cursor":null,"measured_since":"2026-12-20","left_out":0,"archive_after_days":180}`. `measured_since` es `null` si Kairos aún no ha medido el uso. `left_out` es cuántas de esa página son de un tipo que esta versión no conoce. `archive_after_days` son los días sin uso que Kairos espera para proponer una memoria; con `0` no propone nada, y es `null` si no lo dice. Una decisión es `{"id":"…","action":"snooze","kind":"archive","status":"snoozed","snoozed_until":"…"}`.
 
 ### memory context
 
