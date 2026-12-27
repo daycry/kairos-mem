@@ -132,6 +132,7 @@ Otro proceso está escribiendo. Inténtalo en unos segundos. Si sigue, consulta 
 | `the login was not completed in 10 minutes` | Repítelo |
 | `this Kairos server does not offer the login of kairos-mem: …` | Comprueba que `--url` es la dirección exacta. Si lo es, el servidor es anterior a Kairos 0.7.0, o quien lo administra no ha puesto `MEMORY_PUBLIC_URL`. La memoria local funciona sin él. Mira [Sincronizar con Kairos](sync.es.md) |
 | `Kairos could not be reached` | Revisa la dirección y la red |
+| `not connected to Kairos: …` | kairos-mem no se conectó ni envió nada: el nombre del servidor lleva a una dirección donde no puede estar Kairos, o `localhost` no es tu equipo. Revisa la `url`, el fichero `hosts` y el DNS, también el de la VPN. Mira [A qué servidor se conecta](privacy.es.md#a-qué-servidor-se-conecta) |
 | `Kairos answered with a redirect (CÓDIGO): check --url…` | Usa la dirección final, normalmente con `https`. Si el proyecto está enlazado con la otra, enlázalo de nuevo: `kairos-mem setup --url <dirección final> --project <id> --yes` |
 | `this Kairos server says that its address is A, not B: …` | Usa A. Si el proyecto está enlazado con B, enlázalo de nuevo: `kairos-mem setup --url A --project <id> --yes`. Si A está mal, quien administra Kairos tiene que corregir `MEMORY_PUBLIC_URL` |
 | `this Kairos server gives an address of another server for its login…` | No sigas, y avisa a quien administra Kairos. No se ha enviado nada |
@@ -221,6 +222,7 @@ Están aquí en español; `doctor` los escribe en [tu idioma](configuration.es.m
 | `Kairos rechaza el token (caducado o revocado): …` | El servidor ya no lo acepta | `kairos-mem login` |
 | `no se pudo consultar /v1/auth/me (CÓDIGO)` | El servidor no responde, o la dirección no es la de Kairos | Revisa la `url` y la red |
 | `el MCP de Kairos no responde (CÓDIGO)` | Lo mismo, en la ruta `/mcp` | Revisa el servidor o el proxy |
+| `not connected to Kairos: …` | El nombre del servidor lleva a una dirección que kairos-mem rechaza | Revisa la `url`, el fichero `hosts` y el DNS. Mira [A qué servidor se conecta](privacy.es.md#a-qué-servidor-se-conecta) |
 
 Una línea que empieza por `info:` no es un aviso. `El servidor no devuelve el estado de curación…` quiere decir que la versión del servidor no devuelve los cambios del portal; subir sí funciona. `no se ve el MCP de URL en: CLIENTES…` quiere decir que el agente no tiene las herramientas de Kairos en esos clientes: [regístralo](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp). Puedes ignorarlo si no las quieres, o si el cliente recibe el MCP de otro sitio, por ejemplo de otro plugin.
 

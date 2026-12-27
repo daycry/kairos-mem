@@ -22,6 +22,7 @@ import { selectEntries } from '../lib/journal/select.mjs';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { serverFor } from '../lib/memory/server.mjs';
+import { fetcherWith } from '../lib/connect.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/kairos-mem.mjs', import.meta.url));
 const TOKEN = 'mpo_TEST_' + randomBytes(12).toString('hex');
@@ -1881,4 +1882,19 @@ describe('one pass', () => {
     writeFileSync(store.file, readFileSync(store.file, 'utf8') + '{"id":"km_broken", \n');
     assert.equal(store.compactIfWasted({ minBytes: 0 }), false, 'a damaged line may still be repaired');
   });
+});
+
+test('an address that is refused leaves what was waiting to go up as it was, and it goes up later', async () => {
+  const entry = save('refused'), asked = kairos.toolCalls().length;
+  const lookup = (name, options, callback) => setImmediate(() => callback(null, [{ address: '169.254.169.254', family: 4 }]));
+  const url = kairos.url.replace('127.0.0.1', 'kairos.example'), project = join(repo, '.kairos', 'project.json'), binding = JSON.parse(readFileSync(project, 'utf8'));
+  writeFileSync(project, JSON.stringify({ ...binding, url }));
+  const away = serverFor(repo, { env: { ...env, KAIROS_MEM_TOKEN: TOKEN, KAIROS_MEM_RESOURCE: url }, fetcher: fetcherWith({ lookup }) });
+  const report = await syncPass(store, away);
+  assert.deepEqual([report.sent, report.rejected, report.uncertain, report.stopped.code], [0, 0, 0, 'transient']);
+  assert.equal(kairos.toolCalls().length, asked);
+  assert.ok(!['rejected', 'uncertain', 'sent'].includes(store.get(entry.id).sync?.state));
+  assert.equal(syncStatus(store).last_error.code, 'transient');
+  writeFileSync(project, JSON.stringify(binding));
+  assert.equal((await pass()).sent, 1);
 });

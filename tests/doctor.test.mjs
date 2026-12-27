@@ -266,3 +266,15 @@ test('a wrong value of journal leaves the decision to the next file', async () =
     [['haiku', false], [false, false], ['haiku', false], [false, true], [false, true], ['haiku', true], [false, false], [false, false], [false, false], [false, false]]);
   assert.equal((await read({ orphan_window_min: 'x' }, { orphan_window_min: 60 })).orphan_window_min, 60);
 });
+
+test('--online says why it did not connect, once', async () => {
+  bind();
+  const { writeToken } = await import('../lib/tokens.mjs');
+  const url = 'http://169.254.169.254';
+  writeFileSync(join(repo, '.kairos', 'project.json'), JSON.stringify({ schema: 1, url, project_id: 'my-project' }));
+  await withHome(() => writeToken({ resource: url, token: TOKEN, expires_at: iso(60), scope: 'read write' }));
+  const report = await withHome(() => diagnose(repo, { env: { ...process.env, ...env }, online: true }));
+  assert.deepEqual(report.online, { auth_me: { error: 'transient' }, mcp: 'transient' });
+  assert.equal(report.warnings.filter(warning => /not connected to Kairos: 169\.254\.169\.254 is a link-local/.test(warning)).length, 1);
+  assert.equal(report.warnings.some(warning => /auth\/me|MCP/.test(warning)), false);
+});

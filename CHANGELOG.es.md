@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## Sin publicar: 1.13
+
+- **Comprueba a qué servidor se conecta.** kairos-mem ya no se conecta a una dirección de enlace local ni a la de metadatos de una nube, sea cual sea el nombre que lleve allí, y `http://localhost` es solo tu propio equipo. Se conecta a la misma dirección que comprobó. Un Kairos de una red privada funciona como antes. Mira [A qué servidor se conecta](docs/privacy.es.md#a-qué-servidor-se-conecta).
+
 ## Sin publicar
 
 - **Revisar lo que ya no se usa**: `kairos-mem memory review` lista las memorias que Kairos propone archivar o volver a mirar, y `accept`, `snooze` y `reject` anotan lo que decides. El agente puede listarlas y explicarlas; decides tú. Necesita Kairos 0.12.0 o posterior. Ver [memory review](docs/cli.es.md#memory-review).

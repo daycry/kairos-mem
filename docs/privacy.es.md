@@ -98,6 +98,16 @@ Hacen falta tres cosas: una `url` y un `project_id` en `.kairos/project.json`, y
 
 Usa HTTPS si tu `url` empieza por `https://`. Con `http://`, el token y la memoria viajan sin cifrar: úsalo solo en tu propio equipo. Con cualquier otra dirección que empiece por `http://`, `login` y `doctor` te avisan.
 
+### A qué servidor se conecta
+
+Antes de cada conexión, kairos-mem comprueba las direcciones a las que lleva el nombre de tu `url`, y se conecta a una de esas mismas direcciones:
+
+- No se conecta a una dirección de enlace local (`169.254.x.x`, `fe80::…`) ni a la de metadatos de una nube. Las nubes las usan para dar las credenciales de una máquina, y ahí no hay ningún Kairos. Si el nombre tiene además otras direcciones, usa solo esas. Un Kairos de tu red privada funciona.
+- Con `http://localhost`, o un nombre que termina en `.localhost`, solo se conecta a tu propio equipo.
+- No sigue redirecciones, así que el token no va a otro servidor.
+
+Si se niega, no envía nada, y lo que esperaba para subir se queda para la siguiente sincronización. Estas comprobaciones son para las conexiones de kairos-mem: el cliente que usa [las herramientas de Kairos](sync.es.md#las-herramientas-de-kairos-en-el-agente-mcp) se conecta por su cuenta. Si Node usa un proxy de tu sistema (`NODE_USE_ENV_PROXY`), el nombre lo resuelve el proxy, y las dos primeras solo se comprueban con una dirección escrita con números.
+
 La memoria que ya tenías también sube, una vez que enlazas el proyecto. Revísala antes con `kairos-mem memory search`.
 
 ### Los textos del resumen con IA
