@@ -109,6 +109,18 @@ describe('import', () => {
     mkdirSync(plain);
     assert.equal(importJournal(openStore(plain, { env }), plain).estado, 'sin journal de custom-agents');
   });
+
+  test('an entry with more data than the store takes is imported without what does not fit, and one that cannot be is only listed', () => {
+    write('a.md', entryText({ sid: 'big', turnos: '2', lists: { decisiones: ['Una'], marcadores_cerrados: Array.from({ length: 50 }, (_, i) => i + 'm'.repeat(1500)) } }));
+    write('b.md', entryText({ sid: 'huge', extra: `objetivo: "${'o'.repeat(40000)}"` }));
+    write('c.md', entryText({ sid: 'next', turnos: '2' }));
+    const report = importJournal(store(), repo);
+    assert.deepEqual([report.estado, report.importadas, report.ilegibles], ['ok', 2, ['b.md']]);
+    const { journal } = store().findBySource(sessionSource('big').plugin, sessionSource('big').id).data;
+    assert.deepEqual([journal.decisiones, journal.avisos.length], [['Una'], 1]);
+    assert.ok(journal.marcadores_cerrados.length > 10 && journal.marcadores_cerrados.length < 50);
+    assert.deepEqual([importJournal(store(), repo).ya_importadas, store().list({ kind: 'session' }).length], [2, 2]);
+  });
 });
 
 describe('depurar', () => {

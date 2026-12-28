@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 1.13.1
+
+- **Fixed: a session with a lot of data was not kept.** With more than 32 KB of data, for example with 50 tasks that changed and long titles, the close failed and nothing of the session was saved. Now it is saved without a part of its longest lists, and it says so in its warnings; the decisions and the pending items always stay. If you have a close that failed because of this, `kairos-mem memory journal replay --retry-dead-letter` recovers it.
+- **Fixed: one entry that was too large stopped the import of the custom-agents journal.** Now it is shortened in the same way, and an entry that still cannot be saved is listed with the unreadable ones while the import goes on.
+
 ## 1.13.0
 
 - **It checks which server it connects to.** kairos-mem no longer connects to a link-local address or to the metadata address of a cloud, whatever name leads there, and `http://localhost` is only your own computer. It connects to the same address that it checked. A Kairos in a private network works as before. See [Which server it connects to](docs/privacy.md#which-server-it-connects-to).

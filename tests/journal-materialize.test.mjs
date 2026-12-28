@@ -12,7 +12,7 @@ import { captureEnd } from '../lib/journal/end.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { recover, replay, retireState, validateEnvelope } from '../lib/journal/materialize.mjs';
 import { deterministicSummary, draft, localDate, renderBody, sessionCommits, sessionSource, storeInput, touchedFiles } from '../lib/journal/entry.mjs';
-import { openStore } from '../lib/store.mjs';
+import { LIMITS, openStore } from '../lib/store.mjs';
 import * as outbox from '../lib/journal/outbox.mjs';
 
 const saved = { ...process.env };
@@ -442,6 +442,42 @@ describe('enrichers', () => {
     assert.deepEqual(journal.marcadores_cerrados, ['m1']);
     assert.equal(journal.tareas_cambiadas[0].id, 'T-1');
     } finally { delete process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS; }
+  });
+
+  test('a session with more data than the store takes is kept without a part of its longest lists, and says so', async () => {
+    process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS = '20000';
+    try {
+      register('ca', `process.stdout.write(JSON.stringify({iniciativa:'demo',marcadores_cerrados:Array.from({length:50},(_,i)=>'marca '+i+' '+'m'.repeat(180)),
+        tareas_cambiadas:Array.from({length:50},(_,i)=>({iniciativa:'i'.repeat(120),id:'T-'+i,titulo:'ñ'.repeat(200),antes:'a'.repeat(60),ahora:'h'.repeat(60)}))}));`);
+      turn('Decidimos X. Queda por hacer Y.'); close();
+      const result = await run();
+      assert.deepEqual([result.materializados, result.dead_letter], [1, 0]);
+      const entry = entryOf(), { journal } = entry.data;
+      assert.deepEqual([journal.decisiones, journal.pendientes, journal.turnos], [['Decidimos X.'], ['Queda por hacer Y.'], 1]);
+      assert.equal(journal.marcadores_cerrados.length, 50);  // only the longest list had to lose something
+      assert.ok(journal.tareas_cambiadas.length > 10 && journal.tareas_cambiadas.length < 50, String(journal.tareas_cambiadas.length));
+      assert.deepEqual([journal.tareas_cambiadas[0].id, journal.marcadores_cerrados[0].slice(0, 7)], ['T-0', 'marca 0']);
+      assert.ok(Buffer.byteLength(JSON.stringify(entry.data)) > LIMITS.data - 1000);  // no more than needed was left out
+      assert.equal(journal.avisos.filter(text => text.startsWith('entrada recortada:')).length, 1);
+      // The text for reading says the same as the data.
+      assert.match(entry.body, /- entrada recortada:/);
+      assert.equal(entry.body.match(/T-\d+ /g).length, journal.tareas_cambiadas.length);
+    } finally { delete process.env.KAIROS_MEM_TEST_ENRICHER_TIMEOUT_MS; }
+  });
+
+  test('what is left out of a session that is too large: the oldest commits, and never a decision or something pending', () => {
+    const e = { fecha: '2026-12-17', reason: 'exit', iniciativa: 'demo', resumen: 'Resumen', resumen_por: 'determinista', turnos: 1, session_id: 's1', decisiones: ['Una'], pendientes: ['Otra'],
+      ficheros_tocados: Array.from({ length: 10 }, (_, i) => ({ path: i + '/' + 'f'.repeat(4000), change: 'M' })), tareas_cambiadas: [], marcadores_cerrados: [], avisos: ['Un aviso'],
+      commits: Array.from({ length: 10 }, (_, i) => ({ hash: 'abc123' + i, titulo: 'c'.repeat(4000) })) };
+    const input = storeInput(e, { fuente: 'hook' }), { journal } = input.data;
+    assert.ok(Buffer.byteLength(JSON.stringify(input.data)) <= LIMITS.data && input.body.length <= LIMITS.body);
+    assert.deepEqual([journal.decisiones, journal.pendientes, journal.commits.at(-1).hash, journal.ficheros_tocados[0].path[0]], [['Una'], ['Otra'], 'abc1239', '0']);
+    assert.ok(journal.commits.length > 1 && journal.commits.length < 10 && journal.ficheros_tocados.length < 10);
+    assert.deepEqual([journal.avisos.length, e.commits.length], [2, 10]);
+    // The AI writes it again from its data: the warning is not repeated.
+    assert.equal(storeInput({ ...e, ...journal, commits: e.commits }, { fuente: 'hook' }).data.journal.avisos.length, 2);
+    const small = { ...e, ficheros_tocados: [], commits: [] };
+    assert.deepEqual(storeInput(small, { fuente: 'hook' }).data.journal.avisos, ['Un aviso']);
   });
 
   test('an enricher that hangs is killed after 2 s and the entry still lands with a warning', async () => {
