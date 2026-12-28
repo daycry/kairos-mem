@@ -1,18 +1,8 @@
-// The user's text of a V1 message, from its parts; attachments and tool output never count. It has
-// its own file because V1 may take every function a plugin module exports for a plugin.
-export function userText(output) {
-  const parts = Array.isArray(output?.parts) ? output.parts : [];
-  return textOf(parts);
-}
-function textOf(parts) {
-  return parts.filter(part => part?.type === 'text' && typeof part.text === 'string' && !part.synthetic).map(part => part.text).join('\n').slice(0, 64 * 1024);
-}
-
-// The text of the last answer of the agent. V1 gives {info: {role}, parts}; V2, {type, content}.
+// The text of the last answer of the agent, from the messages of a session ({type, content}). What it thinks and what its
+// tools give never count.
 export function lastAnswer(messages) {
   if (!Array.isArray(messages)) return '';
-  const last = messages.findLast(item => ['user', 'assistant'].includes(item?.info?.role ?? item?.type));
-  if (!last || (last.info?.role ?? last.type) !== 'assistant') return '';
-  const parts = last.parts ?? last.content;
-  return Array.isArray(parts) ? textOf(parts) : '';
+  const last = messages.findLast(item => ['user', 'assistant'].includes(item?.type));
+  if (last?.type !== 'assistant' || !Array.isArray(last.content)) return '';
+  return last.content.filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n').slice(0, 64 * 1024);
 }

@@ -2,6 +2,11 @@
 
 # Historial de cambios
 
+## 1.14.0
+
+- **OpenCode: solo la versión 2.** El adaptador para OpenCode 1, que nunca se probó, ya no está. Si aún usas OpenCode 1, quédate en kairos-mem 1.13.1 o quita kairos-mem de `plugin` en `opencode.json`. En OpenCode 2 no cambia nada, y `setup` sigue entendiendo las claves de la versión 1 en una configuración que lea OpenCode 2.
+- **Probado con OpenCode 2.6.7** en cada cambio; hasta ahora, con la 2.0.12.
+
 ## 1.13.1
 
 - **Corregido: una sesión con muchos datos no se guardaba.** Con más de 32 KB de datos, por ejemplo con 50 tareas cambiadas y títulos largos, el cierre fallaba y no se guardaba nada de la sesión. Ahora se guarda sin una parte de sus listas más largas, y lo dice en sus avisos; las decisiones y los pendientes se conservan siempre. Si tienes un cierre que falló por esto, `kairos-mem memory journal replay --retry-dead-letter` lo recupera.

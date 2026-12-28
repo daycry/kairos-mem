@@ -10,7 +10,7 @@
 | git, y un repositorio git | Fuera de un repositorio no se captura nada por defecto |
 | Claude Code, Codex, OpenCode 2 o Cursor | Los hooks se ejecutan dentro de ellos. La CLI funciona sin cliente |
 
-La CI prueba kairos-mem en Windows, Linux y macOS con Node 20.12 y 22. También lo ejecuta dentro de clientes reales en Windows y Linux: Claude Code 2.1.356, Codex 0.169.0 y OpenCode 2.0.12, y una vez por semana la última versión de cada uno. Cursor no está en esas pruebas: su soporte sigue su documentación y aún no se ha ejecutado en un Cursor real. OpenCode 1 va incluido pero no está probado.
+La CI prueba kairos-mem en Windows, Linux y macOS con Node 20.12 y 22. También lo ejecuta dentro de clientes reales en Windows y Linux: Claude Code 2.1.356, Codex 0.169.0 y OpenCode 2.6.7, y una vez por semana la última versión de cada uno. Cursor no está en esas pruebas: su soporte sigue su documentación y aún no se ha ejecutado en un Cursor real.
 
 ## Qué instalación elegir
 
@@ -160,10 +160,6 @@ Actualiza la CLI. Repite `setup --client opencode --yes` si la carpeta del paque
 ### Desinstalar
 
 Quita la carpeta de `@daycry/kairos-mem` de `plugins` en `opencode.json`, y `mcp.servers.kairos` si lo añadiste. Después desinstala la CLI.
-
-### OpenCode 1
-
-El paquete trae un adaptador para OpenCode 1, sin probar en esa versión. Si la usas, añade la carpeta del paquete a `plugin` en `opencode.json`.
 
 ## Cursor
 

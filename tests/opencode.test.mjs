@@ -1,4 +1,4 @@
-// The OpenCode plugin: turn capture, context once per session and the close on session.idle,
+// The OpenCode plugin: turn capture, the context in every request and the close at the end of each turn,
 // all in-process and never throwing into OpenCode.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import plugin, { KairosMem, setup } from '../opencode/kairos-mem.mjs';
-import { lastAnswer, userText } from '../opencode/text.mjs';
+import plugin, { setup } from '../opencode/kairos-mem.mjs';
+import { lastAnswer } from '../opencode/text.mjs';
 import { journalDirs } from '../lib/journal/paths.mjs';
 import { replay } from '../lib/journal/materialize.mjs';
 import { packageRoot } from '../lib/register.mjs';
@@ -16,7 +16,6 @@ import { usageSummary } from '../lib/memory/usage.mjs';
 import { openStore } from '../lib/store.mjs';
 
 let home, env, repo;
-const message = text => ({ message: { role: 'user' }, parts: [{ type: 'text', text }, { type: 'file', url: 'x' }] });
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'kairos-mem-oc-'));
@@ -27,69 +26,16 @@ beforeEach(() => {
   spawnSync('git', ['-C', repo, 'init', '-q']);
 });
 
-test('a user message is captured without its text; session.idle closes the session', async () => {
-  const hooks = await KairosMem({ directory: repo }, { env });
-  await hooks['chat.message']({ sessionID: 'ses_1' }, message('Decidimos usar Bun. Algo privado que no se guarda.'));
-  const dirs = journalDirs(repo, env);
-  const log = readFileSync(join(dirs.prompts, 'ses_1.log'), 'utf8');
-  assert.match(log, /Decidimos usar Bun\./);
-  assert.equal(log.includes('privado'), false);
-  await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
-  const [envelope] = readdirSync(join(dirs.queue, 'outbox')).filter(name => name.endsWith('.json'));
-  assert.equal(JSON.parse(readFileSync(join(dirs.queue, 'outbox', envelope), 'utf8')).runtime, 'opencode');
-});
-
-test('the same context goes in every request of the session, only in the system prompt', async () => {
-  const hooks = await KairosMem({ directory: repo }, { env });
-  await hooks['chat.message']({ sessionID: 'ses_1' }, message('Decidimos usar Bun.'));
-  await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
-  await replay(repo, { env });
-  const output = { system: [] };
-  await hooks['experimental.chat.system.transform']({ sessionID: 'ses_2' }, output);
-  assert.equal(output.system.length, 1);
-  assert.match(output.system[0], /Journal de sesión \(historial citado/);
-  await hooks['experimental.chat.system.transform']({ sessionID: 'ses_2' }, output);
-  assert.equal(output.system.length, 1);  // the same request is not given it twice
-  // V1 rebuilds the system prompt for each request: without it the model would forget, and the prompt cache would miss.
-  const next = { system: ['base'] };
-  await hooks['experimental.chat.system.transform']({ sessionID: 'ses_2' }, next);
-  assert.deepEqual(next.system, ['base', output.system[0]]);
-});
-
-test('bad input never throws into OpenCode and writes nothing', async () => {
-  const hooks = await KairosMem({ directory: repo }, { env });
-  await hooks['chat.message']({ sessionID: '../evil' }, message('Decidimos x.'));
-  await hooks['chat.message']({}, null);
-  await hooks.event({});
-  await hooks['experimental.chat.system.transform']({ sessionID: 'ok' }, null);
-  assert.equal(existsSync(journalDirs(repo, env).prompts), false);
-  assert.equal(userText({ parts: [{ type: 'text', text: 'a', synthetic: true }] }), '');
-});
-
-test('the result of the session is the last answer, read from the messages of each version', async () => {
-  const store = openStore(repo, { env }), used = store.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } }).entry;
-  const text = `La cache usa ahora SQLite y sus pruebas pasan (${used.id}).`;
-  const v1 = [{ info: { role: 'user' }, parts: [{ type: 'text', text: 'pregunta' }] }, { info: { role: 'assistant' }, parts: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }];
-  const v2 = [{ type: 'user', text: 'pregunta' }, { type: 'assistant', content: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }, { type: 'system' }];
-  assert.deepEqual([lastAnswer(v1), lastAnswer(v2), lastAnswer(v1.slice(0, 1)), lastAnswer(null), lastAnswer([{ type: 'assistant' }])], [text, text, '', '', '']);
-  const client = { session: { get: async ({ path }) => ({ data: { id: path.id } }), messages: async ({ path }) => ({ data: path.id === 'ses_1' ? v1 : [] }) } };
-  const hooks = await KairosMem({ directory: repo, client }, { env });
-  await hooks['chat.message']({ sessionID: 'ses_1' }, message('Decidimos usar SQLite.'));
-  await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'ses_1' } } });
-  await replay(repo, { env });
-  assert.equal(openStore(repo, { env }).findBySource('kairos-mem', 'session/ses_1').data.journal.resultado, text);
-  assert.equal(usageSummary(store).cited, 1);  // and the memory that it names is counted
-});
-
-// OpenCode V2. Checked against the real 2.0.12 on 2026-12-22 with a fake model: the shape of the
+// Checked against the real 2.0.12 and 2.6.7 with a fake model (scripts/clients-live.mjs): the shape of the
 // events below is the one it sends.
-function fakeV2(directories, parents = {}) {
+function fakeOpenCode(directories, parents = {}, messages = {}) {
   const hooks = {}, disposed = [], queue = [];
   let wake;
   const push = event => { queue.push(event); wake?.(); };
   const ctx = {
     session: {
       get: async ({ sessionID }) => { if (!directories[sessionID]) throw new Error('not found'); return { id: sessionID, location: { directory: directories[sessionID] }, ...(parents[sessionID] ? { parentID: parents[sessionID] } : {}) }; },
+      context: async ({ sessionID }) => messages[sessionID] ?? [],
       hook: async (name, callback) => { hooks[name] = callback; return { dispose: async () => { disposed.push(name); } }; },
     },
     event: { subscribe: ({ signal }) => (async function* () {
@@ -102,16 +48,32 @@ function fakeV2(directories, parents = {}) {
 const until = async check => { for (let i = 0; i < 200 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 25)); assert.ok(check()); };
 const closes = root => { try { return readdirSync(join(journalDirs(root, env).queue, 'outbox')).filter(name => name.endsWith('.json')).length; } catch { return 0; } };
 
-test('the module works in V1 and V2, and exports no function V1 could take for another plugin', async () => {
-  assert.deepEqual([plugin.id, plugin.setup, plugin.server], ['kairos-mem', setup, KairosMem]);
-  assert.deepEqual(Object.keys(await import('../opencode/kairos-mem.mjs')).sort(), ['KairosMem', 'default', 'setup']);
+test('the module is what OpenCode looks for', () => {
+  assert.deepEqual([Object.keys(plugin).sort(), plugin.id, plugin.setup], [['id', 'setup'], 'kairos-mem', setup]);
 });
 
-test('V2: a session is captured in its own project, and the next one gets its context in every request', async () => {
+test('the result of the session is the last answer of the agent', async () => {
+  const store = openStore(repo, { env }), used = store.put({ kind: 'note', title: 't', body: 'b', source: { plugin: 'p', id: 'x' } }).entry;
+  const text = `La cache usa ahora SQLite y sus pruebas pasan (${used.id}).`;
+  const messages = [{ type: 'user', text: 'pregunta' }, { type: 'assistant', content: [{ type: 'reasoning', text: 'pienso' }, { type: 'text', text }] }, { type: 'system' }];
+  assert.deepEqual([lastAnswer(messages), lastAnswer(messages.slice(0, 1)), lastAnswer(null), lastAnswer([null, { type: 'assistant' }])], [text, '', '', '']);
+  const { ctx, hooks, push } = fakeOpenCode({ ses_1: repo }, {}, { ses_1: messages });
+  const cleanup = await setup(ctx, { env });
+  await hooks.prompt({ sessionID: 'ses_1', prompt: { text: 'Decidimos usar SQLite.' } });
+  push({ type: 'session.execution.succeeded', data: { sessionID: 'ses_1' } });
+  await until(() => usageSummary(store)?.cited === 1);  // the memory that it names is counted, after the result
+  await cleanup();
+  const outbox = join(journalDirs(repo, env).queue, 'outbox'), [envelope] = readdirSync(outbox).filter(name => name.endsWith('.json'));
+  assert.equal(JSON.parse(readFileSync(join(outbox, envelope), 'utf8')).runtime, 'opencode');
+  await replay(repo, { env });
+  assert.equal(openStore(repo, { env }).findBySource('kairos-mem', 'session/ses_1').data.journal.resultado, text);
+});
+
+test('a session is captured in its own project, and the next one gets its context in every request', async () => {
   const other = join(home, 'other');
   mkdirSync(other);
   spawnSync('git', ['-C', other, 'init', '-q']);
-  const { ctx, hooks, disposed, push } = fakeV2({ ses_1: repo, ses_2: repo, ses_3: other });
+  const { ctx, hooks, disposed, push } = fakeOpenCode({ ses_1: repo, ses_2: repo, ses_3: other });
   const cleanup = await setup(ctx, { env });
   const draft = { sessionID: 'ses_1', prompt: { text: 'Decidimos usar Bun. Algo privado que no se guarda.' } };
   await hooks.prompt(draft);
@@ -134,8 +96,8 @@ test('V2: a session is captured in its own project, and the next one gets its co
 
 const logs = () => readdirSync(journalDirs(repo, env).prompts).filter(name => name.endsWith('.log')).sort();
 
-test('subagents are neither captured nor given context, in V2 and in V1', async () => {
-  const { ctx, hooks, push } = fakeV2({ main: repo, child: repo }, { child: 'main' });
+test('subagents are neither captured nor given context', async () => {
+  const { ctx, hooks, push } = fakeOpenCode({ main: repo, child: repo }, { child: 'main' });
   const cleanup = await setup(ctx, { env });
   await hooks.prompt({ sessionID: 'main', prompt: { text: 'Decidimos A.' } });
   await hooks.prompt({ sessionID: 'child', prompt: { text: 'Decidimos borrar la base.' } });
@@ -147,23 +109,14 @@ test('subagents are neither captured nor given context, in V2 and in V1', async 
   const event = { sessionID: 'child', system: [] };
   await hooks.context(event);
   assert.deepEqual(event.system, []);
-  let asked = 0;
-  const client = { session: { get: async ({ path }) => { asked++; return { data: { id: path.id, ...(path.id === 'kid' ? { parentID: 'top' } : {}) } }; } } };
-  const v1 = await KairosMem({ directory: repo, client }, { env });
-  for (const sessionID of ['kid', 'top', 'kid']) await v1['chat.message']({ sessionID }, message('Decidimos B.'));
-  assert.equal(asked, 2);
-  const system = [];
-  await v1['experimental.chat.system.transform']({ sessionID: 'kid' }, { system });
-  assert.deepEqual(system, []);
-  assert.deepEqual(logs(), ['main.log', 'top.log']);
 });
 
-test('V2: a session that moves to another project is captured, and given context, where it is now', async () => {
+test('a session that moves to another project is captured, and given context, where it is now', async () => {
   const other = join(home, 'moved');
   mkdirSync(other);
   spawnSync('git', ['-C', other, 'init', '-q']);
   const directories = { s: repo };
-  const { ctx, hooks } = fakeV2(directories);
+  const { ctx, hooks } = fakeOpenCode(directories);
   const cleanup = await setup(ctx, { env });
   await hooks.prompt({ sessionID: 's', prompt: { text: 'Decidimos A.' } });
   directories.s = other;
@@ -175,7 +128,7 @@ test('V2: a session that moves to another project is captured, and given context
 });
 
 test('an event stream that ignores the abort, or a dispose that never ends, does not hold the exit of OpenCode', async () => {
-  const { ctx } = fakeV2({});
+  const { ctx } = fakeOpenCode({});
   ctx.event.subscribe = () => (async function* () { await new Promise(() => {}); yield null; })();
   ctx.session.hook = async () => ({ dispose: () => new Promise(() => {}) });
   const cleanup = await setup(ctx, { env });
@@ -185,7 +138,7 @@ test('an event stream that ignores the abort, or a dispose that never ends, does
 });
 
 test('an OpenCode that never answers does not block the prompt', async () => {
-  const { ctx, hooks } = fakeV2({});
+  const { ctx, hooks } = fakeOpenCode({});
   ctx.session.get = () => new Promise(() => {});
   const cleanup = await setup(ctx, { env });
   const started = Date.now();
@@ -211,8 +164,8 @@ test('a sync that cannot start never ends the client', () => {
   assert.deepEqual([result.status, result.stdout.trim()], [0, 'alive'], result.stderr);
 });
 
-test('V2: an unknown session or a strange event never throws and writes nothing', async () => {
-  const { ctx, hooks, push } = fakeV2({});
+test('an unknown session or a strange event never throws and writes nothing', async () => {
+  const { ctx, hooks, push } = fakeOpenCode({});
   const cleanup = await setup(ctx, { env });
   await hooks.prompt({ sessionID: 'ses_9', prompt: { text: 'Decidimos x.' } });
   await hooks.prompt({ sessionID: '../evil', prompt: { text: 'Decidimos x.' } });

@@ -37,7 +37,7 @@ jobs:
         include:
           - { client: claude, package: '@anthropic-ai/claude-code', version: '2.1.356' }
           - { client: codex, package: '@openai/codex', version: '0.169.0' }
-          - { client: opencode, package: '@opencode/cli', version: '2.0.12' }
+          - { client: opencode, package: '@opencode/cli', version: '2.6.7' }
     env:
       SPEC: ${{ matrix.package }}@${{ (github.event_name == 'schedule' || inputs.latest) && 'latest' || matrix.version }}
     steps:

@@ -1,9 +1,9 @@
-// The kairos-mem plugin for OpenCode V1 and V2 (plan §6). It runs inside OpenCode, so it calls the
-// journal directly instead of a hook process. What each version offers, and what it does here:
-//   V1 chat.message                        V2 session hook `prompt`          → the turn capture (only its decisions and pending items)
-//   V1 experimental.chat.system.transform  V2 session hook `context`         → the memory context, in every request of the session
-//   V1 event session.idle                  V2 event session.execution.succeeded → the session close (an idempotent envelope),
-//      and then its last answer, read with V1 client.session.messages and V2 session.context
+// The kairos-mem plugin for OpenCode 2 (plan §6). It runs inside OpenCode, so it calls the journal
+// directly instead of a hook process:
+//   session hook `prompt`               → the turn capture (only its decisions and pending items)
+//   session hook `context`              → the memory context, in every request of the session
+//   event session.execution.succeeded   → the session close (an idempotent envelope), and then its last
+//                                         answer, read with session.context
 // The system prompt is rebuilt for every request: the context is computed once per session and the
 // same text goes in each time, so the model does not forget it and the prompt cache still matches.
 // Subagents have a session of their own whose prompts the model writes: they are never captured nor
@@ -16,10 +16,10 @@ import { captureResult } from '../lib/journal/result.mjs';
 import { sessionStartContext } from '../lib/journal/context.mjs';
 import { noteCited } from '../lib/memory/usage.mjs';
 import { startBackgroundSync } from '../lib/background.mjs';
-import { lastAnswer, userText } from './text.mjs';
+import { lastAnswer } from './text.mjs';
 
 const SESSION = /^[A-Za-z0-9_.:-]{1,200}$/;
-const MAX_SESSIONS = 500;  // a V2 server lives for days and serves many
+const MAX_SESSIONS = 500;  // a server lives for days and serves many
 const LOOKUP_MS = 1500;
 const CLEANUP_MS = 1500;
 const validId = id => typeof id === 'string' && SESSION.test(id);
@@ -38,7 +38,7 @@ async function lookup(ask) {
   return answer?.data ?? answer;
 }
 
-// The three steps, whatever the version. `directory` is the folder of that session now.
+// The three steps. `directory` is the folder of that session now.
 function journal(env) {
   const contexts = new Map();
   return {
@@ -67,38 +67,9 @@ function journal(env) {
   };
 }
 
-export const KairosMem = async (ctx = {}, { env = process.env } = {}) => {
-  const root = ctx.directory ?? ctx.worktree ?? process.cwd();
-  const memory = journal(env), subagents = new Map();
-  // The parent of a session never changes. Without an answer it counts as the user's own.
-  const ours = async sessionId => {
-    if (!validId(sessionId)) return false;
-    if (!subagents.has(sessionId)) {
-      const info = ctx.client?.session?.get ? await lookup(() => ctx.client.session.get({ path: { id: sessionId } })) : undefined;
-      if (!info?.id) return true;
-      subagents.set(sessionId, Boolean(info.parentID));
-      if (subagents.size > MAX_SESSIONS) subagents.delete(subagents.keys().next().value);
-    }
-    return !subagents.get(sessionId);
-  };
-  return {
-    'chat.message': (input, output) => safe(async () => {
-      if ((output?.message?.role ?? 'user') === 'user' && await ours(input?.sessionID)) await memory.prompt(input.sessionID, root, userText(output));
-    }),
-    'experimental.chat.system.transform': (input, output) => safe(async () => {
-      if (!Array.isArray(output?.system) || !await ours(input?.sessionID)) return;
-      const text = await memory.context(input.sessionID, root);
-      if (text && !output.system.includes(text)) output.system.push(text);
-    }),
-    event: ({ event } = {}) => safe(async () => {
-      if (event?.type === 'session.idle' && await ours(event.properties?.sessionID)) await memory.close(event.properties.sessionID, root, () => ctx.client?.session?.messages?.({ path: { id: event.properties.sessionID } }));
-    }),
-  };
-};
-
 export async function setup(ctx, { env = process.env } = {}) {
   const memory = journal(env), registrations = [];
-  // One V2 server hosts several projects and a session can move between them: its folder is asked
+  // One server hosts several projects and a session can move between them: its folder is asked
   // each time, never kept nor taken from the plugin. The question stays inside the process.
   const folderOf = async sessionId => {
     if (!validId(sessionId)) return null;
@@ -134,5 +105,4 @@ export async function setup(ctx, { env = process.env } = {}) {
   };
 }
 
-// V2 reads `id` and `setup`; V1 calls `server`.
-export default { id: 'kairos-mem', setup, server: KairosMem };
+export default { id: 'kairos-mem', setup };

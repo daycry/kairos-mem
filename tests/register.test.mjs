@@ -59,13 +59,17 @@ test('an entry from before without the final slash gets it, and keeps the rest',
   usage(() => mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: { ...entry, url: 'https://other.example.com/mcp' } } } }), URL_));
 });
 
-test('OpenCode: V2 servers by default, the older style when the file uses it, idempotent, no JSONC', () => {
+test('OpenCode: our server goes under mcp.servers, or is updated where version 1 had it; idempotent, no JSONC', () => {
   const created = JSON.parse(mergeOpenCode(null, URL_).text);
   assert.deepEqual(created.mcp, { servers: { kairos: { type: 'remote', url: URL_ } } });
-  const v1 = JSON.stringify({ mcp: { other: { type: 'local', command: ['x'] } }, theme: 'dark' });
-  const kept = JSON.parse(mergeOpenCode(v1, URL_).text);
-  assert.deepEqual(kept.mcp.kairos, { type: 'remote', url: URL_ });
-  assert.equal(kept.theme, 'dark');
+  // The servers of version 1, straight under mcp, which OpenCode 2 also reads: the ones of others stay as they are.
+  const other = { type: 'local', command: ['x'] }, added = JSON.parse(mergeOpenCode(JSON.stringify({ mcp: { other }, theme: 'dark' }), URL_).text);
+  assert.deepEqual([added.mcp, added.theme], [{ other, servers: { kairos: { type: 'remote', url: URL_ } } }, 'dark']);
+  const old = JSON.stringify({ mcp: { other, kairos: { type: 'remote', url: 'https://kairos.example.com/mcp', enabled: false } } }), updated = mergeOpenCode(old, URL_);
+  assert.deepEqual(JSON.parse(updated.text).mcp, { other, kairos: { type: 'remote', url: URL_, enabled: false } });
+  assert.equal(mergeOpenCode(updated.text, URL_).action, 'unchanged');
+  usage(() => mergeOpenCode(JSON.stringify({ mcp: { kairos: other } }), URL_));
+  assert.equal(mergeOpenCode(JSON.stringify({ mcp: { servers: { kairos: { type: 'remote', url: URL_, disabled: true } } } }), URL_).action, 'unchanged');
   assert.equal(mergeOpenCode(mergeOpenCode(null, URL_).text, URL_).action, 'unchanged');
   usage(() => mergeOpenCode('{"mcp": {"servers": {"kairos": {"type": "local", "command": ["old"]}}}}', URL_));
   usage(() => mergeOpenCode('{ // comment\n}', URL_));
@@ -160,14 +164,14 @@ test('hooks: the events kairos-mem no longer uses lose our old entries and keep 
   assert.equal(mergeHooks(text, 'claude', options).action, 'unchanged');
 });
 
-test('OpenCode loads kairos-mem from its folder, once, in the key its version reads', () => {
+test('OpenCode loads kairos-mem from its folder, once', () => {
   const merge = (data, root = packageRoot) => { const { text, action } = mergeOpenCodePlugin(data === null ? null : JSON.stringify(data), { root }); return { action, data: JSON.parse(text) }; };
   assert.deepEqual(merge(null).data.plugins, [packageRoot]);
   assert.equal(JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')).name, '@daycry/kairos-mem');
   assert.deepEqual(merge({ plugins: ['other', { package: 'x' }] }).data.plugins, ['other', { package: 'x' }, packageRoot]);
-  // Only the V1 key: that file belongs to a V1.
-  const v1 = merge({ plugin: ['other', ['./y.ts', {}]] }).data;
-  assert.deepEqual([v1.plugin, v1.plugins], [['other', ['./y.ts', {}], packageRoot], undefined]);
+  // The key of version 1, which OpenCode 2 also loads: the ones of others stay there, and ours moves.
+  const old = merge({ plugin: ['other', packageRoot, ['./y.ts', {}]] }).data;
+  assert.deepEqual([old.plugin, old.plugins], [['other', ['./y.ts', {}]], [packageRoot]]);
   assert.equal(merge({ plugins: [packageRoot] }).action, 'unchanged');
   // The npm name, a version of the plugin cache that is gone and a duplicate become one entry; others stay.
   for (const old of ['@daycry/kairos-mem', '@daycry/kairos-mem@1.0.0', '/gone/cache/kairos-mem/kairos-mem/1.0.0-alpha.0', 'C:\\gone\\node_modules\\@daycry\\kairos-mem', { package: '@daycry/kairos-mem' }]) {

@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 1.14.0
+
+- **OpenCode: only version 2.** The adapter for OpenCode 1, which was never tested, is gone. If you still use OpenCode 1, stay in kairos-mem 1.13.1 or remove kairos-mem from `plugin` in `opencode.json`. Nothing changes in OpenCode 2, and `setup` still understands the keys of version 1 in a configuration that OpenCode 2 reads.
+- **Tested with OpenCode 2.6.7** in each change; until now, with 2.0.12.
+
 ## 1.13.1
 
 - **Fixed: a session with a lot of data was not kept.** With more than 32 KB of data, for example with 50 tasks that changed and long titles, the close failed and nothing of the session was saved. Now it is saved without a part of its longest lists, and it says so in its warnings; the decisions and the pending items always stay. If you have a close that failed because of this, `kairos-mem memory journal replay --retry-dead-letter` recovers it.

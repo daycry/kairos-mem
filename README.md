@@ -22,7 +22,6 @@ The memory lives on your computer and needs no account. If you use [Kairos](http
 - It does not send anything to Kairos until you link the project and log in.
 - It is not in the npm registry yet. Install it from the GitHub release.
 - Cursor: written from its documentation and not tested in a real Cursor yet.
-- OpenCode 1: the adapter is included, but it is not tested.
 
 ## Quick start
 

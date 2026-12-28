@@ -22,7 +22,6 @@ La memoria vive en tu equipo y no necesita cuenta. Si usas [Kairos](https://gith
 - No envía nada a Kairos hasta que enlazas el proyecto e inicias sesión.
 - Todavía no está en el registro de npm. Instálalo desde la release de GitHub.
 - Cursor: está hecho a partir de su documentación y aún no está probado en un Cursor real.
-- OpenCode 1: el adaptador va incluido, pero no está probado.
 
 ## Inicio rápido
 
