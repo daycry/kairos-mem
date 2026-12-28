@@ -203,7 +203,7 @@ async function lifecycle(t, mode) {
   };
   const run = promisify(execFile)(process.execPath, ['tests/lifecycle-live.mjs'], {
     env: { ...process.env, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home,
-      KAIROS_MEM_TOKEN: token, KAIROS_MEM_RESOURCE: fake.url }, timeout: 60000,
+      KAIROS_MEM_TOKEN: token, KAIROS_MEM_RESOURCE: fake.url }, timeout: 180000,
   });
   if (['title only', 'leaked secret', 'private text'].includes(mode)) {
     await assert.rejects(run, { stderr: /^Failed: search\s*$/ });

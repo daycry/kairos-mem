@@ -1,7 +1,7 @@
 // Exercise the installed CLI interface against an isolated integration server.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -16,6 +16,7 @@ const bodyMarker = 'body' + randomUUID().replaceAll('-', '');
 const secret = 'Sup3rS3cr3t0!!x';
 const privateText = 'private-lifecycle-text';
 const cwd = mkdtempSync(join(tmpdir(), 'kairos-live-'));
+process.env.KAIROS_MEM_NO_AUTOSYNC = '1';  // each sync of this test is its own
 let step = 'git init';
 const ok = () => console.log('ok ' + step);
 function check(condition) {
@@ -58,6 +59,20 @@ try {
   const status = cli(['status', '--online']);
   check(status.logged_in && status.project_id === project && status.resource === resource &&
     ['read', 'write'].every(permission => status.permissions.includes(permission)));
+  ok();
+  // A session as a client leaves it, with everything that the capture keeps of it.
+  step = 'session';
+  const binding = join(cwd, '.kairos', 'project.json');
+  writeFileSync(binding, JSON.stringify({ ...JSON.parse(readFileSync(binding, 'utf8')), capture: 'summary' }));
+  const plain = (args, input) => execFileSync(process.execPath, [bin, ...args], { cwd, input: JSON.stringify(input) ?? '', encoding: 'utf8', stdio: 'pipe', timeout: 30000 });
+  const hook = (event, more) => plain(['hook', '--runtime', 'claude', '--event', event], { hook_event_name: event, cwd, session_id: marker, ...more });
+  hook('UserPromptSubmit', { prompt: 'Decidimos usar la caja azul.' });
+  hook('Stop', { last_assistant_message: 'La caja azul ya se usa.' });
+  hook('SessionEnd', { reason: 'other' });
+  // On a slow machine the close waits 5 s for the hook that wrote it.
+  await eventually(() => JSON.parse(plain(['memory', 'journal', 'replay'])).materializados === 1);
+  const captured = cli(['sync']);
+  check(captured.sent === 1 && captured.rejected === 0 && !captured.stopped);
   ok();
   step = 'memory save';
   const saved = cli(['memory', 'save'], { kind: 'note', title: marker, source: { plugin: 'kairos-mem', id: marker },

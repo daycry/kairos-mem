@@ -84,6 +84,19 @@
         "Hit": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "true when the memory is archived; only in the answer to a request with `include_archived`",
+              "title": "Archived"
+            },
             "category": {
               "anyOf": [
                 {

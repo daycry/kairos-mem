@@ -15,7 +15,7 @@ import { run } from '../lib/cli.mjs';
 import { memoryContext } from '../lib/memory/context.mjs';
 import { search } from '../lib/memory/search.mjs';
 import { openStore } from '../lib/store.mjs';
-import { eventOf, keyOf, pendingEntries, syncPass, syncStatus, uuid } from '../lib/memory/sync.mjs';
+import { eventOf, keyOf, pendingEntries, retryRejected, syncPass, syncStatus, uuid } from '../lib/memory/sync.mjs';
 import { correct, forget, validate } from '../lib/memory/curation.mjs';
 import { sessionSource } from '../lib/journal/entry.mjs';
 import { selectEntries } from '../lib/journal/select.mjs';
@@ -1897,4 +1897,84 @@ test('an address that is refused leaves what was waiting to go up as it was, and
   assert.equal(syncStatus(store).last_error.code, 'transient');
   writeFileSync(project, JSON.stringify(binding));
   assert.equal((await pass()).sent, 1);
+});
+
+describe('what goes up of a session', () => {
+  const everything = { iniciativa: 'demo', reason: 'other', resumen_por: null, idioma: 'en', captura_hasta: 'abc123', resultado: 'La caja azul ya se usa.', resumen_previo: 'Antes.',
+    commits: [{ hash: 'abc1234', titulo: 'Usa la caja azul' }], continuidad: { modo: 'x' }, turnos: 3, avisos: ['Un aviso'],
+    tareas_cambiadas: [{ iniciativa: 'demo', id: 'T-1', titulo: 'La caja', antes: 'pendiente', ahora: 'hecha' }, { texto: 'T-2 hecha' }, {}] };
+  const refusedAsBefore = id => store.patch(id, { sync: { state: 'rejected', http_status: null, server_code: 'invalid_capture_summary',
+    reason: 'Error executing tool remember: Raw automatic input requires full consent', rejected_at: '2026-12-20T10:00:00Z' } });
+
+  test('is only what Kairos takes, and the rest stays here', async () => {
+    const entry = session('all', everything), report = await pass();
+    assert.deepEqual([report.sent, report.rejected], [1, 0]);
+    const [{ payload }] = remembered(), content = JSON.parse(payload.content);
+    assert.deepEqual(['idioma', 'captura_hasta', 'resultado', 'resumen_previo', 'commits', 'continuidad'].filter(key => key in content), []);
+    assert.deepEqual([content.decisiones, content.turnos, content.resumen_por, content.avisos], [['Decidimos A.'], 3, null, ['Un aviso']]);
+    assert.deepEqual(content.tareas_cambiadas, [{ texto: 'La caja', iniciativa: 'demo', id: 'T-1', antes: 'pendiente', ahora: 'hecha' }, { texto: 'T-2 hecha' }]);
+    assert.match(payload.title, /^Session /);
+    assert.match(payload.structured.completed, /La caja azul ya se usa/);
+    assert.equal(store.get(entry.id).data.journal.captura_hasta, 'abc123');
+    assert.equal((await pass()).sent, 0);
+  });
+
+  test('an old one without some of the fields goes up too', async () => {
+    store.put({ kind: 'session', title: 'Antigua', body: 'b', session_id: 'old', source: sessionSource('old'), data: { journal: { turnos: null } } });
+    assert.deepEqual([(await pass()).rejected, JSON.parse(remembered()[0].payload.content).runtime], [0, 'unknown']);
+  });
+
+  test('the ones that Kairos refused before go up on their own', async () => {
+    const entry = session('all', everything);
+    refusedAsBefore(entry.id);
+    assert.equal(syncStatus(store).rejected, 0);
+    assert.equal((await pass()).sent, 1);
+    assert.equal(store.get(entry.id).sync.state, 'synced');
+  });
+
+  test('one refused again waits for the user, and is not sent each time', async () => {
+    const entry = session('all', everything);
+    refusedAsBefore(entry.id);
+    kairos.state.tool = name => name === 'remember' ? toolError('Error executing tool remember: Raw automatic input requires full consent', { error: { code: 'invalid_capture_summary' } }) : accepted();
+    assert.equal((await pass()).rejected, 1);
+    const calls = remembered().length;
+    assert.deepEqual([(await pass()).rejected, remembered().length, store.get(entry.id).sync.trimmed], [0, calls, true]);
+    assert.equal(retryRejected(store), 1);
+    await pass();
+    assert.equal(remembered().length, calls + 1);
+  });
+
+  // The first sync after an update can find months of them.
+  for (const [name, busy] of [['429', { status: 429, body: { error: { code: 'rate_limited' } }, headers: { 'Retry-After': '30' } }], ['503', { status: 503, body: {}, headers: { 'Retry-After': '30' } }],
+    ['a 429 inside the answer', toolError('Error executing tool remember: Too many requests [code=rate_limited retry_after=30]')]]) {
+    test('many of them go up by batches, and wait when Kairos says so: ' + name, async () => {
+      const ids = Array.from({ length: 70 }, (_, i) => session('s' + i, everything).id);
+      ids.forEach(refusedAsBefore);
+      const taken = [];
+      let left = 0, passes = 0, waits = 0;
+      kairos.state.tool = (tool, args) => {
+        if (tool !== 'remember') return accepted();
+        if (left-- <= 0) return busy;
+        taken.push(args.event.item_id);
+        return accepted();
+      };
+      while (taken.length < 70 && passes++ < 20) {
+        left = passes % 2 ? 20 : 1000;
+        const before = taken.length, report = await pass();
+        assert.ok(taken.length - before <= 50, 'more than one batch');
+        assert.deepEqual([report.rejected, report.uncertain], [0, 0]);
+        if (report.stopped) { waits++; assert.deepEqual([report.stopped.code, report.stopped.retry_after], ['transient', 30]); }
+      }
+      assert.ok(waits > 0);
+      assert.deepEqual([taken.length, new Set(taken).size], [70, 70]);  // each one once
+      assert.ok(ids.every(id => store.get(id).sync.state === 'synced'));
+      assert.equal((await pass()).sent, 0);
+    });
+  }
+
+  test('a note refused with that code is not touched', async () => {
+    const entry = save('note');
+    refusedAsBefore(entry.id);
+    assert.deepEqual([(await pass()).sent, store.get(entry.id).sync.state], [0, 'rejected']);
+  });
 });

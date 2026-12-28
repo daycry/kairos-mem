@@ -32,6 +32,21 @@ export function observationReply({ ids, include_state, include_content = true },
   return { result: { content: [], structuredContent, isError: false } };
 }
 
+// The content that Kairos takes of a session (`_session_journal` in its store_ingest.py): with any other field it refuses it.
+const strings = list => Array.isArray(list) && list.every(item => typeof item === 'string');
+const only = (...keys) => list => Array.isArray(list) && list.every(item => item && typeof item === 'object' && Object.keys(item).length
+  && Object.entries(item).every(([key, value]) => keys.includes(key) && typeof value === 'string'));
+const SESSION = { turnos: value => Number.isInteger(value) && value >= 0, ficheros_tocados: only('path', 'change'), tareas_cambiadas: only('texto', 'iniciativa', 'id', 'antes', 'ahora') };
+for (const key of ['decisiones', 'pendientes', 'marcadores_cerrados', 'avisos']) SESSION[key] = strings;
+for (const key of ['fecha', 'reason', 'iniciativa', 'fuente', 'cierre', 'resumen_por', 'runtime', 'filtro', 'regla_iniciativa', 'materializado_en', 'derivados_en', 'log_hasta']) {
+  SESSION[key] = value => value === null || typeof value === 'string';
+}
+export function takesSession(content) {
+  let body = null;
+  try { body = JSON.parse(content); } catch { /* not a session */ }
+  return Boolean(body) && ['fecha', 'runtime', 'turnos', 'decisiones'].every(key => key in body) && Object.entries(body).every(([key, value]) => SESSION[key]?.(value) === true);
+}
+
 export async function startFakeKairos() {
   const requests = [];
   const state = {
@@ -195,6 +210,8 @@ export async function startFakeKairos() {
     if (body?.method === 'tools/call') {
       const sent = body.params.name === 'remember' ? body.params.arguments?.event?.payload : null;
       const answer = sent?.validation_status === 'validated' && !sent.evidence?.length ? toolError('Validation requires evidence', { error: { code: 'evidence_required' } })
+        : sent && body.params.arguments.event.capture && !takesSession(sent.content)
+          ? toolError('Error executing tool remember: Raw automatic input requires full consent', { error: { code: 'invalid_capture_summary' } })
         : await state.tool(body.params.name, body.params.arguments, record);
       if (answer === 'hang') return;  // never answers: the client's deadline decides
       if (answer === 'destroy') return request.socket.destroy();

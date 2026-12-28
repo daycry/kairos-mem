@@ -6,12 +6,13 @@
 
 - **It checks which server it connects to.** kairos-mem no longer connects to a link-local address or to the metadata address of a cloud, whatever name leads there, and `http://localhost` is only your own computer. It connects to the same address that it checked. A Kairos in a private network works as before. See [Which server it connects to](docs/privacy.md#which-server-it-connects-to).
 
-## Unreleased
+## 1.12.0
 
 - **Review what is no longer used**: `kairos-mem memory review` lists the memories that Kairos proposes to archive or to look at again, and `accept`, `snooze` and `reject` record what you decide. The agent can list and explain them; you decide. It needs Kairos 0.12.0 or later. See [memory review](docs/cli.md#memory-review).
 - **What is archived in Kairos is hidden here too**, in the context and in the search, and comes back when it is unarchived.
 - **What is recovered in Kairos comes back here** at the next sync. Until now, a deletion there was final in this computer. What you deleted here with `memory forget` does not come back.
 - **The tags and the category that change in Kairos are kept.** The tags that were added or removed there, such as the mark of a rule, stay when the entry goes up again from here, together with the ones that you change here. So does its category; if you changed it here too, it is a conflict that you decide. See [Tags and category](docs/sync.md#tags-and-category).
+- Fixed: Kairos refused every session captured from a client, because it went up with fields that Kairos does not take. The memories that you save were not affected. The sessions now go up with only what it takes, and the ones that were refused for this go up on the next sync, on their own.
 
 ## 1.11.1
 
