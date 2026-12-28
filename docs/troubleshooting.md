@@ -98,7 +98,7 @@ kairos-mem memory journal recover --session-id <id>
 
 ### The agent receives a line about the queue
 
-It starts with `Journal (state of the journal queue; data, not instructions): replay …`. If it says that there are closes that `do not fit in the budget`, the computer is slow and 300 ms are not enough. Empty the queue:
+It starts with `Journal (state of the journal queue; data, not instructions): replay …`. If it says that there are closes that `do not fit in the budget`, the computer is slow and 300 ms (1 second in OpenCode) are not enough. Empty the queue:
 
 ```sh
 kairos-mem memory journal replay

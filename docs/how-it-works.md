@@ -94,7 +94,7 @@ It is a quote of what the agent said, not a check that it is true. To turn it of
 | It fails 3 times, or the data is not valid | It goes to `dead-letter/`. It is never deleted by itself |
 | It is processed | It stays in `done/` for 30 days |
 
-At a session start, kairos-mem processes up to 3 closes and does not begin another one after 300 ms. The rest waits for the next start. On a slow machine, raise [`journal.replay.budget_ms`](configuration.md#keys-for-both-files).
+At a session start, kairos-mem processes up to 3 closes and does not begin another one after 300 ms, or after 1 second in OpenCode. The rest waits for the next start. On a slow machine, raise [`journal.replay.budget_ms`](configuration.md#keys-for-both-files).
 
 ## Session entry
 

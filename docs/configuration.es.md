@@ -28,7 +28,7 @@ Para cada clave: el fichero del proyecto gana al de tu usuario, y el de tu usuar
 | `journal.ai_summary` | texto | `false`, `"haiku"`, `"sonnet"` | `false` | Pide un resumen a ese modelo de Claude. Solo lo enciende tu fichero de usuario; un proyecto solo puede apagarlo, con `false` o con cualquier otro valor que no sea un modelo. Consulta [Resumen con IA](#resumen-con-ia) |
 | `journal.orphan_window_min` | entero | 1 a 525600 minutos | `1440` | Tiempo sin actividad tras el que se recupera una sesión que nunca se cerró |
 | `journal.inactivity_window_min` | entero | 1 a 525600 minutos | `30` | Lo mismo, cuando kairos-mem puede ver que la transcripción del cliente tampoco tiene actividad |
-| `journal.replay.budget_ms` | entero | 0 a 5000 ms | `300` | Tiempo para procesar cierres pendientes al empezar una sesión |
+| `journal.replay.budget_ms` | entero | 0 a 5000 ms | `300`; en OpenCode, `1000` | Tiempo para procesar cierres pendientes al empezar una sesión |
 | `journal.replay.max` | entero | 0 a 50 | `3` | Cierres pendientes que se procesan al empezar una sesión |
 
 - Un entero fuera de su rango pasa al límite más cercano. Algo que no es un entero se ignora.

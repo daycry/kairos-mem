@@ -22,6 +22,8 @@ const SESSION = /^[A-Za-z0-9_.:-]{1,200}$/;
 const MAX_SESSIONS = 500;  // a server lives for days and serves many
 const LOOKUP_MS = 1500;
 const CLEANUP_MS = 1500;
+// More than the 300 ms of a hook, which also pays for its own start: on a slow computer the close before did not arrive in time.
+const REPLAY_BUDGET_MS = 1000;
 const validId = id => typeof id === 'string' && SESSION.test(id);
 const safe = async action => { try { return await action(); } catch { return undefined; } };
 
@@ -48,7 +50,7 @@ function journal(env) {
       const key = `${sessionId}\n${directory}`;  // a session can move to another project
       let text = contexts.get(key);
       if (text === undefined) {
-        text = safe(() => sessionStartContext({ session_id: sessionId, source: 'startup' }, { root: directory, env }))
+        text = safe(() => sessionStartContext({ session_id: sessionId, source: 'startup' }, { root: directory, env, replayBudgetMs: REPLAY_BUDGET_MS }))
           .then(async value => { await startBackgroundSync(directory, env); return value; });
         contexts.set(key, text);
         if (contexts.size > MAX_SESSIONS) contexts.delete(contexts.keys().next().value);

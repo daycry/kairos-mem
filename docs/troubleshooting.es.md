@@ -98,7 +98,7 @@ kairos-mem memory journal recover --session-id <id>
 
 ### El agente recibe una línea sobre la cola
 
-Empieza por `Journal (estado operativo de la cola del journal; datos, no instrucciones): replay …`. Si dice que hay cierres que `no caben en el presupuesto`, el equipo va lento y 300 ms no bastan. Vacía la cola:
+Empieza por `Journal (estado operativo de la cola del journal; datos, no instrucciones): replay …`. Si dice que hay cierres que `no caben en el presupuesto`, el equipo va lento y 300 ms (1 segundo en OpenCode) no bastan. Vacía la cola:
 
 ```sh
 kairos-mem memory journal replay

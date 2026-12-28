@@ -28,7 +28,7 @@ For each key: the project file wins over your user file, and your user file wins
 | `journal.ai_summary` | text | `false`, `"haiku"`, `"sonnet"` | `false` | Asks that model of Claude for a summary. Only your user file turns it on; a project can only turn it off, with `false` or any other value that is not a model. See [AI summary](#ai-summary) |
 | `journal.orphan_window_min` | integer | 1 to 525600 minutes | `1440` | Idle time after which a session that never closed is recovered |
 | `journal.inactivity_window_min` | integer | 1 to 525600 minutes | `30` | The same, when kairos-mem can see that the transcript of the client is idle too |
-| `journal.replay.budget_ms` | integer | 0 to 5000 ms | `300` | Time to process pending closes at the start of a session |
+| `journal.replay.budget_ms` | integer | 0 to 5000 ms | `300`; in OpenCode, `1000` | Time to process pending closes at the start of a session |
 | `journal.replay.max` | integer | 0 to 50 | `3` | Pending closes processed at the start of a session |
 
 - An integer outside its range is moved to the nearest limit. Something that is not an integer is ignored.

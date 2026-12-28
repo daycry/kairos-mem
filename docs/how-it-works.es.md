@@ -94,7 +94,7 @@ Es una cita de lo que dijo el agente, no una comprobación de que sea verdad. Pa
 | Falla 3 veces, o los datos no son válidos | Pasa a `dead-letter/`. Nunca se borra solo |
 | Se procesa | Se queda en `done/` 30 días |
 
-Al empezar una sesión, kairos-mem procesa hasta 3 cierres y no empieza otro pasados 300 ms. El resto espera al inicio siguiente. En una máquina lenta, sube [`journal.replay.budget_ms`](configuration.es.md#claves-para-los-dos-ficheros).
+Al empezar una sesión, kairos-mem procesa hasta 3 cierres y no empieza otro pasados 300 ms, o pasado 1 segundo en OpenCode. El resto espera al inicio siguiente. En una máquina lenta, sube [`journal.replay.budget_ms`](configuration.es.md#claves-para-los-dos-ficheros).
 
 ## Entrada de sesión
 

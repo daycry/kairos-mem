@@ -2,6 +2,10 @@
 
 # Historial de cambios
 
+## 1.14.1
+
+- **OpenCode en un equipo lento: más tiempo para tener lista la última sesión.** El inicio de una sesión tiene hasta 1 segundo, en vez de 300 ms, para procesar los cierres pendientes; cuando se agotaba, la última sesión llegaba una sesión más tarde. Solo lo notas si hay algo pendiente y el equipo va lento. Si tienes puesto `journal.replay.budget_ms`, sigue contando tu valor. En los demás clientes no cambia nada.
+
 ## 1.14.0
 
 - **OpenCode: solo la versión 2.** El adaptador para OpenCode 1, que nunca se probó, ya no está. Si aún usas OpenCode 1, quédate en kairos-mem 1.13.1 o quita kairos-mem de `plugin` en `opencode.json`. En OpenCode 2 no cambia nada, y `setup` sigue entendiendo las claves de la versión 1 en una configuración que lea OpenCode 2.

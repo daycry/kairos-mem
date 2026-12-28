@@ -2,6 +2,10 @@
 
 # Changelog
 
+## 1.14.1
+
+- **OpenCode on a slow computer: more time to have the last session ready.** The start of a session has up to 1 second, instead of 300 ms, to process the closes that are pending; when it ran out, the last session arrived one session later. You only notice it if there is something pending and the computer is slow. If you have set `journal.replay.budget_ms`, your value still counts. Nothing changes in the other clients.
+
 ## 1.14.0
 
 - **OpenCode: only version 2.** The adapter for OpenCode 1, which was never tested, is gone. If you still use OpenCode 1, stay in kairos-mem 1.13.1 or remove kairos-mem from `plugin` in `opencode.json`. Nothing changes in OpenCode 2, and `setup` still understands the keys of version 1 in a configuration that OpenCode 2 reads.

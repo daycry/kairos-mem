@@ -3,7 +3,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -92,6 +92,27 @@ test('a session is captured in its own project, and the next one gets its contex
   assert.equal(closes(other), 0);
   await cleanup();
   assert.deepEqual(disposed.sort(), ['context', 'prompt']);
+});
+
+test('the start has 1 second for the pending closes, unless the user has set another time', async () => {
+  const ids = ['ses_1', 'ses_2', 'ses_3'], { ctx, hooks, push } = fakeOpenCode(Object.fromEntries(ids.map(id => [id, repo])));
+  const cleanup = await setup(ctx, { env });
+  const start = async sessionID => { const event = { sessionID, system: [] }, began = performance.now(); await hooks.context(event); return { text: event.system.map(part => part.text).join(), ms: performance.now() - began }; };
+  await hooks.prompt({ sessionID: 'ses_1', prompt: { text: 'Decidimos usar Bun.' } });
+  push({ type: 'session.execution.succeeded', data: { sessionID: 'ses_1' } });
+  await until(() => closes(repo) === 1);
+  mkdirSync(join(home, '.kairos'));
+  const config = join(home, '.kairos', 'config.json');
+  writeFileSync(config, JSON.stringify({ journal: { replay: { budget_ms: 0 } } }));
+  assert.doesNotMatch((await start('ses_2')).text, /Decidimos usar Bun/);
+  assert.equal(closes(repo), 1);
+  writeFileSync(config, '{}');
+  // Somebody else has the queue and does not let go: the wait shows the time that it has.
+  writeFileSync(join(journalDirs(repo, env).queue, '.replay.lock'), JSON.stringify({ pid: 1, host: 'elsewhere', at: Date.now(), token: 't' }));
+  const { ms } = await start('ses_3');
+  assert.ok(ms >= 950, `${ms} ms`);
+  assert.equal(closes(repo), 1);
+  await cleanup();
 });
 
 const logs = () => readdirSync(journalDirs(repo, env).prompts).filter(name => name.endsWith('.log')).sort();
