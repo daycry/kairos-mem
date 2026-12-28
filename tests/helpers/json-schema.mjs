@@ -1,10 +1,10 @@
 // Validator for the JSON Schema subset the CLI contract schemas use (type, required, properties,
-// additionalProperties, items, enum, const, pattern, minLength, minimum, maximum, format
+// additionalProperties, minProperties, items, enum, const, pattern, minLength, minimum, maximum, format
 // date-time). No npm dependencies.
 import { readFileSync } from 'node:fs';
 
 const SUPPORTED = new Set(['$schema', '$id', 'title', 'description', 'type', 'required', 'properties',
-  'additionalProperties', 'items', 'enum', 'const', 'pattern', 'minLength', 'minimum', 'maximum', 'format']);
+  'additionalProperties', 'minProperties', 'items', 'enum', 'const', 'pattern', 'minLength', 'minimum', 'maximum', 'format']);
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 const typeOf = value => value === null ? 'null' : Array.isArray(value) ? 'array'
@@ -32,6 +32,7 @@ export function validate(schema, value, at = '$') {
   }
   if (Array.isArray(value) && schema.items) value.forEach((item, index) => errors.push(...validate(schema.items, item, `${at}[${index}]`)));
   if (typeOf(value) === 'object') {
+    if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) errors.push(`${at}: fewer than ${schema.minProperties} properties`);
     for (const name of schema.required ?? []) if (!Object.hasOwn(value, name)) errors.push(`${at}: missing ${name}`);
     for (const [name, item] of Object.entries(value)) {
       if (schema.properties && Object.hasOwn(schema.properties, name)) errors.push(...validate(schema.properties[name], item, `${at}.${name}`));

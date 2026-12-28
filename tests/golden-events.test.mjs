@@ -1,6 +1,6 @@
 // The reference capture events Kairos vendors (contracts/events/v1) are up to date with the code
 // and keep the rules Kairos relies on.
-import { takesSession } from './helpers/fake-kairos.mjs';
+import { SESSION_JOURNAL, takesSession } from './helpers/fake-kairos.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -43,7 +43,6 @@ test('a fact quotes the content literally and uses a CA-70 predicate', () => {
 test('the full session has every field that Kairos takes, and no other', () => {
   const { payload } = read('session-full.remember.json'), content = JSON.parse(payload.content);
   assert.ok(takesSession(payload.content));
-  assert.deepEqual(Object.keys(content), ['avisos', 'cierre', 'decisiones', 'derivados_en', 'fecha', 'ficheros_tocados', 'filtro', 'fuente', 'iniciativa', 'log_hasta', 'marcadores_cerrados',
-    'materializado_en', 'pendientes', 'reason', 'regla_iniciativa', 'resumen_por', 'runtime', 'tareas_cambiadas', 'turnos']);
+  assert.deepEqual(Object.keys(content), Object.keys(SESSION_JOURNAL.properties).sort());
   assert.deepEqual(content.tareas_cambiadas, [{ antes: 'pendiente', ahora: 'hecha', id: 'T-30', iniciativa: 'demo', texto: 'Escribir la CLI' }]);
 });

@@ -1,0 +1,43 @@
+{
+  "fecha": "2026-12-17",
+  "reason": "exit",
+  "iniciativa": "demo",
+  "fuente": "hook",
+  "cierre": "recuperado_sin_cierre",
+  "resumen_por": "determinista",
+  "runtime": "claude",
+  "filtro": "ca79-v1",
+  "regla_iniciativa": "vigente",
+  "materializado_en": "2026-12-17T10:00:00Z",
+  "derivados_en": "replay",
+  "log_hasta": "2026-12-17T10:00:00Z",
+  "turnos": 3,
+  "decisiones": [
+    "Decidimos usar JSONL con índice."
+  ],
+  "pendientes": [
+    "Queda por revisar la CI."
+  ],
+  "marcadores_cerrados": [
+    "fase-9"
+  ],
+  "avisos": [
+    "git no respondió"
+  ],
+  "ficheros_tocados": [
+    {
+      "path": "lib/store.mjs",
+      "change": "M"
+    }
+  ],
+  "tareas_cambiadas": [
+    {
+      "texto": "Escribir la CLI",
+      "iniciativa": "demo",
+      "id": "T-30",
+      "antes": "pendiente",
+      "ahora": "hecha"
+    }
+  ],
+  "captura_hasta": "2026-12-17T10:00:00Z"
+}

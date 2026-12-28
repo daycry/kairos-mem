@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kairos.invalid/contracts/session-journal.v1.schema.json",
+  "title": "Kairos session journal v1",
+  "description": "The JSON object that kairos-mem sends as text in `payload.content` when a session ends (`capture.mode` `summary`, `capture.hook_event` `SessionEnd`, `event_type` `summary`, `category` `agent-session`, `structured` with `session-summary.v1`). If a session has any other field or type, the server refuses the whole event with 422 `invalid_capture_summary`. The text of the object has a limit that a schema cannot say: 100,000 characters, as any `payload.content`; a longer one is a 422 of validation. `v1` may gain optional fields; it never loses one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fecha",
+    "runtime",
+    "turnos",
+    "decisiones"
+  ],
+  "properties": {
+    "fecha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Day of the session."
+    },
+    "runtime": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Agent that ran the session."
+    },
+    "turnos": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of turns, written without decimals: the server refuses `3.0`."
+    },
+    "decisiones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Decisions taken."
+    },
+    "pendientes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What is left to do."
+    },
+    "marcadores_cerrados": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Markers closed in the session."
+    },
+    "avisos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Warnings of the capture."
+    },
+    "ficheros_tocados": {
+      "type": "array",
+      "description": "Files touched. Every value is a text, never null.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tareas_cambiadas": {
+      "type": "array",
+      "description": "Tasks that changed. Every value is a text, never null.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "iniciativa": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "antes": {
+            "type": "string"
+          },
+          "ahora": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "iniciativa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Initiative of the session."
+    },
+    "regla_iniciativa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Rule that chose the initiative."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the session ended."
+    },
+    "cierre": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "How the session was closed."
+    },
+    "fuente": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Where the record comes from."
+    },
+    "resumen_por": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What wrote the summary."
+    },
+    "filtro": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Version of the privacy filter of the client."
+    },
+    "materializado_en": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the record was written."
+    },
+    "derivados_en": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Where the derived data was worked out."
+    },
+    "log_hasta": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Up to where the log was read."
+    }
+  }
+}

@@ -37,6 +37,13 @@
       "sha256": "2098f5d0c59b083c405d332fbd41158da314e4e62b3b96ce4c7702a7ff3892e8",
       "note": "Kairos release v0.12.0, kairos-it-stack artifact (same commit for the four files)"
     },
+    "session-journal.v1.schema.json": {
+      "source": "docs/contracts/session-journal.v1.schema.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "3ab715ff305d73cb5af508747c899f133308fe83c2270a2da6171afcbb567084",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
     "session-summary.v1.schema.json": {
       "source": "docs/contracts/session-summary.v1.schema.json",
       "branch": "feat/oauth-identity",
@@ -162,6 +169,90 @@
       "branch": "feat/oauth-identity",
       "commit": "278eacfc22a322c3f76d7bfa82d0c9f7b85621fb",
       "sha256": "e0ec39ae8cbc10cb5c690c51cee9604682c3c86de8ae66f7bba2bad27f73d33b"
+    },
+    "examples/session-journal.v1/invalid/invalid-empty-task.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-empty-task.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "1e4344afaeea4831456f3f635bf600ca5f7e667b9c6e522522c514a9de835a22",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-extra-field-in-task.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-extra-field-in-task.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "b74c5bd86b1647e61cec31d994dd3cc54863432e68a1caea2785b3c46c2a89ec",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-extra-field.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-extra-field.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "e3db47305ece7b77b1846ca3b7e33258c04b5ecbcd06b6146d3e4823d0e72a52",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-missing-turnos.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-missing-turnos.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "6e4e2a7a3669bc7082d7f0622d184951adf2316abef3094c29271be285abdd7b",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-negative-turnos.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-negative-turnos.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "81216c10d11f156d1992ae050d88a1c5d8e07e88bf96252094e72d545c322d84",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-null-in-file.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-null-in-file.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "ddd840cd40018b81a62f93a4c611bf11fe1fd46d06d08f2cae7c0606f58b3873",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-null-list.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-null-list.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "dda40948864ff2b28ad26dc9caf216c388f274dec034257d3dc3169c13216f33",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-wrong-type-decisiones.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-wrong-type-decisiones.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "41057968ad91611083a4ced72c8c56077c630ddf8b2e58788ec99adbe656d33b",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/invalid/invalid-wrong-type-turnos.json": {
+      "source": "docs/contracts/examples/session-journal.v1/invalid/invalid-wrong-type-turnos.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "3d4f233bc80f35338d2ac1462244bffd22570066792a8e2799c334e891d2ec91",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/valid/valid-complete.json": {
+      "source": "docs/contracts/examples/session-journal.v1/valid/valid-complete.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "dc1f21afd1c055b39e1da7a5953c3c5072bbce2f2bf8f5fad5dc269780547955",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/valid/valid-minimal.json": {
+      "source": "docs/contracts/examples/session-journal.v1/valid/valid-minimal.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "4d58972c3c8b17f2b654b790a5727cbc762fcbb6d1e11bfb585e43926bf11485",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
+    },
+    "examples/session-journal.v1/valid/valid-null-texts.json": {
+      "source": "docs/contracts/examples/session-journal.v1/valid/valid-null-texts.json",
+      "branch": "main",
+      "commit": "af81114348ff90c3a0b169aa6504ce6077770bc8",
+      "sha256": "d2fcb425b7391ea86a6fa901c932f1fb2538de2af6e8b4d109155e318114deae",
+      "note": "Kairos release v0.12.1; v0.12.0 already takes the same"
     },
     "examples/session-summary.v1/invalid/invalid-empty-request.json": {
       "source": "docs/contracts/examples/session-summary.v1/invalid/invalid-empty-request.json",

@@ -1,0 +1,12 @@
+{
+  "fecha": "2026-12-17",
+  "runtime": "claude",
+  "turnos": 0,
+  "decisiones": [],
+  "ficheros_tocados": [
+    {
+      "path": "lib/store.mjs",
+      "change": null
+    }
+  ]
+}
