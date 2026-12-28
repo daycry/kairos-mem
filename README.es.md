@@ -54,7 +54,7 @@ Abre Codex, escribe `/hooks` y **aprueba los hooks de kairos-mem**. Hasta entonc
 ### OpenCode 2
 
 ```sh
-npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.13.1/daycry-kairos-mem-1.13.1.tgz
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.14.0/daycry-kairos-mem-1.14.0.tgz
 ```
 
 ```sh

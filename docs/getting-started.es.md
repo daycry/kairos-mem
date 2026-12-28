@@ -102,7 +102,7 @@ El paquete todavía no está en el registro de npm. Instala el `.tgz` de una [re
 ### Instalar
 
 ```sh
-npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.13.1/daycry-kairos-mem-1.13.1.tgz
+npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.14.0/daycry-kairos-mem-1.14.0.tgz
 ```
 
 ```sh
@@ -110,7 +110,7 @@ kairos-mem --version
 ```
 
 ```text
-1.13.1
+1.14.0
 ```
 
 El fichero `SHA256SUMS` de la release trae el sha256 del paquete.
