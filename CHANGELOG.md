@@ -2,7 +2,7 @@
 
 # Changelog
 
-## Unreleased: 1.13
+## 1.13.0
 
 - **It checks which server it connects to.** kairos-mem no longer connects to a link-local address or to the metadata address of a cloud, whatever name leads there, and `http://localhost` is only your own computer. It connects to the same address that it checked. A Kairos in a private network works as before. See [Which server it connects to](docs/privacy.md#which-server-it-connects-to).
 

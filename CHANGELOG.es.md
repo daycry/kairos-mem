@@ -2,7 +2,7 @@
 
 # Historial de cambios
 
-## Sin publicar: 1.13
+## 1.13.0
 
 - **Comprueba a qué servidor se conecta.** kairos-mem ya no se conecta a una dirección de enlace local ni a la de metadatos de una nube, sea cual sea el nombre que lleve allí, y `http://localhost` es solo tu propio equipo. Se conecta a la misma dirección que comprobó. Un Kairos de una red privada funciona como antes. Mira [A qué servidor se conecta](docs/privacy.es.md#a-qué-servidor-se-conecta).
 
